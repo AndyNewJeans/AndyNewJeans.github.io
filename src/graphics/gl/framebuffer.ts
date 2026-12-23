@@ -1,14 +1,20 @@
-type RenderTargetFormat = 'rgba8' | 'r16f'
+export class GPUAllocationError extends Error {
+  constructor(message: string, options?: ErrorOptions) {
+    super(message, options)
+    this.name = 'GPUAllocationError'
+  }
+}
 
 interface RenderTargetOptions {
-  readonly format?: RenderTargetFormat
   readonly filter?: 'linear' | 'nearest'
+  readonly depth?: boolean
 }
 
 export class RenderTarget {
   private readonly gl: WebGL2RenderingContext
-  private readonly format: RenderTargetFormat
   private readonly filter: 'linear' | 'nearest'
+  private readonly useDepth: boolean
+  private depth: WebGLRenderbuffer | null = null
   private fbo: WebGLFramebuffer | null = null
   private tex: WebGLTexture | null = null
   private w = 0
@@ -16,7 +22,7 @@ export class RenderTarget {
 
   constructor(gl: WebGL2RenderingContext, options: RenderTargetOptions = {}) {
     this.gl = gl
-    this.format = options.format ?? 'rgba8'
+    this.useDepth = options.depth ?? false
     this.filter = options.filter ?? 'linear'
   }
 
@@ -33,7 +39,13 @@ export class RenderTarget {
   }
 
   isAllocated(): boolean {
-    return this.fbo !== null && this.tex !== null && this.w > 0 && this.h > 0
+    return (
+      this.fbo !== null &&
+      this.tex !== null &&
+      (!this.useDepth || this.depth !== null) &&
+      this.w > 0 &&
+      this.h > 0
+    )
   }
 
   ensureSize(width: number, height: number): boolean {
@@ -46,6 +58,19 @@ export class RenderTarget {
     const gl = this.gl
     const isFirstAlloc = this.ensureHandles(gl)
     this.allocateTextureStorage(gl, nw, nh, isFirstAlloc)
+    if (this.useDepth) {
+      if (!this.depth) {
+        this.depth = gl.createRenderbuffer()
+        if (!this.depth) {
+          gl.bindTexture(gl.TEXTURE_2D, null)
+          this.dispose()
+          throw new GPUAllocationError('Failed to allocate depth buffer')
+        }
+      }
+      gl.bindRenderbuffer(gl.RENDERBUFFER, this.depth)
+      gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, nw, nh)
+      gl.bindRenderbuffer(gl.RENDERBUFFER, null)
+    }
     this.attachAndVerify(gl, isFirstAlloc)
 
     this.w = nw
@@ -67,6 +92,10 @@ export class RenderTarget {
   }
 
   dispose(): void {
+    if (this.depth) {
+      this.gl.deleteRenderbuffer(this.depth)
+      this.depth = null
+    }
     if (this.fbo) {
       this.gl.deleteFramebuffer(this.fbo)
       this.fbo = null
@@ -80,17 +109,19 @@ export class RenderTarget {
   }
 
   private ensureHandles(gl: WebGL2RenderingContext): boolean {
-    const isFirstAlloc = !this.tex || !this.fbo
+    const isFirstAlloc = !this.tex || !this.fbo || (this.useDepth && !this.depth)
     if (!this.tex) {
       this.tex = gl.createTexture()
-      if (!this.tex) throw new Error('Failed to allocate RenderTarget texture')
+      if (!this.tex) {
+        this.dispose()
+        throw new GPUAllocationError('Failed to allocate RenderTarget texture')
+      }
     }
     if (!this.fbo) {
       this.fbo = gl.createFramebuffer()
       if (!this.fbo) {
-        gl.deleteTexture(this.tex)
-        this.tex = null
-        throw new Error('Failed to allocate RenderTarget framebuffer')
+        this.dispose()
+        throw new GPUAllocationError('Failed to allocate RenderTarget framebuffer')
       }
     }
     return isFirstAlloc
@@ -110,16 +141,15 @@ export class RenderTarget {
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE)
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
     }
-    if (this.format === 'r16f') {
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.R16F, nw, nh, 0, gl.RED, gl.HALF_FLOAT, null)
-    } else {
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, nw, nh, 0, gl.RGBA, gl.UNSIGNED_BYTE, null)
-    }
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, nw, nh, 0, gl.RGBA, gl.UNSIGNED_BYTE, null)
   }
 
   private attachAndVerify(gl: WebGL2RenderingContext, isFirstAlloc: boolean): void {
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.fbo)
     if (isFirstAlloc) {
+      if (this.depth) {
+        gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, this.depth)
+      }
       gl.framebufferTexture2D(
         gl.FRAMEBUFFER,
         gl.COLOR_ATTACHMENT0,
@@ -134,55 +164,9 @@ export class RenderTarget {
 
     if (status !== gl.FRAMEBUFFER_COMPLETE) {
       this.dispose()
-      throw new Error(`Incomplete WebGL2 framebuffer (${this.format}): 0x${status.toString(16)}`)
+      throw new GPUAllocationError(
+        `Incomplete WebGL2 framebuffer (rgba8): 0x${status.toString(16)}`,
+      )
     }
-  }
-}
-
-export class PingPongTarget {
-  private front: RenderTarget
-  private back: RenderTarget
-
-  constructor(gl: WebGL2RenderingContext, options: RenderTargetOptions = {}) {
-    this.front = new RenderTarget(gl, options)
-    this.back = new RenderTarget(gl, options)
-  }
-
-  get read(): RenderTarget {
-    return this.front
-  }
-
-  get write(): RenderTarget {
-    return this.back
-  }
-
-  isAllocated(): boolean {
-    return this.front.isAllocated() && this.back.isAllocated()
-  }
-
-  ensureSize(width: number, height: number): boolean {
-    const a = this.front.ensureSize(width, height)
-    const b = this.back.ensureSize(width, height)
-    if (a || b) {
-      this.clearAll()
-      return true
-    }
-    return false
-  }
-
-  clearAll(): void {
-    this.front.clear(0, 0, 0, 0)
-    this.back.clear(0, 0, 0, 0)
-  }
-
-  swap(): void {
-    const prev = this.front
-    this.front = this.back
-    this.back = prev
-  }
-
-  dispose(): void {
-    this.front.dispose()
-    this.back.dispose()
   }
 }

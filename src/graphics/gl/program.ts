@@ -1,3 +1,5 @@
+import { GPUAllocationError } from './framebuffer'
+
 export interface CompiledProgram<U extends string = string> {
   readonly program: WebGLProgram
   readonly uniforms: Readonly<Record<U, WebGLUniformLocation | null>>
@@ -12,14 +14,14 @@ function compileShader(
 ): WebGLShader {
   const shader = gl.createShader(type)
   if (!shader) {
-    throw new Error('Failed to allocate WebGLShader')
+    throw new GPUAllocationError('Failed to allocate WebGLShader')
   }
   gl.shaderSource(shader, source)
   gl.compileShader(shader)
   if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
     const log = gl.getShaderInfoLog(shader) ?? 'Unknown shader compile error'
     gl.deleteShader(shader)
-    throw new Error(`Shader compile error: ${log}`)
+    throw new GPUAllocationError(`Shader compile error: ${log}`)
   }
   return shader
 }
@@ -37,7 +39,7 @@ function linkShaderProgram(
     vs = compileShader(gl, gl.VERTEX_SHADER, vsSource)
     fs = compileShader(gl, gl.FRAGMENT_SHADER, fsSource)
     program = gl.createProgram()
-    if (!program) throw new Error('Failed to allocate WebGLProgram')
+    if (!program) throw new GPUAllocationError('Failed to allocate WebGLProgram')
 
     gl.attachShader(program, vs)
     gl.attachShader(program, fs)
@@ -52,7 +54,7 @@ function linkShaderProgram(
       const log = gl.getProgramInfoLog(program) ?? 'Unknown program link error'
       gl.deleteProgram(program)
       program = null
-      throw new Error(`Program link error: ${log}`)
+      throw new GPUAllocationError(`Program link error: ${log}`)
     }
     return program
   } catch (error) {

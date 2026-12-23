@@ -1,19 +1,5 @@
 import type { ReactNode } from 'react'
-import type { ToyOpticsPresetId } from '@/domain'
 import type { ResolvedTheme } from '@/platform'
-
-export interface GlassSurfaceProps {
-  readonly preset: ToyOpticsPresetId
-  readonly theme: ResolvedTheme
-  readonly blur: number
-  readonly tint: number
-  readonly backdrop?: string
-  readonly except?: string
-  readonly live?: boolean
-  readonly swell?: boolean
-  readonly pull?: boolean
-  readonly disabled?: boolean
-}
 
 export interface GlassSegmentedOption<T extends string> {
   readonly value: T
@@ -49,6 +35,7 @@ export interface GlassCopyActionProps {
   readonly successLabel: ReactNode
   readonly errorLabel?: ReactNode
   readonly onCopy: () => Promise<void> | void
+  readonly onCopySuccess?: () => void
   readonly onCopyError?: (error: unknown) => void
   readonly resetAfter?: number
   readonly size?: 'sm' | 'md' | 'lg'

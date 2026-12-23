@@ -11,11 +11,11 @@
 @import './chrome.css';
 @import './world.css';
 @import './toys.css';
-@import './specimens.css';
 @import './rooms/about.css';
 @import './rooms/stack.css';
 @import './rooms/case-study.css';
 @import './responsive.css';
+@import './rooms/case-showcase.css';
 @import 'tailwindcss/utilities.css' layer(utilities);
 
 @custom-variant dark (&:where([data-theme=dark], [data-theme=dark] *));

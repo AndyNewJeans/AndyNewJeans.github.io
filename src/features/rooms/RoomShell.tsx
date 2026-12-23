@@ -1,6 +1,6 @@
-import { useEffect, useRef, type ReactNode } from 'react'
+import { useLayoutEffect, useRef, type ReactNode } from 'react'
 import type { GlassCopyActionProps } from '@/adapters/liquid-glass/types'
-import { ROOM_REGISTRY, type CopyTargetKind, type Lang, type RoomId } from '@/domain'
+import { getRoom, type CopyTargetKind, type Lang, type RoomId } from '@/domain'
 import { AboutRoom } from './about/AboutRoom'
 import { CaseStudyRoom } from './case-study/CaseStudyRoom'
 import { StackRoom } from './stack/StackRoom'
@@ -29,9 +29,9 @@ export function RoomShell({
   onCopyError,
 }: RoomShellProps) {
   const scrollRef = useRef<HTMLDivElement | null>(null)
-  const roomDef = ROOM_REGISTRY[room]
+  const roomDef = getRoom(room)
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (active && scrollRef.current) {
       scrollRef.current.scrollTop = 0
     }
@@ -45,6 +45,7 @@ export function RoomShell({
       <div className={`room-content kind-${contentKindClass}`}>
         {roomDef.kind === 'about' && (
           <AboutRoom
+            content={roomDef.content}
             active={active}
             lang={lang}
             {...headingProps}
@@ -56,10 +57,10 @@ export function RoomShell({
 
         {roomDef.kind === 'stack' && (
           <StackRoom
+            content={roomDef.content}
             active={active}
             lang={lang}
             {...headingProps}
-            onSelectRoom={onSelectRoom}
           />
         )}
 

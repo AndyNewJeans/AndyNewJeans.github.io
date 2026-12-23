@@ -3,29 +3,36 @@ import {
   GlassCopyAction,
   GlassNotifications,
   GlassSegmented,
-  GlassSurface,
   GlassSwitch,
-  measureGlassHost,
   notifyError,
   notifySuccess,
   scheduleGlassMeasureAll,
 } from '@/adapters/liquid-glass'
-import { ROOM_REGISTRY, UI_COPY, t, type CopyTargetKind, type RoomId } from '@/domain'
+import {
+  COPY_TARGETS,
+  ROOM_REGISTRY,
+  UI_COPY,
+  t,
+  type CopyTargetKind,
+  type RoomId,
+} from '@/domain'
+import { COMPACT_MEDIA_QUERY, isCompactViewport } from '@/engine'
 import { ChromeControls } from '@/features/chrome'
 import { RoomShell } from '@/features/rooms'
 import { Specimen } from '@/features/specimens'
 import { WorldStage, type WorldStageHandle } from '@/features/world'
-import { WiredGlassGarden } from '@/graphics/garden'
+import { GlassCreature } from '@/adapters/GlassCreature'
+import { GlassPane } from '@/graphics/pane'
 import { useLang, useRoomRouter, useTheme } from '@/platform'
 
 function useIsCompactViewport(): boolean {
   const [compact, setCompact] = useState(() =>
-    typeof window !== 'undefined' ? window.innerWidth < 860 : false,
+    typeof window !== 'undefined' ? isCompactViewport(window.innerWidth) : false,
   )
 
   useEffect(() => {
     if (typeof window === 'undefined' || !window.matchMedia) return
-    const media = window.matchMedia('(max-width: 859px)')
+    const media = window.matchMedia(COMPACT_MEDIA_QUERY)
     const sync = () => setCompact(media.matches)
     sync()
     media.addEventListener('change', sync)
@@ -72,20 +79,14 @@ export default function App() {
 
   const handleCopySuccess = useCallback(
     (value: string, kind: CopyTargetKind = 'github') => {
-      const title =
-        kind === 'email' ? UI_COPY.copiedEmailToastTitle : UI_COPY.copiedToastTitle
-      void notifySuccess(t(title, lang), value)
+      void notifySuccess(t(COPY_TARGETS[kind].successToastTitle, lang), value)
     },
     [lang],
   )
 
   const handleCopyError = useCallback(
     (_error: unknown, kind: CopyTargetKind = 'github') => {
-      const title =
-        kind === 'email'
-          ? UI_COPY.copyEmailErrorToastTitle
-          : UI_COPY.copyErrorToastTitle
-      void notifyError(t(title, lang))
+      void notifyError(t(COPY_TARGETS[kind].errorToastTitle, lang))
     },
     [lang],
   )
@@ -126,9 +127,8 @@ export default function App() {
         activeRoom={activeRoom}
         onSelectRoom={handleSelectRoom}
         onGoHome={goHome}
-        onMeasureGlassHost={measureGlassHost}
-        renderGarden={(props) => <WiredGlassGarden {...props} />}
-        renderGlassSurface={(props) => <GlassSurface {...props} />}
+        renderPane={(props) => <GlassPane {...props} />}
+        renderCreature={(props) => <GlassCreature {...props} />}
         renderSpecimen={(id, className) => (
           <Specimen id={id} {...(className !== undefined ? { className } : {})} />
         )}
@@ -142,7 +142,7 @@ export default function App() {
         )}
       />
 
-      <GlassNotifications side="top" align="end" offset={62} />
+      <GlassNotifications side="top" align={compact ? 'center' : 'end'} offset={62} />
     </div>
   )
 }

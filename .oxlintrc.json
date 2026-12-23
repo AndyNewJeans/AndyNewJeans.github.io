@@ -51,7 +51,7 @@
         "src/engine/**/*.{ts,tsx}",
         "src/graphics/**/*.{ts,tsx}"
       ],
-      "excludeFiles": ["src/graphics/garden/WiredGlassGarden.tsx"],
+      "excludeFiles": ["src/graphics/pane/GlassPane.tsx"],
       "rules": {
         "no-restricted-imports": [
           "error",

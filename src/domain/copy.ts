@@ -13,6 +13,20 @@ export const CONTACT_EMAIL_URL = `mailto:${CONTACT_EMAIL}`
 
 export type CopyTargetKind = 'github' | 'email'
 
+export interface CopyTargetDef {
+  readonly kind: CopyTargetKind
+  readonly value: string
+  readonly displayValue: string
+  readonly href: string
+  readonly external: boolean
+  readonly ctaLabel: BilingualText
+  readonly subLabel: BilingualText
+  readonly successToastTitle: BilingualText
+  readonly errorToastTitle: BilingualText
+}
+
+export const COPY_TARGET_KINDS = ['github', 'email'] as const satisfies readonly CopyTargetKind[]
+
 export function t(text: BilingualText, lang: Lang): string {
   return text[lang]
 }
@@ -55,7 +69,7 @@ export const UI_COPY = {
     zh: '作品集空间导航',
   },
   privacyNote: {
-    en: 'Most production repos are private — happy to walk through architecture and demos in interviews.',
+    en: 'Most of my work is private. I’m happy to walk you through the code and demos in an interview.',
     zh: '多数生产仓库为私有，欢迎在面试中演示系统架构与实现细节。',
   },
   githubCta: {
@@ -108,6 +122,35 @@ export const UI_COPY = {
   },
 } as const satisfies Record<string, BilingualText>
 
+export const COPY_TARGETS: Readonly<Record<CopyTargetKind, CopyTargetDef>> = {
+  github: {
+    kind: 'github',
+    value: GITHUB_URL,
+    displayValue: GITHUB_DISPLAY_URL,
+    href: GITHUB_URL,
+    external: true,
+    ctaLabel: UI_COPY.githubCta,
+    subLabel: { en: GITHUB_HANDLE, zh: GITHUB_HANDLE },
+    successToastTitle: UI_COPY.copiedToastTitle,
+    errorToastTitle: UI_COPY.copyErrorToastTitle,
+  },
+  email: {
+    kind: 'email',
+    value: CONTACT_EMAIL,
+    displayValue: CONTACT_EMAIL,
+    href: CONTACT_EMAIL_URL,
+    external: false,
+    ctaLabel: UI_COPY.emailCta,
+    subLabel: UI_COPY.emailActionSub,
+    successToastTitle: UI_COPY.copiedEmailToastTitle,
+    errorToastTitle: UI_COPY.copyEmailErrorToastTitle,
+  },
+}
+
+export const COPY_TARGET_LIST: readonly CopyTargetDef[] = COPY_TARGET_KINDS.map(
+  (kind) => COPY_TARGETS[kind],
+)
+
 export const ABOUT_CONTENT: AboutContent = {
   eyebrow: { en: 'About', zh: '关于' },
   headline: { en: 'Andy', zh: 'Andy' },
@@ -117,12 +160,12 @@ export const ABOUT_CONTENT: AboutContent = {
   },
   bio: [
     {
-      en: 'Full-stack developer based in Hong Kong (UTC+8), building TypeScript/React interfaces, Node.js and Python APIs, and practical AI/LLM features.',
-      zh: '常驻香港（UTC+8）的全栈开发者，专注 TypeScript / React 前端、Node.js 与 Python 后端服务以及实用 AI / LLM 功能。',
+      en: 'I’m based in Hong Kong. I build web apps with React and TypeScript, and write the APIs behind them in Node.js and Python.',
+      zh: '我住在香港，用 React 和 TypeScript 做网页应用，用 Node.js 和 Python 写背后的 API。',
     },
     {
-      en: 'I care about clean architecture, strict types, automated tests, and shipping real software end to end with remote teams.',
-      zh: '重视清晰架构、严格类型约束与自动化测试，习惯与远程团队协作完成端到端交付。',
+      en: 'I like building tools for the fiddly parts of a job, like checking a chatbot’s sources or turning a voice note into an order. I work with remote teams and write tests as I go.',
+      zh: '我喜欢用小工具解决工作里的麻烦事，比如核对 AI 回答的出处，或把一条语音消息整理成订单。我习惯远程协作，边开发边写测试。',
     },
   ],
 }
@@ -168,20 +211,16 @@ export const ABOUT_COPY = {
 
 export const STACK_COPY = {
   title: {
-    en: 'Tools I ship with.',
-    zh: '常用技术栈。',
+    en: 'My toolkit',
+    zh: '我的工具箱',
   },
   line: {
-    en: 'Production tools across frontend, backend, data, AI workflows, and CI.',
-    zh: '覆盖前端、后端、数据层、AI 工作流与自动测试。',
+    en: 'I use React for interfaces, Node.js and Python for APIs, and Playwright to test the whole app.',
+    zh: '我用 React 做界面，用 Node.js 和 Python 写接口，再用 Playwright 测试整个应用。',
   },
-  filterAria: {
-    en: 'Filter stack by switch key',
-    zh: '按键筛选技术栈',
-  },
-  usedIn: {
-    en: 'In',
-    zh: '应用',
+  close: {
+    en: 'Close toolkit details',
+    zh: '关闭工具详情',
   },
 } as const satisfies Record<string, BilingualText>
 
@@ -203,14 +242,6 @@ export const CASE_COPY = {
   stackLabel: {
     en: 'Stack',
     zh: '技术栈',
-  },
-  codeLabel: {
-    en: 'Code',
-    zh: '代码',
-  },
-  codeValue: {
-    en: 'Private · Interview demo',
-    zh: '私有 · 面试演示',
   },
   problemHeading: {
     en: 'Problem',

@@ -9,8 +9,9 @@ import {
   getToyShape,
 } from './layout'
 import type {
-  GardenFrameInput,
-  GardenToyEmitter,
+  BasinPointerState,
+  PaneFrameInput,
+  PaneToyEmitter,
   LayoutMetrics,
   ToyBody,
   ToyMotionSnapshot,
@@ -20,6 +21,7 @@ import type {
 export const DRAG_THRESHOLD_PX = 6
 export const MAX_FLICK_SPEED = 1100
 const FLICK_SAMPLE_WINDOW_MS = 75
+const POINTER_MOVE_EPS = 0.0005
 
 const CAMERA_OMEGA = 5.4
 const CAMERA_POS_EPS = 0.35
@@ -40,11 +42,6 @@ const FRICTION_RATE = 2.65
 const VELOCITY_STOP_EPS = 1.8
 const WALL_RESTITUTION = 0.58
 const PAIRWISE_RESTITUTION = 0.64
-
-const WAKE_SPEED_THRESHOLD = 180
-const WAKE_REACH_MULT = 1.25
-const WAKE_FORCE = 125
-const WAKE_DECAY_RATE = 9.0
 
 const WIDE_DRIFT_AMP = 3.0
 const COMPACT_DRIFT_AMP = 1.6
@@ -139,15 +136,19 @@ export class WorldSimulation {
   private readonly renderStates: ToyRenderState[]
   private readonly renderStateById: Record<RoomId, ToyRenderState>
   private readonly lastSizeById: Record<RoomId, SizeTrack>
-  private readonly gardenInput: GardenFrameInput
+  private readonly paneInput: PaneFrameInput
+  private readonly pointerState: BasinPointerState = {
+    nx: 0.5,
+    ny: 0.5,
+    inside: false,
+  }
 
   private basinRect: BasinViewportRect
   private drag: DragState | null = null
   private returning = false
   private dockSettled = false
   private headlineOpacity: number
-  private pointerMovedSinceStep = false
-  private pointerWave = { x: 0, y: 0, vx: 0, vy: 0, inside: false }
+  private driftWeight = 1
 
   constructor(w: number, h: number, options: WorldSimulationOptions = {}) {
     this.metrics = computeMetrics(w, h)
@@ -173,11 +174,11 @@ export class WorldSimulation {
     const motionById = {} as Record<RoomId, MutableToyMotion>
     const renderStateById = {} as Record<RoomId, ToyRenderState>
     const lastSizeById = {} as Record<RoomId, SizeTrack>
-    const gardenToys: GardenToyEmitter[] = []
+    const paneToys: PaneToyEmitter[] = []
 
     this.bodies = ROOM_IDS.map((id, orderIndex) => {
       const toySpec = ROOM_REGISTRY[id].toy
-      const shape = getToyShape(id, this.metrics.compact)
+      const shape = getToyShape(id, this.metrics)
       const [hx, hy] = getHomePoint(id, this.metrics)
       const [ix, iy] =
         this.activeRoom !== null
@@ -224,14 +225,13 @@ export class WorldSimulation {
         sizeChanged: true,
       }
 
-      gardenToys.push({
+      paneToys.push({
         id,
         nx: ix / Math.max(1, this.metrics.basinW),
         ny: iy / Math.max(1, this.metrics.basinH),
         rx: (w0 * 0.56) / Math.max(1, this.metrics.basinW),
         ry: (h0 * 0.56) / Math.max(1, this.metrics.basinH),
         dragging: false,
-        ...(toySpec.clarityAura ? { clarityAura: toySpec.clarityAura } : {}),
       })
 
       return body
@@ -242,14 +242,10 @@ export class WorldSimulation {
     this.renderStateById = renderStateById
     this.renderStates = ROOM_IDS.map((id) => renderStateById[id])
     this.lastSizeById = lastSizeById
-    this.gardenInput = {
-      pointerNx: 0.5,
-      pointerNy: 0.5,
-      prevPointerNx: 0.5,
-      prevPointerNy: 0.5,
-      pointerInside: false,
-      pointerSeq: 0,
-      toys: gardenToys,
+    this.paneInput = {
+      basinWidth: this.basinRect.width,
+      basinHeight: this.basinRect.height,
+      toys: paneToys,
     }
   }
 
@@ -268,6 +264,8 @@ export class WorldSimulation {
       width: Math.max(1, rect.width),
       height: Math.max(1, rect.height),
     }
+    this.paneInput.basinWidth = this.basinRect.width
+    this.paneInput.basinHeight = this.basinRect.height
   }
 
   setActiveRoom(room: RoomId | null): void {
@@ -277,10 +275,7 @@ export class WorldSimulation {
       this.returning = false
       this.settleEmittedForRoom = null
       this.dockSettled = false
-      if (this.drag) {
-        this.bodyById[this.drag.id].dragging = false
-        this.drag = null
-      }
+      this.cancelDrag()
       const [tx, ty] = getCameraTarget(room, this.metrics)
       if (Math.hypot(tx - this.cameraState.x, ty - this.cameraState.y) >= CAMERA_POS_EPS) {
         this.cameraState.settled = false
@@ -289,6 +284,7 @@ export class WorldSimulation {
       this.returning = true
       this.settleEmittedForRoom = null
       this.dockSettled = false
+      this.cancelDrag()
       this.cameraState.settled = false
     }
   }
@@ -300,14 +296,15 @@ export class WorldSimulation {
   }
 
   resize(w: number, h: number): LayoutMetrics {
+    const previous = this.metrics
     const m = computeMetrics(w, h)
     this.metrics = m
-    this.basinRect = {
+    this.setBasinRect({
       left: this.basinRect.left,
       top: this.basinRect.top,
       width: m.basinW,
       height: m.basinH,
-    }
+    })
 
     const [tx, ty] = getCameraTarget(this.activeRoom, m)
     if (this.reducedMotion || this.cameraState.settled) {
@@ -324,8 +321,13 @@ export class WorldSimulation {
     for (let i = 0; i < this.bodies.length; i++) {
       const b = this.bodies[i]
       if (!b) continue
-      const shape = getToyShape(b.id, m.compact)
+      const shape = getToyShape(b.id, m)
       const [hx, hy] = getHomePoint(b.id, m)
+      // Preserve manual placement as an offset from the new responsive anchor.
+      if (!isDocked && !b.dragging) {
+        b.x = hx + (b.x - b.homeX) * m.basinW / previous.basinW
+        b.y = hy + (b.y - b.homeY) * m.basinH / previous.basinH
+      }
       b.homeW = shape.w
       b.homeH = shape.h
       b.homeRadius = shape.radius
@@ -356,42 +358,51 @@ export class WorldSimulation {
     return m
   }
 
-  pointerMoveBasin(clientX: number, clientY: number): void {
+  pointerMoveBasin(clientX: number, clientY: number): boolean {
     const rect = this.basinRect
     const x = clientX - rect.left
     const y = clientY - rect.top
 
-    const prev = this.pointerWave
-    this.pointerWave = {
-      x,
-      y,
-      vx: prev.inside ? (x - prev.x) * 40 : 0,
-      vy: prev.inside ? (y - prev.y) * 40 : 0,
-      inside: true,
-    }
-
     const nx = Math.max(0, Math.min(1, x / Math.max(1, rect.width)))
     const ny = Math.max(0, Math.min(1, y / Math.max(1, rect.height)))
-    const g = this.gardenInput
-    if (!g.pointerInside) {
-      g.prevPointerNx = nx
-      g.prevPointerNy = ny
-      this.pointerMovedSinceStep = false
-    } else if (!this.pointerMovedSinceStep) {
-      g.prevPointerNx = g.pointerNx
-      g.prevPointerNy = g.pointerNy
-      this.pointerMovedSinceStep = true
-    }
-    g.pointerNx = nx
-    g.pointerNy = ny
-    g.pointerInside = true
-    g.pointerSeq += 1
+    const p = this.pointerState
+    const changed =
+      !p.inside ||
+      Math.abs(nx - p.nx) > POINTER_MOVE_EPS ||
+      Math.abs(ny - p.ny) > POINTER_MOVE_EPS
+    if (!changed) return false
+
+    p.nx = nx
+    p.ny = ny
+    p.inside = true
+    return this.activeRoom === null && !this.reducedMotion
   }
 
-  pointerLeaveBasin(): void {
-    this.pointerWave.inside = false
-    this.gardenInput.pointerInside = false
-    this.pointerMovedSinceStep = false
+  pointerLeaveBasin(): boolean {
+    if (!this.pointerState.inside) return false
+    this.pointerState.inside = false
+    return this.activeRoom === null && !this.reducedMotion
+  }
+
+  getDraggingId(): RoomId | null {
+    return this.drag ? this.drag.id : null
+  }
+
+  cancelDrag(id?: RoomId, pointerId?: number): boolean {
+    const drag = this.drag
+    if (!drag) return false
+    if (id !== undefined && drag.id !== id) return false
+    if (pointerId !== undefined && drag.pointerId !== pointerId) return false
+
+    this.drag = null
+    const body = this.bodyById[drag.id]
+    body.vx = 0
+    body.vy = 0
+    const mot = this.motionById[drag.id]
+    mot.vx = 0
+    mot.vy = 0
+    this.setToyDragging(drag.id, false)
+    return true
   }
 
   pointerDownToy(
@@ -402,16 +413,15 @@ export class WorldSimulation {
     timeStamp: number,
     basinRect?: BasinViewportRect,
   ): boolean {
+    if (this.activeRoom !== null || this.drag !== null) {
+      return false
+    }
     if (basinRect) {
       this.setBasinRect(basinRect)
-    }
-    if (this.activeRoom !== null) {
-      return false
     }
 
     const body = this.bodyById[id]
     this.returning = false
-    body.dragging = true
     body.vx = 0
     body.vy = 0
 
@@ -432,7 +442,7 @@ export class WorldSimulation {
     const mot = this.motionById[id]
     mot.vx = 0
     mot.vy = 0
-    mot.dragging = true
+    this.setToyDragging(id, true)
     return true
   }
 
@@ -458,14 +468,10 @@ export class WorldSimulation {
     }
 
     const bounds = getBasinBounds(this.metrics, body.homeW, body.homeH)
-    const nextX = Math.max(
-      bounds.left,
-      Math.min(bounds.right, clientX - this.basinRect.left + drag.offsetX),
-    )
-    const nextY = Math.max(
-      bounds.top,
-      Math.min(bounds.bottom, clientY - this.basinRect.top + drag.offsetY),
-    )
+    const x = clientX - this.basinRect.left + drag.offsetX
+    const y = clientY - this.basinRect.top + drag.offsetY
+    const nextX = Math.max(bounds.left, Math.min(bounds.right, x))
+    const nextY = Math.max(bounds.top, Math.min(bounds.bottom, y))
 
     const prevSample = drag.samples[drag.samples.length - 1]
     const dtInst = Math.max(0.012, (timeStamp - (prevSample?.t ?? timeStamp)) / 1000)
@@ -484,7 +490,7 @@ export class WorldSimulation {
     const mot = this.motionById[id]
     mot.vx = body.vx
     mot.vy = body.vy
-    mot.dragging = true
+    this.setToyDragging(id, true)
     return true
   }
 
@@ -492,24 +498,40 @@ export class WorldSimulation {
     id: RoomId,
     pointerId: number,
     cancelled = false,
+    releasedAt?: number,
   ): ToyPointerUpResult {
     const drag = this.drag
     if (!drag || drag.id !== id || drag.pointerId !== pointerId) {
       return { kind: 'noop' }
     }
 
-    this.drag = null
-    const body = this.bodyById[id]
-    body.dragging = false
-    this.motionById[id].dragging = false
+    if (cancelled) {
+      this.cancelDrag(id, pointerId)
+      return { kind: 'cancelled', id }
+    }
 
-    if (cancelled) return { kind: 'cancelled', id }
-    if (!drag.moved) return { kind: 'click', id }
+    this.drag = null
+    this.setToyDragging(id, false)
+
+    const body = this.bodyById[id]
+    if (!drag.moved) {
+      body.vx = 0
+      body.vy = 0
+      this.motionById[id].vx = 0
+      this.motionById[id].vy = 0
+      return { kind: 'click', id }
+    }
 
     const first = drag.samples[0]
     const last = drag.samples[drag.samples.length - 1]
     if (!first || !last) return { kind: 'click', id }
 
+    // A pause before release cancels the flick.
+    if (releasedAt !== undefined && releasedAt - last.t > FLICK_SAMPLE_WINDOW_MS) {
+      body.vx = body.vy = 0
+      this.motionById[id].vx = this.motionById[id].vy = 0
+      return { kind: 'flick', id, vx: 0, vy: 0 }
+    }
     const dtSec = Math.max(0.012, (last.t - first.t) / 1000)
     let vx = (last.x - first.x) / dtSec
     let vy = (last.y - first.y) / dtSec
@@ -528,10 +550,12 @@ export class WorldSimulation {
 
   step(dt: number, elapsed: number): boolean {
     const safeDt = Math.min(0.04, Math.max(0.001, dt))
-    this.pointerMovedSinceStep = false
 
     const room = this.activeRoom
     const camMoving = this.stepCamera(safeDt)
+    const targetDrift = this.pointerState.inside ? 0 : 1
+    this.driftWeight += (targetDrift - this.driftWeight) * (1 - Math.exp(-14 * safeDt))
+    if (Math.abs(targetDrift - this.driftWeight) < 0.001) this.driftWeight = targetDrift
     this.headlineOpacity = this.computeHeadlineOpacity()
 
     if (room !== null && this.cameraState.settled && this.settleEmittedForRoom !== room) {
@@ -551,10 +575,6 @@ export class WorldSimulation {
 
   getMetrics(): LayoutMetrics {
     return this.metrics
-  }
-
-  getActiveRoom(): RoomId | null {
-    return this.activeRoom
   }
 
   getPhase(): WorldPhase {
@@ -594,8 +614,22 @@ export class WorldSimulation {
     return this.renderStates
   }
 
-  getGardenInput(): GardenFrameInput {
-    return this.gardenInput
+  getPaneInput(): PaneFrameInput {
+    return this.paneInput
+  }
+
+  getPointerState(): Readonly<BasinPointerState> {
+    return this.pointerState
+  }
+
+  private setToyDragging(id: RoomId, dragging: boolean): void {
+    const body = this.bodyById[id]
+    body.dragging = dragging
+    this.motionById[id].dragging = dragging
+    const gToy = this.paneInput.toys[body.orderIndex]
+    if (gToy) {
+      gToy.dragging = dragging
+    }
   }
 
   private stepCamera(safeDt: number): boolean {
@@ -683,7 +717,6 @@ export class WorldSimulation {
     const returning = this.returning
     let allReturned = returning
     let anyToyActive = false
-    const waveSpeed = Math.hypot(this.pointerWave.vx, this.pointerWave.vy)
 
     for (const b of this.bodies) {
       this.lerpBodyToHomeSize(b, sizeLerp)
@@ -695,7 +728,7 @@ export class WorldSimulation {
 
       const moved = returning
         ? this.stepReturningBody(b, safeDt)
-        : this.stepCoastingBody(b, safeDt, waveSpeed)
+        : this.stepCoastingBody(b, safeDt)
       if (moved) {
         if (returning) allReturned = false
         anyToyActive = true
@@ -715,7 +748,6 @@ export class WorldSimulation {
       this.clampBodyToBounds(b, false)
     }
 
-    this.decayPointerWave(safeDt)
     if (returning && allReturned) {
       this.returning = false
     }
@@ -755,20 +787,7 @@ export class WorldSimulation {
     return stillReturning
   }
 
-  private stepCoastingBody(b: ToyBody, safeDt: number, waveSpeed: number): boolean {
-    const wave = this.pointerWave
-    if (!this.reducedMotion && wave.inside && waveSpeed > WAKE_SPEED_THRESHOLD) {
-      const dpx = b.x - wave.x
-      const dpy = b.y - wave.y
-      const dist = Math.hypot(dpx, dpy)
-      const reach = Math.max(b.homeW, b.homeH) * WAKE_REACH_MULT
-      if (dist > Math.min(b.homeW, b.homeH) * 0.42 && dist < reach) {
-        const falloff = (1 - dist / reach) * Math.min(1, waveSpeed / 950)
-        b.vx += (dpx / dist) * falloff * WAKE_FORCE * safeDt
-        b.vy += (dpy / dist) * falloff * WAKE_FORCE * safeDt
-      }
-    }
-
+  private stepCoastingBody(b: ToyBody, safeDt: number): boolean {
     b.x += b.vx * safeDt
     b.y += b.vy * safeDt
     const friction = Math.exp(-FRICTION_RATE * safeDt)
@@ -823,29 +842,36 @@ export class WorldSimulation {
     const dx = b.x - a.x
     const dy = b.y - a.y
     const dist = Math.hypot(dx, dy)
-    if (dist <= 0.001 || dist >= minDist) return false
+    if (dist >= minDist) return false
 
-    const nx = dx / dist
-    const ny = dy / dist
+    const nx = dist > 0.001 ? dx / dist : 1
+    const ny = dist > 0.001 ? dy / dist : 0
     const overlap = minDist - dist
 
-    if (a.dragging && !b.dragging) {
-      const shove = Math.max(115, overlap * 16)
-      b.x += nx * overlap
-      b.y += ny * overlap
-      b.vx += nx * shove
-      b.vy += ny * shove
+    if (a.dragging || b.dragging) {
+      const held = a.dragging ? a : b
+      const free = a.dragging ? b : a
+      const sign = a.dragging ? 1 : -1
+      free.x += sign * nx * overlap
+      free.y += sign * ny * overlap
+      this.clampBodyToBounds(free, false)
+      // If the wall blocks separation, slide around the held creature along the wall.
+      const gapX = free.x - held.x
+      const gapY = free.y - held.y
+      if (Math.hypot(gapX, gapY) < minDist - 0.001) {
+        if (Math.abs(gapX) < Math.abs(nx * minDist) - 0.001) {
+          const direction = held.y < this.metrics.basinH / 2 ? 1 : -1
+          free.y = held.y + direction * Math.sqrt(minDist ** 2 - gapX ** 2)
+        } else {
+          const direction = held.x < this.metrics.basinW / 2 ? 1 : -1
+          free.x = held.x + direction * Math.sqrt(minDist ** 2 - gapY ** 2)
+        }
+      }
+      const shove = Math.max(115, overlap * 16) / minDist
+      free.vx += (free.x - held.x) * shove
+      free.vy += (free.y - held.y) * shove
       return true
     }
-    if (b.dragging && !a.dragging) {
-      const shove = Math.max(115, overlap * 16)
-      a.x -= nx * overlap
-      a.y -= ny * overlap
-      a.vx -= nx * shove
-      a.vy -= ny * shove
-      return true
-    }
-    if (a.dragging || b.dragging) return false
 
     const push = overlap * 0.5
     a.x -= nx * push
@@ -864,19 +890,8 @@ export class WorldSimulation {
     return true
   }
 
-  private decayPointerWave(safeDt: number): void {
-    const wave = this.pointerWave
-    const decay = Math.exp(-WAKE_DECAY_RATE * safeDt)
-    wave.vx *= decay
-    wave.vy *= decay
-    if (Math.hypot(wave.vx, wave.vy) < 0.1) {
-      wave.vx = 0
-      wave.vy = 0
-    }
-  }
-
   private syncAllToyOutputs(elapsed: number, isDocked: boolean): boolean {
-    const baseDrift = this.metrics.compact ? COMPACT_DRIFT_AMP : WIDE_DRIFT_AMP
+    const baseDrift = this.driftWeight * (this.metrics.compact ? COMPACT_DRIFT_AMP : WIDE_DRIFT_AMP)
     let anyDrift = false
 
     for (let i = 0; i < this.bodies.length; i++) {
@@ -913,7 +928,8 @@ export class WorldSimulation {
     const m = this.metrics
     return (
       Math.abs(x - m.basinW * 0.5) < Math.min(320, m.basinW * 0.36) &&
-      Math.abs(y - (m.basinH * 0.5 - 12)) < (m.compact ? 88 : 112)
+      Math.abs(y - (m.basinH * 0.5 - (m.compact ? Math.min(62, m.basinH * 0.075) : 6))) <
+          Math.min(m.basinH * 0.17, 112)
     )
   }
 
@@ -930,7 +946,7 @@ export class WorldSimulation {
     mot.dragging = b.dragging
     mot.docked = isDocked
 
-    const gToy = this.gardenInput.toys[index]
+    const gToy = this.paneInput.toys[index]
     if (gToy) {
       const bw = Math.max(1, this.metrics.basinW)
       const bh = Math.max(1, this.metrics.basinH)

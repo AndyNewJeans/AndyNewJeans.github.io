@@ -1,21 +1,28 @@
 name: CI
 
 on:
-  push:
-    branches: [main]
   pull_request:
+  workflow_call:
+    inputs:
+      upload_dist:
+        description: Upload the tested ./dist build artifact for downstream Pages deployment
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   verify:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    permissions:
+      contents: read
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -32,28 +39,13 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Lint
-        run: pnpm lint
-
-      - name: Typecheck
-        run: pnpm typecheck
-
-      - name: Unit tests
-        run: pnpm test
-
-      - name: Privacy & security check
-        run: pnpm check:privacy
-
-      - name: Build
-        run: pnpm build
-
-      - name: Bundle budget check
-        run: pnpm check:budget
+      - name: Lint, typecheck, architecture, dead-code, unit tests, privacy, build & budget
+        run: pnpm check
 
       - name: Install Playwright Chromium
         run: pnpm exec playwright install --with-deps chromium
 
-      - name: E2E behavioral regression tests
+      - name: E2E behavioral regression tests (against tested ./dist)
         run: pnpm test:e2e
 
       - name: Upload Playwright artifacts on failure
@@ -63,3 +55,12 @@ jobs:
           name: playwright-test-results
           path: test-results/
           retention-days: 7
+
+      - name: Upload verified build artifact for deployment
+        if: inputs.upload_dist == true && github.event_name != 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: tested-site-dist
+          path: ./dist
+          retention-days: 1
+          if-no-files-found: error

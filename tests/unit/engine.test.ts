@@ -1,7 +1,7 @@
 import { createElement } from 'react'
 import { cleanup, fireEvent, render } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { ROOM_IDS, ROOM_REGISTRY, SWITCH_KEYCAPS, type RoomId } from '@/domain'
+import { ROOM_IDS, ROOM_REGISTRY, type RoomId } from '@/domain'
 import {
   DRAG_THRESHOLD_PX,
   FrameScheduler,
@@ -16,11 +16,11 @@ import {
   getCameraTarget,
   getDockedPoint,
   getHomePoint,
+  getToyShape,
   type FramePhase,
 } from '@/engine'
 import {
   DockPeekCard,
-  TOY_RENDERERS,
   WorldStage,
 } from '@/features/world'
 
@@ -38,6 +38,7 @@ describe('engine layout math', () => {
       compact: false,
       basinW: 1248,
       basinH: 694,
+      basinRadius: 26,
       basinYOffset: 18,
       dockH: 112,
       dockV: 133,
@@ -60,6 +61,7 @@ describe('engine layout math', () => {
       compact: true,
       basinW: 366,
       basinH: 766,
+      basinRadius: 26,
       basinYOffset: 16,
       dockH: 82,
       dockV: 0,
@@ -91,9 +93,7 @@ describe('engine layout math', () => {
 
     for (const m of [wide, compact]) {
       for (const id of ROOM_IDS) {
-        const shape = m.compact
-          ? ROOM_REGISTRY[id].toy.compactShape
-          : ROOM_REGISTRY[id].toy.wideShape
+        const shape = getToyShape(id, m)
         const bounds = getBasinBounds(m, shape.w, shape.h)
         const [hx, hy] = getHomePoint(id, m)
         expect(hx).toBeGreaterThanOrEqual(bounds.left)
@@ -360,7 +360,7 @@ describe('FrameScheduler', () => {
 })
 
 describe('WorldSimulation', () => {
-  it('orders bodies by ROOM_IDS, preserves drift seeds, and emits declarative ai-rag clarityAura', () => {
+  it('orders bodies by ROOM_IDS and reports idle creatures as stationary', () => {
     const sim = new WorldSimulation(1280, 800)
     expect(sim.getBodies().map((b) => b.id)).toEqual([...ROOM_IDS])
 
@@ -370,16 +370,9 @@ describe('WorldSimulation', () => {
       expect(body.speed).toBeCloseTo(ROOM_REGISTRY[id].toy.driftSpeed, 10)
     }
 
-    const garden = sim.getGardenInput()
-    expect(garden.toys.map((t) => t.id)).toEqual([...ROOM_IDS])
-    // ai-rag is at canonical index 1 (NOT legacy index 2) and carries clarityAura declaratively
-    expect(garden.toys[1].id).toBe('ai-rag')
-    expect(garden.toys[1].clarityAura).toEqual({ idleAlpha: 0.26, scale: 0.92 })
-    for (const toy of garden.toys) {
-      if (toy.id !== 'ai-rag') {
-        expect(toy.clarityAura).toBeUndefined()
-      }
-    }
+    const pane = sim.getPaneInput()
+    expect(pane.toys.map((t) => t.id)).toEqual([...ROOM_IDS])
+    expect(pane.toys.every(toy => !toy.dragging)).toBe(true)
   })
 
   it('converges camera & docked toys deterministically, fires onSettle once, and sleeps at 0fps', () => {
@@ -527,23 +520,34 @@ describe('WorldSimulation', () => {
     )
   })
 
-  it('tracks immutable pointerSeq segments and compact vs wide drift amplitudes', () => {
+  it('keeps all five resting creatures at their anchors across responsive resizes', () => {
+    const sim = new WorldSimulation(1360, 850)
+    for (const [width, height] of [[390,844],[320,568],[960,600],[1280,800]] as const) {
+      const m = sim.resize(width,height)
+      for (const id of ROOM_IDS) {
+        const body = sim.getBody(id)
+        expect([body.x,body.y]).toEqual(getHomePoint(id,m))
+        expect(body.w).toBe(body.h)
+        expect(body.w).toBeGreaterThanOrEqual(44)
+      }
+    }
+  })
+
+  it('tracks the latest pointer position for the creatures and compact vs wide drift amplitudes', () => {
     const sim = new WorldSimulation(1280, 800)
     sim.setBasinRect({ left: 0, top: 0, width: 1248, height: 694 })
 
     sim.pointerMoveBasin(124.8, 69.4) // enters at (0.1, 0.1)
-    const g1 = sim.getGardenInput()
-    expect(g1.pointerInside).toBe(true)
-    expect(g1.pointerSeq).toBe(1)
-    expect(g1.prevPointerNx).toBeCloseTo(0.1, 3)
-    expect(g1.pointerNx).toBeCloseTo(0.1, 3)
+    const pointer = sim.getPointerState()
+    expect(pointer.inside).toBe(true)
+    expect(pointer.nx).toBeCloseTo(0.1, 3)
 
-    // Two coalesced moves before step keep unbroken segment start (0.1 -> 0.5)
     sim.pointerMoveBasin(374.4, 208.2)
     sim.pointerMoveBasin(624.0, 347.0)
-    expect(g1.pointerSeq).toBe(3)
-    expect(g1.prevPointerNx).toBeCloseTo(0.1, 3)
-    expect(g1.pointerNx).toBeCloseTo(0.5, 3)
+    expect(pointer.nx).toBeCloseTo(0.5, 3)
+    expect(pointer.ny).toBeCloseTo(0.5, 3)
+    sim.pointerLeaveBasin()
+    expect(pointer.inside).toBe(false)
 
     sim.step(1 / 60, 1)
     const wideDriftX = Math.abs(
@@ -561,22 +565,19 @@ describe('WorldSimulation', () => {
   })
 })
 
-describe('WorldStage & TerrariumBasin accessibility and DI integration', () => {
+describe('WorldStage & GlassBasin accessibility and DI integration', () => {
   it('fixes nested button a11y, renders canonical ROOM_IDS order, and renders all 5 toys', () => {
     const onSelectRoom = vi.fn()
     const onGoHome = vi.fn()
-    const glassLives: Array<boolean | undefined> = []
 
     const props = {
       lang: 'en' as const,
       resolvedTheme: 'light' as const,
       onSelectRoom,
       onGoHome,
-      renderGarden: () => createElement('div', { 'data-testid': 'garden-stub' }),
-      renderGlassSurface: (surfaceProps: { live?: boolean }) => {
-        glassLives.push(surfaceProps.live)
-        return createElement('span', { 'data-testid': 'glass-stub' })
-      },
+      renderPane: () => createElement('div', { 'data-testid': 'pane-stub' }),
+      renderCreature: ({ id, still }: { id: RoomId, still: boolean }) =>
+        createElement('span', { 'data-creature': id, 'data-still': still }),
       renderSpecimen: (id: RoomId) =>
         createElement('span', { 'data-testid': `specimen-${id}` }),
       renderRoom: ({
@@ -613,12 +614,12 @@ describe('WorldStage & TerrariumBasin accessibility and DI integration', () => {
       ROOM_IDS.map((id) => expect.stringContaining(`toy-${id}`)),
     )
 
-    // KeycapTester renders from canonical SWITCH_KEYCAPS + 4 .acrylic-screw studs
-    expect(container.querySelectorAll('.pbt-keycap')).toHaveLength(SWITCH_KEYCAPS.length)
-    expect(container.querySelectorAll('.acrylic-screw')).toHaveLength(4)
-    expect(container.querySelectorAll('.ticket-magnet')).toHaveLength(4)
-    expect(container.querySelectorAll('.gauge-screw')).toHaveLength(4)
-    expect(glassLives.every((v) => v === true)).toBe(true)
+    for (const id of ROOM_IDS) {
+      const button = container.querySelector(`.toy-${id} button`)!
+      expect(button.querySelector('[data-creature]')?.getAttribute('data-creature')).toBe(id)
+      expect(button.getAttribute('aria-label')).toContain(ROOM_REGISTRY[id].label.en)
+    }
+    expect(container.querySelectorAll('[data-still="false"]')).toHaveLength(5)
 
     // Switch to a room -> sibling return button renders outside <nav>, stage-center hidden & inert
     rerender(createElement(WorldStage, { ...props, activeRoom: 'ai-rag' }))
@@ -631,6 +632,7 @@ describe('WorldStage & TerrariumBasin accessibility and DI integration', () => {
     fireEvent.click(returnBtn!)
     expect(onGoHome).toHaveBeenCalledTimes(1)
 
+    expect(container.querySelectorAll('[data-still="true"]')).toHaveLength(5)
     expect(stageCenter.getAttribute('aria-hidden')).toBe('true')
     expect((stageCenter as HTMLElement).inert).toBe(true)
 
@@ -638,92 +640,6 @@ describe('WorldStage & TerrariumBasin accessibility and DI integration', () => {
     expect(sections).toHaveLength(ROOM_IDS.length)
     expect(sections[0].inert).toBe(true)
     expect(sections[1].inert).toBe(false) // ai-rag is index 1
-  })
-
-  it('sleeps PaperTicketToy and AnalogGaugeToy scheduler tasks when docked or reducedMotion', () => {
-    const registeredPhases: string[] = []
-    const tasks = new Map<string, (ctx: { now: number; dt: number; elapsed: number; reducedMotion: boolean }) => boolean>()
-    const mockScheduler = {
-      register: vi.fn((task) => {
-        registeredPhases.push(task.phase)
-        tasks.set(task.id, task.tick)
-        return () => {
-          tasks.delete(task.id)
-        }
-      }),
-      wake: vi.fn(),
-      setReducedMotion: vi.fn(),
-      isRunning: () => false,
-      dispose: vi.fn(),
-    }
-
-    const motion = {
-      id: 'order-flow' as const,
-      vx: 0,
-      vy: 0,
-      dragging: false,
-      docked: false,
-    }
-    const getMotion = (id: RoomId) => ({ ...motion, id })
-
-    const Ticket = TOY_RENDERERS['order-flow']
-    const Gauge = TOY_RENDERERS.analytics
-
-    // Home normal motion: both register in 'toys' phase
-    const { rerender } = render(
-      createElement(
-        'div',
-        null,
-        createElement(Ticket, {
-          id: 'order-flow',
-          docked: false,
-          reducedMotion: false,
-          getMotion,
-          scheduler: mockScheduler,
-        }),
-        createElement(Gauge, {
-          id: 'analytics',
-          docked: false,
-          reducedMotion: false,
-          getMotion,
-          scheduler: mockScheduler,
-        }),
-      ),
-    )
-
-    expect(registeredPhases).toEqual(['toys', 'toys'])
-    expect(tasks.size).toBe(2)
-
-    // PaperTicketToy returns false immediately when resting (vx=vy=0) so scheduler can sleep
-    const ticketTick = tasks.get('toy:order-flow:parallax')!
-    expect(ticketTick({ now: 16, dt: 0.016, elapsed: 0.016, reducedMotion: false })).toBe(false)
-
-    // AnalogGaugeToy returns true while oscillating at Home
-    const gaugeTick = tasks.get('toy:analytics:gauge')!
-    expect(gaugeTick({ now: 16, dt: 0.016, elapsed: 0.016, reducedMotion: false })).toBe(true)
-
-    // Docking unregisters both tasks cleanly (0fps sleep)
-    rerender(
-      createElement(
-        'div',
-        null,
-        createElement(Ticket, {
-          id: 'order-flow',
-          docked: true,
-          reducedMotion: false,
-          getMotion,
-          scheduler: mockScheduler,
-        }),
-        createElement(Gauge, {
-          id: 'analytics',
-          docked: true,
-          reducedMotion: false,
-          getMotion,
-          scheduler: mockScheduler,
-        }),
-      ),
-    )
-    expect(tasks.size).toBe(0)
   })
 
   it('hides DockPeekCard in compact mode and renders clamped preview in desktop mode', () => {
@@ -769,18 +685,39 @@ describe('WorldStage & TerrariumBasin accessibility and DI integration', () => {
     expect(card?.textContent).toContain('数据分析')
   })
 
-  it('applies cursor liquid wake and return-to-home spring cleanly', () => {
+  it.each([[1360,850],[390,844],[844,390],[320,658]])(
+    'preserves the grab point on a flat %i x %i basin', (w,h) => {
+      const sim = new WorldSimulation(w, h)
+      const m = sim.getMetrics()
+      const rect = {left: 12, top: 55, width: m.basinW, height: m.basinH}
+      const bee = sim.getBody('ai-rag')
+      sim.pointerDownToy('ai-rag', 1, rect.left + bee.x + 6, rect.top + bee.y - 8, 0, rect)
+      sim.pointerMoveToy('ai-rag', 1, rect.left + rect.width/2 + 6, rect.top + rect.height/2 - 8, 16)
+      sim.pointerMoveBasin(rect.left + 1, rect.top + 1)
+      for (let i = 1; i <= 60; i++) sim.step(1/60, i/60)
+      const toy = sim.getToyRenderState('ai-rag')
+      expect(toy.renderX).toBeCloseTo(rect.width/2)
+      expect(toy.renderY).toBeCloseTo(rect.height/2)
+    },
+  )
+
+  it('keeps creatures anchored during pointer movement and springs back home after a drag', () => {
     const sim = new WorldSimulation(1280, 800)
     const m = sim.getMetrics()
     sim.setBasinRect({ left: 0, top: 0, width: m.basinW, height: m.basinH })
 
-    // Cursor brisk swipe next to 'about' nudges its velocity via liquid wake
+    // Pointer tracking for the eyes should never push the gecko.
     const about = sim.getBody('about')
     const baseVx = about.vx
     sim.pointerMoveBasin(about.x - 105, about.y)
-    sim.pointerMoveBasin(about.x - 65, about.y) // dx=40 -> vx=1600 > 180, dist=65 in (55, 165)
+    sim.pointerMoveBasin(about.x - 65, about.y)
     sim.step(0.03, 0.03)
-    expect(sim.getBody('about').vx).toBeGreaterThan(baseVx)
+    expect(sim.getBody('about').vx).toBe(baseVx)
+    for (let i = 1; i <= 60; i++) sim.step(1 / 60, i / 60)
+    for (const body of sim.getBodies()) {
+      const state = sim.getToyRenderState(body.id)
+      expect([state.renderX, state.renderY]).toEqual([body.homeX, body.homeY])
+    }
 
     // Displace 'about' then triggerReturnHome -> converges back to exact home point
     sim.pointerDownToy('about', 1, about.x, about.y, 0)

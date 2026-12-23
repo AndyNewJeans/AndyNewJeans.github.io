@@ -35,13 +35,28 @@ export interface PeekPosition {
   readonly side: RoomSide
 }
 
+export const BASIN_RADIUS_PX = 26
 export const COMPACT_BREAKPOINT_PX = 860
+export const COMPACT_MEDIA_QUERY = `(max-width: ${COMPACT_BREAKPOINT_PX - 1}px)`
 const DEFAULT_PEEK_CARD_W = 244
 const DEFAULT_PEEK_CARD_H = 74
 
-export function getToyShape(id: RoomId, compact: boolean): ToyShape {
+export function isCompactViewport(width: number): boolean {
+  return width < COMPACT_BREAKPOINT_PX
+}
+
+export function getToyShape(id: RoomId, m: LayoutMetrics): ToyShape {
   const toy = ROOM_REGISTRY[id].toy
-  return compact ? toy.compactShape : toy.wideShape
+  const shape = m.compact ? toy.compactShape : toy.wideShape
+  // A landscape phone has room for the desktop arrangement with smaller models.
+  if (m.basinH < 460 && m.basinW >= 460) {
+    const size = Math.round(Math.max(52, toy.wideShape.w * m.basinH / 715))
+    return { ...shape, w: size, h: size }
+  }
+  const scale = m.compact
+    ? Math.min(1, m.basinH / 675, m.basinW / 350)
+    : Math.min(1, m.basinH / 700, m.basinW / 1020)
+  return { ...shape, w: Math.round(shape.w * scale), h: Math.round(shape.h * scale) }
 }
 
 function getEffectiveRoomSide(room: RoomId, compact: boolean): RoomSide {
@@ -55,7 +70,7 @@ export function computeToyBorderRadius(
   homeRadius: number,
   docked: boolean,
 ): number {
-  if (ROOM_REGISTRY[id].toy.isDome) {
+  if (ROOM_REGISTRY[id].toy.wideShape.radius >= 999) {
     return 9999
   }
   if (docked) {
@@ -65,19 +80,20 @@ export function computeToyBorderRadius(
 }
 
 export function computeMetrics(w: number, h: number): LayoutMetrics {
-  const compact = w < COMPACT_BREAKPOINT_PX
+  const compact = isCompactViewport(w)
   const topChrome = compact ? 58 : 64
   const rimGap = compact ? 14 : 24
 
   if (compact) {
     const basinW = Math.max(300, w - 24)
-    const basinH = Math.max(480, h - topChrome - 20)
+    const basinH = Math.max(240, h - topChrome - 20)
     return {
       w,
       h,
       compact: true,
       basinW,
       basinH,
+      basinRadius: BASIN_RADIUS_PX,
       basinYOffset: 16,
       dockH: 82,
       dockV: 0,
@@ -88,7 +104,7 @@ export function computeMetrics(w: number, h: number): LayoutMetrics {
   }
 
   const basinW = Math.min(1248, Math.max(740, w - 32))
-  const basinH = Math.min(700, Math.max(480, h - topChrome - 42))
+  const basinH = Math.min(700, Math.max(240, h - topChrome - 42))
   const dockH = w < 1040 ? 142 : 112
   const dockV = Math.min(138, Math.max(114, Math.round(w * 0.104)))
 
@@ -98,6 +114,7 @@ export function computeMetrics(w: number, h: number): LayoutMetrics {
     compact: false,
     basinW,
     basinH,
+    basinRadius: BASIN_RADIUS_PX,
     basinYOffset: 18,
     dockH,
     dockV,
@@ -125,9 +142,10 @@ export function getCameraTarget(room: RoomId | null, m: LayoutMetrics): [number,
 }
 
 export function getBasinBounds(m: LayoutMetrics, bw: number, bh: number): BasinBounds {
-  const padX = m.compact ? 14 : 26
-  const padTop = m.compact ? 18 : 28
-  const padBottom = m.compact ? 30 : 38
+  // Keep lifted toys and their labels inside the rounded glass.
+  const padX = m.compact ? 14 : 22
+  const padTop = padX
+  const padBottom = padTop + 18
   return {
     left: padX + bw * 0.5,
     right: m.basinW - padX - bw * 0.5,
@@ -138,8 +156,9 @@ export function getBasinBounds(m: LayoutMetrics, bw: number, bh: number): BasinB
 
 export function getHomePoint(id: RoomId, m: LayoutMetrics): [number, number] {
   const toy = ROOM_REGISTRY[id].toy
-  const [nx, ny] = m.compact ? toy.compactAnchor : toy.wideAnchor
-  const shape = m.compact ? toy.compactShape : toy.wideShape
+  const portrait = m.compact && (m.basinH >= 460 || m.basinW < 460)
+  const [nx, ny] = portrait ? toy.compactAnchor : toy.wideAnchor
+  const shape = getToyShape(id, m)
   const bounds = getBasinBounds(m, shape.w, shape.h)
   return [
     Math.max(bounds.left, Math.min(bounds.right, nx * m.basinW)),

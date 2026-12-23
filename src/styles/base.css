@@ -79,14 +79,12 @@
     .case-ol li,
     .dial-sec-group,
     .peek,
-    .toy-launch-ripple,
     .glass-block-item[data-docked='true'] .glass-block-lens,
     .glass-block-item[data-docked='true'] .glass-block-lens::after,
     .ccard,
     .case-next,
     .next-arrow,
-    .stack-gh-link,
-    .anchor-tile {
+    .stack-gh-link {
       transition: none !important;
       animation: none !important;
     }

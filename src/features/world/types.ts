@@ -1,7 +1,7 @@
 import type { ReactNode, Ref, RefObject } from 'react'
-import type { GlassSurfaceProps } from '@/adapters/liquid-glass/types'
+import type { CreatureProps } from '@/adapters/GlassCreature'
 import type { Lang, RoomId } from '@/domain'
-import type { FrameSchedulerHandle, GardenFrameInput } from '@/engine'
+import type { FrameSchedulerHandle, PaneFrameInput } from '@/engine'
 import type { ResolvedTheme } from '@/platform'
 
 export interface DockPeekState {
@@ -15,16 +15,18 @@ export interface DockPeekState {
   readonly visible: boolean
 }
 
-export interface WorldGardenRenderProps {
+export interface WorldPaneRenderProps {
   readonly theme: ResolvedTheme
   readonly docked: boolean
   readonly reducedMotion: boolean
+  readonly compact: boolean
+  readonly basinRadius: number
   readonly headline: {
     readonly title: string
     readonly subtitle: string
     readonly lang: Lang
   }
-  readonly inputRef: RefObject<GardenFrameInput>
+  readonly inputRef: RefObject<PaneFrameInput>
   readonly scheduler: FrameSchedulerHandle
 }
 
@@ -48,10 +50,9 @@ export interface WorldStageProps {
   readonly activeRoom: RoomId | null
   readonly onSelectRoom: (room: RoomId) => void
   readonly onGoHome: () => void
-  readonly renderGarden: (props: WorldGardenRenderProps) => ReactNode
-  readonly renderGlassSurface: (props: GlassSurfaceProps) => ReactNode
+  readonly renderPane: (props: WorldPaneRenderProps) => ReactNode
+  readonly renderCreature: (props: CreatureProps) => ReactNode
   readonly renderSpecimen: (id: RoomId, className?: string) => ReactNode
   readonly renderRoom: (props: RoomRenderProps) => ReactNode
-  readonly onMeasureGlassHost?: (el: HTMLElement) => void
   readonly stageRef?: Ref<WorldStageHandle>
 }

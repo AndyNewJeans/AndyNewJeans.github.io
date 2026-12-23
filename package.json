@@ -6,6 +6,7 @@
   "packageManager": "pnpm@11.5.2",
   "scripts": {
     "dev": "vite",
+    "render:creatures": "node scripts/render-creatures.mjs",
     "build": "tsc -b && vite build",
     "typecheck": "tsc -b",
     "lint": "oxlint --deny-warnings",
@@ -13,9 +14,11 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "playwright test",
+    "check:arch": "fallow architecture",
+    "check:dead-code": "fallow dead-code",
     "check:privacy": "node scripts/check-privacy.mjs",
     "check:budget": "node scripts/check-bundle-budget.mjs",
-    "check": "pnpm lint && pnpm typecheck && pnpm test && pnpm check:privacy && pnpm build && pnpm check:budget"
+    "check": "pnpm lint && pnpm typecheck && pnpm check:arch && pnpm check:dead-code && pnpm test && pnpm check:privacy && pnpm build && pnpm check:budget"
   },
   "dependencies": {
     "@ui-sdk/core": "0.1.0-beta.13",
@@ -32,6 +35,7 @@
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
     "@vitest/coverage-v8": "^5.1.2",
+    "fallow": "3.54.0",
     "happy-dom": "^21.0.4",
     "oxlint": "^1.98.0",
     "tailwindcss": "^4.3.5",

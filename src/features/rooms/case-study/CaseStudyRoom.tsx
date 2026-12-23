@@ -1,4 +1,4 @@
-import type { CSSProperties, RefObject } from 'react'
+import { lazy, Suspense, useState, type CSSProperties, type RefObject } from 'react'
 import {
   CASE_COPY,
   CASE_SECTIONS,
@@ -14,6 +14,8 @@ import { useScrollReveal } from '../hooks/useScrollReveal'
 import { CaseColophon } from './CaseColophon'
 import { CaseNextPlate } from './CaseNextPlate'
 import { CaseStudyRail } from './CaseStudyRail'
+
+const ProjectShowcase = lazy(() => import('./ProjectShowcase'))
 
 export interface CaseStudyRoomProps {
   readonly project: ProjectRoomDef
@@ -44,6 +46,10 @@ export function CaseStudyRoom({
     roomId: project.id,
   })
 
+  // Keep the preview in place during the outgoing slide and on return visits.
+  const [opened, setOpened] = useState(active)
+  if (active && !opened) setOpened(true)
+
   const { content } = project
   const nextRoomId = getNextRoomId(project.id)
 
@@ -67,14 +73,20 @@ export function CaseStudyRoom({
 
       <article className="case-story">
         <div className="case-head" data-sec="overview">
-          {/* Zero eyebrow — icon miniature + two-tone wordmark + 1-line tagline */}
+          <div className="project-frame">
+            {opened && (
+              <Suspense fallback={<Specimen id={project.id} className="demo-loading" />}>
+                <ProjectShowcase project={project.id} lang={lang} />
+              </Suspense>
+            )}
+          </div>
           <div
             className="case-title-lockup"
             data-reveal=""
             style={{ '--stagger': 0 } as CSSProperties}
           >
             <span className="case-icon-badge" aria-hidden="true">
-              <Specimen id={project.id} className="size-16" />
+              <Specimen id={project.id} className="project-icon" />
             </span>
             <div className="case-name">
               <h1
@@ -117,7 +129,6 @@ export function CaseStudyRoom({
           </section>
         </div>
 
-        {/* Calm editorial thesis breath breaking the 2-column rhythm */}
         <p className="case-thesis" data-rise="">
           {t(content.thesis, lang)}
         </p>
@@ -155,11 +166,7 @@ export function CaseStudyRoom({
           </section>
         </div>
 
-        <CaseNextPlate
-          nextRoomId={nextRoomId}
-          lang={lang}
-          onSelectRoom={onSelectRoom}
-        />
+        <CaseNextPlate nextRoomId={nextRoomId} lang={lang} onSelectRoom={onSelectRoom} />
       </article>
     </div>
   )

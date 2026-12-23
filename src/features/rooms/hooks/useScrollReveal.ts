@@ -1,5 +1,8 @@
 import { useEffect, type RefObject } from 'react'
 
+/** Shared hold window matching `EXIT_SETTLE_HOLD_MS` so outgoing room visuals stay intact during slide-out. */
+export const ROOM_EXIT_HOLD_MS = 400
+
 export interface UseScrollRevealOptions {
   readonly active: boolean
   readonly settled: boolean
@@ -19,11 +22,14 @@ export function useScrollReveal(
     if (nodes.length === 0) return
 
     if (!active) {
+      const revealedNodes = nodes.filter((node) => node.classList.contains('in'))
+      if (revealedNodes.length === 0) return
+
       const resetTimer = window.setTimeout(() => {
-        for (const node of nodes) {
+        for (const node of revealedNodes) {
           node.classList.remove('in')
         }
-      }, 440)
+      }, ROOM_EXIT_HOLD_MS)
       return () => window.clearTimeout(resetTimer)
     }
 

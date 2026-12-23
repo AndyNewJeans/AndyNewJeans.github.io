@@ -6,40 +6,65 @@
   .about-spread {
     width: 100%;
     display: grid;
-    grid-template-columns: minmax(225px, 270px) minmax(0, 1.12fr) minmax(300px, 380px);
-    gap: clamp(28px, 4.2vw, 56px);
+    grid-template-columns: 28% minmax(0, 1fr) 28%;
+    gap: clamp(32px, 4vw, 62px);
     align-items: stretch;
     padding: 8px 0;
   }
 
-  /* Concave sculpted ceramic tray holding the Hong Kong clock */
+  /* Victoria Harbour clock */
   .about-well {
+    position: relative;
+    min-height: 425px;
     padding: 14px;
     border-radius: 36px;
     background: var(--bg);
     border: 0;
-    box-shadow: var(--neu-inset);
+    box-shadow: var(--surface-recessed);
     display: flex;
   }
 
   .about-well-inner {
+    position: relative;
+    isolation: isolate;
     flex: 1;
     border-radius: 22px;
-    padding: 34px 20px;
-    background: var(--bg);
-    border: 0;
-    box-shadow: var(--neu-raised-sm);
+    padding: 8%;
     display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    text-align: center;
-    gap: 28px;
+    align-items: flex-start;
+    justify-content: space-between;
+    color: #113f43;
+    container-type: inline-size;
   }
 
+  .about-well-inner::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    z-index: -1;
+    background: url('/harbour.svg') center / 100% 100% no-repeat;
+    box-shadow: inset 0 2px 4px #0c343840;
+  }
+  [data-theme='dark'] .about-well-inner {
+    color: #f2fffb;
+  }
+  [data-theme='dark'] .about-well-inner::before {
+    background-image: url('/harbour.svg#night');
+    background-color: #385778;
+  }
+  .harbour-gecko {
+    position: absolute;
+    width: 52%;
+    bottom: -2%;
+    right: -12%;
+    filter: drop-shadow(0 10px 8px #112e3066);
+    pointer-events: none;
+  }
   .clock-dial-wrap {
-    width: 156px;
-    height: 156px;
+    width: 35%;
+    order: 1;
+    margin: -2.5% -2.5% 0 0;
   }
 
   .clock-dial-svg {
@@ -82,7 +107,7 @@
   .dial-tick.major {
     stroke: var(--ink);
     stroke-width: 2;
-    opacity: 0.82;
+    opacity: 1;
   }
 
   .dial-num {
@@ -128,20 +153,18 @@
   }
 
   .well-time {
-    font-family: var(--font-display);
-    font-size: 40px;
-    font-weight: 400;
+    font-family: var(--font-sans);
+    font-size: 19cqw;
+    font-weight: 700;
     font-variant-numeric: tabular-nums;
     letter-spacing: -0.02em;
     line-height: 1;
-    color: var(--ink);
   }
 
   .well-period {
     font-family: var(--font-sans);
-    font-size: 12.5px;
-    font-weight: 500;
-    color: var(--ink-muted);
+    font-size: clamp(10px, 5cqw, 14px);
+    font-weight: 600;
   }
 
   .about-bio {
@@ -156,7 +179,7 @@
     margin: 10px 0 0;
     font-size: 17px;
     font-weight: 400;
-    color: var(--ink-muted);
+    color: var(--ink);
   }
 
   .about-prose {
@@ -168,6 +191,7 @@
   }
 
   .about-prose .quiet-note {
+    opacity: 1;
     margin-top: 6px;
   }
 
@@ -200,7 +224,7 @@
     width: 7px;
     height: 7px;
     border-radius: 50%;
-    background: var(--accent);
+    background: var(--emerald);
     opacity: 0.85;
   }
 
@@ -208,12 +232,13 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 10px;
-    padding: 6px 7px 6px 16px;
+    gap: 12px;
+    min-height: 44px;
+    padding: 5px 5px 5px 16px;
     border-radius: 999px;
     background: var(--bg);
     border: 0;
-    box-shadow: var(--neu-socket);
+    box-shadow: var(--surface-well);
   }
 
   .about-action-url {
@@ -229,6 +254,17 @@
   .about-copy-btn {
     width: auto;
     flex-shrink: 0;
+    transition:
+      transform var(--dur-fast) cubic-bezier(0.25, 1, 0.5, 1),
+      opacity var(--dur-fast) ease;
+  }
+
+  .about-copy-btn:not([aria-disabled='true']):hover {
+    transform: translateY(-0.5px);
+  }
+
+  .about-copy-btn:not([aria-disabled='true']):active {
+    transform: scale(0.97);
   }
 
   .about-copy-fallback-wrap {
@@ -238,14 +274,14 @@
   }
 
   .about-copy-fallback {
-    min-height: 32px;
+    min-height: 34px;
     padding: 0 14px;
     border: 1px solid var(--line-strong);
     border-radius: 999px;
     background: var(--surface);
     color: var(--ink);
     font-family: var(--font-sans);
-    font-size: 13px;
+    font-size: 12.5px;
     font-weight: 600;
     cursor: pointer;
   }
@@ -270,7 +306,7 @@
     text-align: left;
     text-decoration: none;
     font: inherit;
-    box-shadow: var(--neu-raised-sm);
+    box-shadow: var(--surface-raised-sm);
     transition:
       transform var(--dur-med) cubic-bezier(0.25, 1, 0.5, 1),
       box-shadow var(--dur-med) ease;
@@ -278,12 +314,12 @@
 
   .ccard:hover:not(.static-ccard) {
     transform: translateY(-3px);
-    box-shadow: var(--neu-raised);
+    box-shadow: var(--surface-raised);
   }
 
   .ccard:active:not(.static-ccard) {
     transform: translateY(0);
-    box-shadow: var(--neu-inset);
+    box-shadow: var(--surface-recessed);
   }
 
   .ccard.static-ccard {
@@ -308,8 +344,8 @@
     place-items: center;
     background: var(--bg);
     border: 0;
-    box-shadow: var(--neu-socket);
-    color: var(--ink);
+    box-shadow: var(--surface-well);
+    color: var(--emerald);
     flex-shrink: 0;
   }
 
@@ -318,7 +354,7 @@
     top: 16px;
     right: 18px;
     font-size: 16px;
-    color: var(--accent);
+    color: var(--emerald);
     transition: transform var(--dur-med) cubic-bezier(0.25, 1, 0.5, 1);
   }
 

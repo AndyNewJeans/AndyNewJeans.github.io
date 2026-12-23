@@ -56,7 +56,7 @@ async function attachErrorMonitor(page: Page): Promise<ErrorMonitor> {
 }
 
 async function verifyWiredGlassCanvasNonBlank(page: Page) {
-  const canvas = page.locator('.wired-glass-canvas')
+  const canvas = page.locator('.glass-pane-canvas')
   await expect(canvas).toBeVisible()
 
   const box = await canvas.boundingBox()
@@ -74,7 +74,7 @@ async function verifyWiredGlassCanvasNonBlank(page: Page) {
           distinctBuckets: number
         }>((resolve) => {
           requestAnimationFrame(() => {
-            const el = document.querySelector<HTMLCanvasElement>('.wired-glass-canvas')
+            const el = document.querySelector<HTMLCanvasElement>('.glass-pane-canvas')
             if (!el || el.width === 0 || el.height === 0) {
               resolve({ width: 0, height: 0, nonZeroAlpha: 0, distinctBuckets: 0 })
               return
@@ -123,7 +123,7 @@ async function verifyWiredGlassCanvasNonBlank(page: Page) {
 async function openRoomViaToy(page: Page, roomId: (typeof ROOM_IDS)[number]) {
   const toyButton = page.locator(`.glass-block-item.toy-${roomId} .glass-block-lens`)
   await expect(toyButton).toBeVisible()
-  // Toys intentionally drift ±3px on desktop Home, so skip Playwright's zero-movement stability gate
+  // The idle creatures drift slightly until the pointer enters the glass.
   await toyButton.click({ force: true })
   await expect(page.locator('.studio-app')).toHaveAttribute('data-room', roomId)
   await expect(page).toHaveURL(new RegExp(`#${roomId}$`))
@@ -149,6 +149,13 @@ async function runPortfolioSmoke(page: Page, viewport: { width: number; height: 
   // 1. Verify home stage & non-blank WebGL2 wired glass canvas
   await expect(page.locator('.studio-app')).toHaveAttribute('data-room', 'home')
   await verifyWiredGlassCanvasNonBlank(page)
+  await expect(page.locator('.creature canvas[data-ready="true"]')).toHaveCount(5)
+
+  // The visible glass, pointer area and toy coordinates share the full opening.
+  const glass = page.locator('.glass-pane-canvas')
+  const shell = page.locator('.optical-basin-shell')
+  await expect.poll(async () => await glass.boundingBox()).toEqual(await shell.boundingBox())
+  expect(await page.locator('#stage-nav').boundingBox()).toEqual(await shell.boundingBox())
 
   // 2. Toggle Day <-> Night mode
   const initialTheme = await page.locator('html').getAttribute('data-theme')
@@ -175,6 +182,17 @@ async function runPortfolioSmoke(page: Page, viewport: { width: number; height: 
   // 4. Open each of the 5 rooms and verify active room state
   for (const roomId of ROOM_IDS) {
     await openRoomViaToy(page, roomId)
+    const bounds = await glass.boundingBox()
+    if (!bounds) throw new Error('Missing docked glass')
+    if (viewport.width < 860 || roomId === 'about') {
+      expect(bounds.y + bounds.height).toBeGreaterThan(viewport.height)
+    } else if (roomId === 'stack') {
+      expect(bounds.y).toBeLessThan(0)
+    } else if (roomId === 'analytics') {
+      expect(bounds.x).toBeLessThan(0)
+    } else {
+      expect(bounds.x + bounds.width).toBeGreaterThan(viewport.width)
+    }
   }
 
   // 5. Return Home via brand logo
@@ -192,44 +210,27 @@ test('mobile 390x844 smoke: canvas, CSP, theme, lang, and all 5 rooms', async ({
   await runPortfolioSmoke(page, { width: 390, height: 844 })
 })
 
-test('Tech Stack AI keycap highlights both AI & LLM and Testing & CI (delivery) cards', async ({
-  page,
-}) => {
+test('Toolkit shows tools on hover, switches previews, and dismisses in place', async ({ page }) => {
   const monitor = await attachErrorMonitor(page)
   await page.setViewportSize({ width: 1280, height: 800 })
   await page.goto('/', { waitUntil: 'domcontentloaded' })
-
   await openRoomViaToy(page, 'stack')
-
-  const aiKeycap = page.locator('.room.active .anchor-tile', { hasText: 'AI' })
-  await expect(aiKeycap).toHaveAttribute('aria-pressed', 'false')
-  await aiKeycap.click()
-  await expect(aiKeycap).toHaveAttribute('aria-pressed', 'true')
-
-  const cardStates = await page.locator('.room.active .stack-card').evaluateAll((els) =>
-    els.map((el) => ({
-      category: (el as HTMLElement).dataset.category,
-      highlighted: el.classList.contains('is-highlighted'),
-      dimmed: el.classList.contains('is-dimmed'),
-    })),
-  )
-
-  expect(cardStates.filter((c) => c.highlighted).map((c) => c.category)).toEqual([
-    'ai',
-    'delivery',
-  ])
-  expect(cardStates.filter((c) => c.dimmed).map((c) => c.category)).toEqual([
-    'frontend',
-    'backend',
-    'data',
-  ])
-
-  // Clicking AI again clears the filter cleanly
-  await aiKeycap.click()
-  await expect(aiKeycap).toHaveAttribute('aria-pressed', 'false')
-  await expect(page.locator('.room.active .stack-card.is-highlighted')).toHaveCount(0)
-  await expect(page.locator('.room.active .stack-card.is-dimmed')).toHaveCount(0)
-
+  const gallery = page.locator('.room.active .stack-gallery')
+  await expect(gallery.getByRole('button')).toHaveCount(5)
+  const frontend = gallery.getByRole('button', { name: 'Frontend' })
+  await frontend.hover()
+  await expect(frontend.getByText('TypeScript')).toBeVisible()
+  await expect(page.getByRole('dialog')).not.toBeVisible()
+  await gallery.getByRole('button', { name: 'AI & Integrations' }).hover()
+  await expect(gallery.getByText('Stripe Webhooks')).toBeVisible()
+  await expect(frontend.getByText('TypeScript')).not.toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(gallery.getByText('Stripe Webhooks')).not.toBeVisible()
+  await expect(page).toHaveURL(/#stack$/)
+  await frontend.hover()
+  await expect(frontend.getByText('TypeScript')).toBeVisible()
+  await page.locator('.stack-frog').hover()
+  await expect(frontend.getByText('TypeScript')).not.toBeVisible()
   await monitor.assertClean()
 })
 
@@ -344,6 +345,32 @@ test('About Copy action transitions GlassCopyAction cleanly and lazily loads toa
   await expect(emailToastEl).toContainText('Email copied')
 
   await monitor.assertClean()
+})
+
+test.describe('mobile copy notifications', () => {
+  test.use({ hasTouch: true, isMobile: true })
+
+  for (const [width, target] of [[375, 'email'], [320, 'github']] as const) {
+    test(`keeps the ${target} toast and its close button on screen at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 812 })
+      await page.addInitScript(() => {
+        Object.defineProperty(navigator, 'clipboard', { value: { writeText: async () => {} } })
+      })
+      await page.goto('/#about')
+      await page.locator(`[data-copy-target="${target}"] .about-copy-btn`).tap()
+      const toast = page.locator('[data-glass-toast]').first()
+      await expect(toast).toBeInViewport({ ratio: 1 })
+      const description = toast.locator('[data-slot="toast-description"]')
+      await expect(description).toContainText(
+        target === 'email' ? 'andy.chianghotin@gmail.com' : 'https://github.com/AndyNewJeans',
+      )
+      expect(await description.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+      const close = toast.getByRole('button', { name: 'Close' })
+      await expect(close).toBeInViewport({ ratio: 1 })
+      await close.tap()
+      await expect(toast).toBeHidden()
+    })
+  }
 })
 
 test('Case Study scrolling advances the continuous SVG progress-thread rail runner cleanly', async ({
@@ -473,4 +500,117 @@ test('CSS layer cascade keeps app styles above Tailwind Preflight even after liq
   expect(metrics.railPadLeft).toBeGreaterThanOrEqual(34)
 
   await monitor.assertClean()
+})
+
+test('creatures drag without navigating and keep working with reduced motion', async ({ page }) => {
+  const monitor = await attachErrorMonitor(page)
+  await page.goto('/')
+  const bee = page.locator('.toy-ai-rag button')
+  await expect(bee.locator('canvas[data-ready="true"]')).toBeVisible()
+  const box = await bee.boundingBox()
+  if (!box) throw new Error('Missing bee')
+  const x = box.x + box.width / 2
+  const y = box.y + box.height / 2
+  await page.mouse.move(x,y)
+  await page.mouse.down()
+  await page.mouse.move(x + 115,y - 95,{steps:10})
+  await expect(page.locator('.toy-ai-rag.is-dragging')).toBeVisible()
+  await expect.poll(async () => (await bee.boundingBox())?.x).toBeGreaterThan(box.x + 90)
+  await page.mouse.up()
+  await expect(page.locator('.studio-app')).toHaveAttribute('data-room','home')
+  await page.emulateMedia({reducedMotion:'reduce'})
+  await expect(page.locator('.creature canvas')).toHaveCount(0)
+  await expect(page.locator('.creature img:visible')).toHaveCount(5)
+  expect(await page.locator('.creature img').evaluateAll(images =>
+    images.every(img => (img as HTMLImageElement).naturalWidth > 0),
+  )).toBe(true)
+  await bee.press('Enter')
+  await expect(page).toHaveURL(/#ai-rag$/)
+  await expect(page.locator('.toy-ai-rag button')).toHaveAttribute('aria-current','page')
+  await monitor.assertClean()
+})
+
+test('all five labels fit the window after rotating a phone', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.setViewportSize({width:390,height:844})
+  await page.goto('/')
+  await expect(page.locator('.creature img:visible')).toHaveCount(5)
+  await page.setViewportSize({width:844,height:390})
+  await expect.poll(() => page.locator('.glass-block-item').evaluateAll(items => {
+    return items.every(item => {
+      const button = item.querySelector('button')!.getBoundingClientRect()
+      const label = item.querySelector('.glass-block-label')!
+      return button.top > 54 && label.getBoundingClientRect().bottom < innerHeight
+        && Number(getComputedStyle(label).opacity) > .9
+    })
+  })).toBe(true)
+})
+
+test('AI & RAG slides beside the basin and keeps its citation demo usable on mobile', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await page.goto('/')
+  const basin = page.locator('.optical-basin-shell')
+  const story = page.locator('.room.active .case-story')
+  await openRoomViaToy(page, 'ai-rag')
+  await expect.poll(async () => {
+    const dock = await basin.boundingBox()
+    const content = await story.boundingBox()
+    return dock && content && dock.x > content.x + content.width && dock.x < 1280
+  }).toBe(true)
+
+  const demo = story.getByRole('complementary')
+  await demo.getByRole('button', { name: 'See answer' }).click()
+  await expect(demo).toContainText('30 days from delivery')
+  await expect(demo).toContainText('Returns policy, §2')
+  await page.setViewportSize({ width: 390, height: 844 })
+  await expect.poll(async () => {
+    const dock = await basin.boundingBox()
+    const room = await page.locator('.room.active').boundingBox()
+    return dock && room && dock.y > room.y + room.height && dock.y < 844
+  }).toBe(true)
+  await page.getByRole('radio', { name: '中' }).click()
+  await demo.getByRole('button', { name: '查看原文' }).click()
+  await expect(demo).toContainText('退货政策第 2 条')
+  await expect(demo).toContainText('购物凭证')
+  await demo.getByRole('button', { name: '重新演示' }).click()
+  await expect(demo).toContainText('01 / 03')
+  await page.locator('#logo').click()
+  await expect(page.locator('.studio-app')).toHaveAttribute('data-room', 'home')
+  await expect.poll(async () => (await basin.boundingBox())?.y).toBeLessThan(60)
+})
+
+test('glass stays fixed under pointer movement and toys track a held drag', async ({ page }) => {
+  await page.setViewportSize({ width: 1360, height: 850 })
+  await page.goto('/')
+  const bee = page.locator('.toy-ai-rag button')
+  await expect(bee.locator('canvas[data-ready="true"]')).toBeVisible()
+  const center = () => bee.evaluate(button => {
+    const rect = button.getBoundingClientRect()
+    return { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 }
+  })
+  await page.mouse.move(680, 443)
+  await expect(page.locator('#stage-nav')).toHaveCSS('transform', 'none')
+  const start = await center()
+  for (const [x, y] of [[1250,125], [120,730]] as const) {
+    await page.mouse.move(x, y, { steps: 10 })
+    const point = await center()
+    expect(Math.hypot(point.x - start.x, point.y - start.y)).toBeLessThan(5)
+    await expect(page.locator('#stage-nav')).toHaveCSS('transform', 'none')
+  }
+  const rest = await center()
+  await page.mouse.move(rest.x, rest.y)
+  await page.mouse.down()
+  await page.mouse.move(710, 425, { steps: 10 })
+  const error = async () => {
+    const point = await center()
+    return Math.hypot(point.x - 710, point.y - 425)
+  }
+  await expect.poll(error).toBeLessThan(5)
+  // A held drag must stay in place without another pointer event.
+  await page.waitForTimeout(650)
+  expect(await error()).toBeLessThan(5)
+  await page.mouse.up()
+  await page.mouse.move(1240, 140)
+  await expect.poll(() => page.locator('.toy-ai-rag').evaluate(el => el.dataset.overCenter)).toBe('true')
+  await expect(page.locator('.studio-app')).toHaveAttribute('data-room','home')
 })

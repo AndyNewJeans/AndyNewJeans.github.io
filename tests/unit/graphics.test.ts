@@ -2,88 +2,28 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { createElement } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
-  GLASS_OPTICS_PRESETS,
   GlassCopyAction,
   GlassNotifications,
   measureGlassHost,
   scheduleGlassMeasureAll,
 } from '@/adapters/liquid-glass'
-import {
-  CLARITY_DECAY_RATE,
-  ClarityPass,
-  FAR_FOLIAGE_SEED,
-  FOLIAGE_HEIGHT,
-  FOLIAGE_WIDTH,
-  NEAR_FOLIAGE_SEED,
-  acquireFoliageAtlas,
-  computeClarityDecay,
-  createFoliagePrng,
-  resetFoliageAtlasCache,
-  shrinkTemporaryCanvas,
-} from '@/graphics/garden'
-import type { GardenFrameInput } from '@/engine/types'
-import { PingPongTarget, RenderTarget, createProgram } from '@/graphics/gl'
+import { WaterPass, createFoliagePrng } from '@/graphics/pane'
+import { createFoliage, growCanopy } from '@/graphics/pane/foliage'
+import type { PaneFrameInput } from '@/engine/types'
+import { ROOM_IDS } from '@/domain'
+import { sculpt } from '@/graphics/creatures/models'
+import { articulation, eyeOpening, type Pose } from '@/graphics/creatures/pose'
+import { RenderTarget, createProgram } from '@/graphics/gl'
 
 afterEach(() => {
   cleanup()
-  resetFoliageAtlasCache()
   vi.useRealTimers()
   vi.restoreAllMocks()
 })
 
-describe('computeClarityDecay frame-rate independence', () => {
-  it('produces identical 1-second decay at 60Hz, 120Hz, and 144Hz', () => {
-    const simulateSecond = (hz: number) => {
-      const step = computeClarityDecay(1 / hz)
-      let clarity = 1
-      for (let i = 0; i < hz; i++) {
-        clarity *= step
-      }
-      return clarity
-    }
-
-    const expected = Math.exp(-CLARITY_DECAY_RATE)
-    const at60 = simulateSecond(60)
-    const at120 = simulateSecond(120)
-    const at144 = simulateSecond(144)
-
-    expect(at60).toBeCloseTo(expected, 10)
-    expect(at120).toBeCloseTo(expected, 10)
-    expect(at144).toBeCloseTo(expected, 10)
-    expect(Math.abs(at60 - at120)).toBeLessThan(1e-12)
-    expect(Math.abs(at120 - at144)).toBeLessThan(1e-12)
-  })
-
-  it('produces identical multi-second decay with variable dt steps and guards invalid dt', () => {
-    expect(computeClarityDecay(0)).toBe(1)
-    expect(computeClarityDecay(-0.016)).toBe(1)
-    expect(computeClarityDecay(Number.NaN)).toBe(1)
-    expect(computeClarityDecay(0.016, 0)).toBe(1)
-
-    // Sum of irregular frame times totalling 6.0 seconds matches Math.exp(-0.15 * 6)
-    const dts = [1 / 60, 1 / 120, 1 / 144, 0.025, 0.008]
-    let total = 0
-    let clarity = 1
-    let idx = 0
-    while (total < 6) {
-      const remaining = 6 - total
-      const dt = Math.min(remaining, dts[idx % dts.length])
-      clarity *= computeClarityDecay(dt)
-      total += dt
-      idx++
-    }
-    expect(clarity).toBeCloseTo(Math.exp(-CLARITY_DECAY_RATE * 6), 10)
-  })
-})
-
-describe('foliageAtlas deterministic PRNG & ref-counted caching', () => {
+describe('3D canopy foliage', () => {
   it('generates exact bit-reproducible LCG sequences for far (78) and near (314) seeds', () => {
-    expect(FAR_FOLIAGE_SEED).toBe(78)
-    expect(NEAR_FOLIAGE_SEED).toBe(314)
-    expect(FOLIAGE_WIDTH).toBe(1600)
-    expect(FOLIAGE_HEIGHT).toBe(1400)
-
-    const referenceLcg = (seed: number, count: number): number[] => {
+    const expectedLcg = (seed: number, count: number): number[] => {
       let state = seed >>> 0
       const out: number[] = []
       for (let i = 0; i < count; i++) {
@@ -93,17 +33,17 @@ describe('foliageAtlas deterministic PRNG & ref-counted caching', () => {
       return out
     }
 
-    const farA = createFoliagePrng(FAR_FOLIAGE_SEED)
-    const farB = createFoliagePrng(FAR_FOLIAGE_SEED)
-    const near = createFoliagePrng(NEAR_FOLIAGE_SEED)
+    const farA = createFoliagePrng(78)
+    const farB = createFoliagePrng(78)
+    const near = createFoliagePrng(314)
 
     const farSeqA = Array.from({ length: 64 }, () => farA())
     const farSeqB = Array.from({ length: 64 }, () => farB())
     const nearSeq = Array.from({ length: 64 }, () => near())
 
-    expect(farSeqA).toEqual(referenceLcg(78, 64))
+    expect(farSeqA).toEqual(expectedLcg(78, 64))
     expect(farSeqA).toEqual(farSeqB)
-    expect(nearSeq).toEqual(referenceLcg(314, 64))
+    expect(nearSeq).toEqual(expectedLcg(314, 64))
     expect(farSeqA).not.toEqual(nearSeq)
 
     for (const v of [...farSeqA, ...nearSeq]) {
@@ -112,69 +52,50 @@ describe('foliageAtlas deterministic PRNG & ref-counted caching', () => {
     }
   })
 
-  it('deduplicates StrictMode double-mount bakes and shrinks temporary fallback canvases on release', async () => {
-    vi.useFakeTimers()
-
-    const mockCtx = {
-      save: vi.fn(),
-      restore: vi.fn(),
-      translate: vi.fn(),
-      scale: vi.fn(),
-      rotate: vi.fn(),
-      createLinearGradient: vi.fn(() => ({ addColorStop: vi.fn() })),
-      beginPath: vi.fn(),
-      moveTo: vi.fn(),
-      lineTo: vi.fn(),
-      bezierCurveTo: vi.fn(),
-      quadraticCurveTo: vi.fn(),
-      ellipse: vi.fn(),
-      clip: vi.fn(),
-      fill: vi.fn(),
-      stroke: vi.fn(),
-      fillStyle: '',
-      strokeStyle: '',
-      lineWidth: 1,
-    } as unknown as CanvasRenderingContext2D
-
-    const getContextSpy = vi
-      .spyOn(HTMLCanvasElement.prototype, 'getContext')
-      .mockReturnValue(mockCtx)
-
-    // Simulate React StrictMode mount 1 -> unmount 1 -> mount 2
-    const lease1 = acquireFoliageAtlas()
-    lease1.release()
-    const lease2 = acquireFoliageAtlas()
-
-    // Both leases share the exact same bake promise (only baked once: 2 layers total)
-    expect(lease2.promise).toBe(lease1.promise)
-
-    const atlas = await lease2.promise
-    expect(getContextSpy).toHaveBeenCalledTimes(2)
-    expect(atlas.preFlipped).toBe(true)
-    expect(atlas.far).toBeInstanceOf(HTMLCanvasElement)
-    expect(atlas.near).toBeInstanceOf(HTMLCanvasElement)
-
-    const farCanvas = atlas.far as HTMLCanvasElement
-    const nearCanvas = atlas.near as HTMLCanvasElement
-    expect(farCanvas.width).toBe(1600)
-    expect(farCanvas.height).toBe(1400)
-
-    lease2.release()
-    await vi.advanceTimersByTimeAsync(2000)
-
-    expect(farCanvas.width).toBe(0)
-    expect(farCanvas.height).toBe(0)
-    expect(nearCanvas.width).toBe(0)
-    expect(nearCanvas.height).toBe(0)
+  it('places repeatable overlapping sprays at distinct depths across the pane', () => {
+    const canopy = growCanopy()
+    expect(canopy).toEqual(growCanopy())
+    expect(canopy.length % 8).toBe(0)
+    const roots = new Set<string>()
+    const depths = []
+    for (let i = 0; i < canopy.length; i += 8) {
+      const [x, y, depth, length] = canopy.subarray(i, i + 4)
+      expect(length).toBeGreaterThan(0)
+      expect(depth).toBeGreaterThan(0)
+      expect(depth).toBeLessThan(1)
+      depths.push(depth)
+      roots.add([x, y].join(','))
+    }
+    expect(roots.size).toBeLessThan(depths.length)
+    expect(Math.min(...depths)).toBeLessThan(0.05)
+    expect(Math.max(...depths)).toBeGreaterThan(0.75)
+    expect(canopy.every(Number.isFinite)).toBe(true)
   })
 
-  it('shrinkTemporaryCanvas zeroes canvas backing dimensions', () => {
-    const canvas = document.createElement('canvas')
-    canvas.width = 1600
-    canvas.height = 1400
-    shrinkTemporaryCanvas(canvas)
-    expect(canvas.width).toBe(0)
-    expect(canvas.height).toBe(0)
+  it('cleans up the leaf mesh and linked program if a buffer allocation fails', () => {
+    const vao = {}
+    const buffer = {}
+    const gl = {
+      createShader: () => ({}),
+      shaderSource: vi.fn(),
+      compileShader: vi.fn(),
+      getShaderParameter: () => true,
+      deleteShader: vi.fn(),
+      createProgram: () => ({}),
+      attachShader: vi.fn(),
+      linkProgram: vi.fn(),
+      getProgramParameter: () => true,
+      getUniformLocation: () => null,
+      createVertexArray: () => vao,
+      createBuffer: vi.fn().mockReturnValueOnce(buffer).mockReturnValueOnce(null),
+      deleteBuffer: vi.fn(),
+      deleteVertexArray: vi.fn(),
+      deleteProgram: vi.fn(),
+    } as unknown as WebGL2RenderingContext
+    expect(() => createFoliage(gl)).toThrow('Cannot allocate foliage mesh')
+    expect(gl.deleteBuffer).toHaveBeenCalledWith(buffer)
+    expect(gl.deleteVertexArray).toHaveBeenCalledWith(vao)
+    expect(gl.deleteProgram).toHaveBeenCalledTimes(1)
   })
 })
 
@@ -437,38 +358,28 @@ describe('GlassCopyAction state machine', () => {
   })
 })
 
-describe('Liquid Glass presets, lazy notifications, and WebGL2 core safety', () => {
-  it('preserves all 4 exact GlassOptics presets verbatim', () => {
-    expect(GLASS_OPTICS_PRESETS.loupe).toMatchObject({
-      bendMode: 'bezel',
-      bendDepth: 0.62,
-      refraction: 2.55,
-      dispersion: 0.68,
-      zoom: 1.32,
-      rimShine: 0.96,
-      saturation: 1.28,
-      light: 0.94,
-    })
-    expect(GLASS_OPTICS_PRESETS.dome).toMatchObject({
-      bendDepth: 0.52,
-      refraction: 2.05,
-      dispersion: 0.5,
-      zoom: 1.1,
-    })
-    expect(GLASS_OPTICS_PRESETS.paperweight).toMatchObject({
-      bendDepth: 0.46,
-      refraction: 2.18,
-      dispersion: 0.56,
-      zoom: 1.12,
-    })
-    expect(GLASS_OPTICS_PRESETS.block).toMatchObject({
-      bendDepth: 0.36,
-      refraction: 1.98,
-      dispersion: 0.48,
-      zoom: 1.09,
-    })
+describe('Sculpted glass creatures', () => {
+  it.each(ROOM_IDS)('keeps the sleeping pose for %s until it wakes', (id) => {
+    expect(eyeOpening(id, true, false)).toBe(0)
+    expect(eyeOpening(id, true, true)).toBe(1)
+    expect(eyeOpening(id, false, true)).toBe(1)
+    expect(eyeOpening(id, false, false)).toBe(id === 'stack' ? 0 : 1)
   })
 
+  it.each(ROOM_IDS)('builds a complete indexed mesh with moving joints for %s', (id) => {
+    const mesh = sculpt(id)
+    expect(mesh.vertices.every(Number.isFinite)).toBe(true)
+    expect(mesh.vertices.length % 13).toBe(0)
+    expect(mesh.indices.every(i => i >= 0 && i < mesh.vertices.length / 13)).toBe(true)
+    expect(mesh.parts.length).toBeGreaterThan(1)
+    expect(mesh.parts.reduce((count, part) => count + part.count, 0)).toBe(mesh.indices.length)
+    const base: Pose = {id, time:0, night:false, active:0, look:0, roll:0, pitch:0, swing:0}
+    const pose = (active: number) => mesh.parts.map(({joint}) => articulation(joint, {...base, active}))
+    expect(pose(1)).not.toEqual(pose(0))
+  })
+})
+
+describe('Lazy notifications and WebGL2 core safety', () => {
   it('keeps GlassNotifications unmounted until first notification call', () => {
     const { container } = render(createElement(GlassNotifications))
     expect(container.innerHTML).toBe('')
@@ -495,7 +406,7 @@ describe('Liquid Glass presets, lazy notifications, and WebGL2 core safety', () 
     expect(deleteShader).toHaveBeenCalledWith(vs)
   })
 
-  it('allocates RenderTarget and PingPongTarget lazily on first ensureSize and disposes cleanly', () => {
+  it('allocates RGBA8 and depth RenderTargets lazily on first ensureSize and disposes cleanly', () => {
     const createTexture = vi.fn(() => ({}) as WebGLTexture)
     const createFramebuffer = vi.fn(() => ({}) as WebGLFramebuffer)
     const deleteTexture = vi.fn()
@@ -513,13 +424,18 @@ describe('Liquid Glass presets, lazy notifications, and WebGL2 core safety', () 
       RGBA8: 0x8058,
       RGBA: 0x1908,
       UNSIGNED_BYTE: 0x1401,
-      R16F: 0x822d,
-      RED: 0x1903,
-      HALF_FLOAT: 0x140b,
       FRAMEBUFFER: 0x8d40,
       COLOR_ATTACHMENT0: 0x8ce0,
+      DEPTH_ATTACHMENT: 0x8d00,
+      RENDERBUFFER: 0x8d41,
+      DEPTH_COMPONENT24: 0x81a6,
       FRAMEBUFFER_COMPLETE: 0x8cd5,
       COLOR_BUFFER_BIT: 0x4000,
+      createRenderbuffer: vi.fn(() => ({})),
+      bindRenderbuffer: vi.fn(),
+      renderbufferStorage: vi.fn(),
+      framebufferRenderbuffer: vi.fn(),
+      deleteRenderbuffer: vi.fn(),
       createTexture,
       createFramebuffer,
       deleteTexture,
@@ -535,36 +451,52 @@ describe('Liquid Glass presets, lazy notifications, and WebGL2 core safety', () 
       clear: vi.fn(),
     } as unknown as WebGL2RenderingContext
 
-    const rt = new RenderTarget(gl, { format: 'rgba8' })
-    const pp = new PingPongTarget(gl, { format: 'r16f' })
+    const colorRt = new RenderTarget(gl)
+    const depthRt = new RenderTarget(gl, { depth: true })
 
     // Lazy: zero GPU allocations in constructors
     expect(createTexture).not.toHaveBeenCalled()
     expect(createFramebuffer).not.toHaveBeenCalled()
-    expect(rt.isAllocated()).toBe(false)
-    expect(pp.isAllocated()).toBe(false)
+    expect(gl.createRenderbuffer).not.toHaveBeenCalled()
+    expect(colorRt.isAllocated()).toBe(false)
+    expect(depthRt.isAllocated()).toBe(false)
 
     // Allocate on first real size
-    expect(rt.ensureSize(320, 200)).toBe(true)
-    expect(rt.ensureSize(320, 200)).toBe(false)
-    expect(pp.ensureSize(256, 160)).toBe(true)
+    expect(colorRt.ensureSize(256, 160)).toBe(true)
+    expect(colorRt.ensureSize(256, 160)).toBe(false)
+    expect(depthRt.ensureSize(320, 200)).toBe(true)
+    expect(depthRt.ensureSize(320, 200)).toBe(false)
 
-    expect(createTexture).toHaveBeenCalledTimes(3)
-    expect(createFramebuffer).toHaveBeenCalledTimes(3)
+    expect(createTexture).toHaveBeenCalledTimes(2)
+    expect(createFramebuffer).toHaveBeenCalledTimes(2)
+    expect(gl.createRenderbuffer).toHaveBeenCalledTimes(1)
+    expect(gl.texImage2D).toHaveBeenCalledWith(
+      gl.TEXTURE_2D,
+      0,
+      gl.RGBA8,
+      256,
+      160,
+      0,
+      gl.RGBA,
+      gl.UNSIGNED_BYTE,
+      null,
+    )
 
-    const initialRead = pp.read
-    pp.swap()
-    expect(pp.read).not.toBe(initialRead)
+    // Resize reuses existing handles and reallocates depth storage
+    expect(depthRt.ensureSize(640, 360)).toBe(true)
+    expect(gl.renderbufferStorage).toHaveBeenCalledTimes(2)
+    expect(gl.framebufferRenderbuffer).toHaveBeenCalledTimes(1)
 
-    rt.dispose()
-    pp.dispose()
-    expect(deleteTexture).toHaveBeenCalledTimes(3)
-    expect(deleteFramebuffer).toHaveBeenCalledTimes(3)
-    expect(rt.isAllocated()).toBe(false)
-    expect(pp.isAllocated()).toBe(false)
+    colorRt.dispose()
+    depthRt.dispose()
+    expect(gl.deleteRenderbuffer).toHaveBeenCalledTimes(1)
+    expect(deleteTexture).toHaveBeenCalledTimes(2)
+    expect(deleteFramebuffer).toHaveBeenCalledTimes(2)
+    expect(colorRt.isAllocated()).toBe(false)
+    expect(depthRt.isAllocated()).toBe(false)
   })
 
-  it('tracks declarative clarityAura (any index), never mutates input, and settles to sleep when docked', () => {
+  it('renders the rain without any extra cursor passes or textures', () => {
     const uniform1i = vi.fn()
     const drawArrays = vi.fn()
     const gl = {
@@ -580,9 +512,6 @@ describe('Liquid Glass presets, lazy notifications, and WebGL2 core safety', () 
       TEXTURE_WRAP_T: 0x2803,
       LINEAR: 0x2601,
       CLAMP_TO_EDGE: 0x812f,
-      R16F: 0x822d,
-      RED: 0x1903,
-      HALF_FLOAT: 0x140b,
       RGBA8: 0x8058,
       RGBA: 0x1908,
       UNSIGNED_BYTE: 0x1401,
@@ -623,53 +552,33 @@ describe('Liquid Glass presets, lazy notifications, and WebGL2 core safety', () 
       uniform1f: vi.fn(),
       uniform2f: vi.fn(),
       uniform4fv: vi.fn(),
-      uniform1fv: vi.fn(),
+      uniform4f: vi.fn(),
+      enable: vi.fn(),
+      disable: vi.fn(),
+      blendEquation: vi.fn(),
+      drawArraysInstanced: vi.fn(),
       drawArrays,
     } as unknown as WebGL2RenderingContext
 
-    const pass = new ClarityPass(gl, true)
-    expect(pass.isUsingFloatFormat()).toBe(true)
-    expect(pass.isSettled()).toBe(true)
-
-    // Place declarative clarityAura at index 0 (NOT index 2) to prove zero hardcoded i === 2
-    const input: GardenFrameInput = {
-      pointerNx: 0.5,
-      pointerNy: 0.5,
-      prevPointerNx: 0.4,
-      prevPointerNy: 0.5,
-      pointerInside: true,
-      pointerSeq: 1,
-      toys: [
-        {
-          id: 'ai-rag',
-          nx: 0.3,
-          ny: 0.4,
-          rx: 0.08,
-          ry: 0.1,
-          dragging: false,
-          clarityAura: { idleAlpha: 0.26, scale: 0.92 },
-        },
-      ],
+    const pass = new WaterPass(gl)
+    pass.resize(1200, 650)
+    const input: PaneFrameInput = {
+      basinWidth: 1228,
+      basinHeight: 678,
+      toys: [],
     }
 
-    const changed = pass.step(1 / 60, input, { docked: false, reducedMotion: false })
-    expect(changed).toBe(true)
-    expect(pass.isSettled()).toBe(false)
-    expect(input.pointerSeq).toBe(1) // Consumer never mutates producer state
+    for (let i = 0; i < 4; i++) {
+      pass.step(1 / 60, input, true)
+    }
+    expect(drawArrays).not.toHaveBeenCalled()
+    expect(gl.createTexture).not.toHaveBeenCalled()
+    expect(pass.renderRain(1200, 650)).toBeTruthy()
     expect(drawArrays).toHaveBeenCalledTimes(1)
-    expect(uniform1i).toHaveBeenCalledWith(expect.objectContaining({ name: 'uToyCount' }), 1)
-
-    // Docked: clarity decays cleanly until settled and then skips GPU draw calls
-    for (let i = 0; i < 120; i++) {
-      pass.step(1 / 60, input, { docked: true, reducedMotion: false })
-    }
-    expect(pass.isSettled()).toBe(true)
-
-    const drawsAtSettle = drawArrays.mock.calls.length
-    const idleStep = pass.step(1 / 60, input, { docked: true, reducedMotion: false })
-    expect(idleStep).toBe(false)
-    expect(drawArrays.mock.calls.length).toBe(drawsAtSettle)
-
+    expect(gl.createTexture).toHaveBeenCalledTimes(1)
+    pass.step(1 / 60, input, false)
+    pass.renderRain(1200, 650)
+    expect(drawArrays).toHaveBeenCalledTimes(1)
     pass.dispose()
   })
 })

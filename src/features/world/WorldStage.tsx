@@ -1,12 +1,21 @@
 import { useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react'
 import type { RoomId } from '@/domain'
-import { WorldSimulation, createFrameScheduler, type GardenFrameInput } from '@/engine'
+import {
+  WorldSimulation,
+  createFrameScheduler,
+  type BasinPointerState,
+  type PaneFrameInput,
+} from '@/engine'
 import { DockPeekCard } from './DockPeekCard'
 import { RoomPortalLayer } from './RoomPortalLayer'
-import { TerrariumBasin } from './TerrariumBasin'
+import { GlassBasin } from './GlassBasin'
 import type { WorldStageProps } from './types'
 import { useWorldInteractions } from './useWorldInteractions'
-import { readInitialViewport, useWorldLifecycle } from './useWorldLifecycle'
+import {
+  readInitialReducedMotion,
+  readInitialViewport,
+  useWorldLifecycle,
+} from './useWorldLifecycle'
 import { readBasinViewportRect } from './worldDom'
 
 export function WorldStage({
@@ -15,22 +24,28 @@ export function WorldStage({
   activeRoom,
   onSelectRoom,
   onGoHome,
-  renderGarden,
-  renderGlassSurface,
+  renderPane,
+  renderCreature,
   renderSpecimen,
   renderRoom,
-  onMeasureGlassHost,
   stageRef,
 }: WorldStageProps) {
   const [engine] = useState(() => {
     const initial = readInitialViewport()
+    const initialReducedMotion = readInitialReducedMotion()
     return {
-      sim: new WorldSimulation(initial.w, initial.h, { initialRoom: activeRoom }),
-      scheduler: createFrameScheduler(),
+      sim: new WorldSimulation(initial.w, initial.h, {
+        initialRoom: activeRoom,
+        reducedMotion: initialReducedMotion,
+      }),
+      scheduler: createFrameScheduler({ reducedMotion: initialReducedMotion }),
     }
   })
 
-  const gardenInputRef = useRef<GardenFrameInput>(engine.sim.getGardenInput())
+  const paneInputRef = useRef<PaneFrameInput>(engine.sim.getPaneInput())
+  const pointerStateRef = useRef<Readonly<BasinPointerState>>(
+    engine.sim.getPointerState(),
+  )
   const viewportRef = useRef<HTMLElement | null>(null)
   const worldRef = useRef<HTMLDivElement | null>(null)
   const basinWrapRef = useRef<HTMLDivElement | null>(null)
@@ -90,7 +105,7 @@ export function WorldStage({
     [focusRoomHeading],
   )
 
-  const { viewport, reducedMotion, settledRoom, dockSettled } = useWorldLifecycle({
+  const { viewport, reducedMotion, settledRoom } = useWorldLifecycle({
     sim: engine.sim,
     scheduler: engine.scheduler,
     activeRoom,
@@ -101,7 +116,6 @@ export function WorldStage({
     roomRefs,
     itemRefs,
     lensRefs,
-    onMeasureGlassHost,
     syncBasinRect,
     focusRoomHeading,
     onClearPeek: handleClearPeek,
@@ -111,7 +125,6 @@ export function WorldStage({
     sim: engine.sim,
     scheduler: engine.scheduler,
     activeRoom,
-    reducedMotion,
     compact: viewport.compact,
     basinWrapRef,
     onSelectRoom,
@@ -121,32 +134,31 @@ export function WorldStage({
     clearPeekRef.current = interactions.clearPeek
   }, [interactions.clearPeek])
 
-  const glassLive = activeRoom === null || !dockSettled
-
   return (
     <main ref={viewportRef} className="studio-viewport">
       <div className="room-ambient-wash" aria-hidden="true" />
 
       <div ref={worldRef} className="world">
-        <TerrariumBasin
+        <GlassBasin
           lang={lang}
           resolvedTheme={resolvedTheme}
           activeRoom={activeRoom}
           hoveredRoom={interactions.hoveredRoom}
           draggingId={interactions.draggingId}
-          ripplingId={interactions.ripplingId}
-          glassLive={glassLive}
           reducedMotion={reducedMotion}
+          compact={viewport.compact}
+          basinRadius={viewport.basinRadius}
           basinWrapRef={basinWrapRef}
           headlineRef={headlineRef}
           stageNavRef={stageNavRef}
-          gardenInputRef={gardenInputRef}
+          paneInputRef={paneInputRef}
+          pointerStateRef={pointerStateRef}
           scheduler={engine.scheduler}
           getMotion={getMotion}
           setItemRef={setItemRef}
           setLensRef={setLensRef}
-          renderGarden={renderGarden}
-          renderGlassSurface={renderGlassSurface}
+          renderPane={renderPane}
+          renderCreature={renderCreature}
           onGoHome={onGoHome}
           onDoubleClickBasin={interactions.onDoubleClickBasin}
           onBasinPointerEnter={syncBasinRect}
@@ -155,6 +167,8 @@ export function WorldStage({
           onToyPointerDown={interactions.onToyPointerDown}
           onToyPointerMove={interactions.onToyPointerMove}
           onToyPointerUp={interactions.onToyPointerUp}
+          onToyPointerCancel={interactions.onToyPointerCancel}
+          onToyLostPointerCapture={interactions.onToyLostPointerCapture}
           onToyActivateKey={interactions.onToyActivateKey}
           onToyHoverStart={interactions.onToyHoverStart}
           onToyHoverEnd={interactions.onToyHoverEnd}

@@ -1,5 +1,6 @@
 import type { CSSProperties } from 'react'
 import { ABOUT_COPY, t, type Lang } from '@/domain'
+import { Specimen } from '@/features/specimens'
 import { useHongKongTime } from '@/platform'
 
 export interface HongKongClockWellProps {
@@ -79,6 +80,7 @@ export function HongKongClockWell({ active, lang }: HongKongClockWellProps) {
           <span className="well-period">{t(ABOUT_COPY.clockPeriod, lang)}</span>
         </div>
       </div>
+      <Specimen id="about" className="harbour-gecko" />
     </aside>
   )
 }

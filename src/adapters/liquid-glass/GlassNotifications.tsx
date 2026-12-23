@@ -30,7 +30,13 @@ export function GlassNotifications({
 
   return (
     <Suspense fallback={null}>
-      <LazyGlassToaster side={side} align={align} offset={offset} />
+      <LazyGlassToaster
+        side={side}
+        align={align}
+        offset={offset}
+        gather={false}
+        className="[overflow-wrap:anywhere] max-[360px]:**:data-[slot=toast-description]:text-[13px]"
+      />
     </Suspense>
   )
 }

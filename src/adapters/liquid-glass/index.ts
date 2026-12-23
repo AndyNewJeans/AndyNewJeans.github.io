@@ -1,5 +1,3 @@
-export { GLASS_OPTICS_PRESETS } from './opticsPresets'
-export { GlassSurface } from './GlassSurface'
 export { GlassSegmented } from './GlassSegmented'
 export { GlassSwitch } from './GlassSwitch'
 export { GlassCopyAction } from './GlassCopyAction'

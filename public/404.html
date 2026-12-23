@@ -17,11 +17,11 @@
         --ink: #171614;
         --ink-muted: rgba(23, 22, 20, 0.58);
         --accent: #c24d34;
-        --nd: rgba(146, 140, 128, 0.32);
-        --nl: rgba(255, 255, 255, 0.94);
-        --neu-raised: 0 12px 24px var(--nd), 0 -6px 14px var(--nl);
-        --neu-raised-sm: 0 8px 16px var(--nd), 0 -4px 10px var(--nl);
-        --neu-inset: inset 0 8px 18px var(--nd), inset 0 -5px 12px var(--nl);
+        --elevation-shade: rgba(146, 140, 128, 0.32);
+        --elevation-light: rgba(255, 255, 255, 0.94);
+        --surface-raised: 0 12px 24px var(--elevation-shade), 0 -6px 14px var(--elevation-light);
+        --surface-raised-sm: 0 8px 16px var(--elevation-shade), 0 -4px 10px var(--elevation-light);
+        --surface-recessed: inset 0 8px 18px var(--elevation-shade), inset 0 -5px 12px var(--elevation-light);
       }
 
       :root[data-theme='dark'] {
@@ -30,8 +30,8 @@
         --ink: #ffffff;
         --ink-muted: rgba(244, 246, 250, 0.66);
         --accent: #f08269;
-        --nd: rgba(0, 0, 0, 0.44);
-        --nl: rgba(255, 255, 255, 0.085);
+        --elevation-shade: rgba(0, 0, 0, 0.44);
+        --elevation-light: rgba(255, 255, 255, 0.085);
       }
 
       @media (prefers-color-scheme: dark) {
@@ -41,8 +41,8 @@
           --ink: #ffffff;
           --ink-muted: rgba(244, 246, 250, 0.66);
           --accent: #f08269;
-          --nd: rgba(0, 0, 0, 0.44);
-          --nl: rgba(255, 255, 255, 0.085);
+          --elevation-shade: rgba(0, 0, 0, 0.44);
+          --elevation-light: rgba(255, 255, 255, 0.085);
         }
       }
 
@@ -78,7 +78,7 @@
         padding: 40px 32px;
         border-radius: 28px;
         background: var(--bg);
-        box-shadow: var(--neu-raised);
+        box-shadow: var(--surface-raised);
         box-sizing: border-box;
       }
 
@@ -106,7 +106,7 @@
         border-radius: 999px;
         background: var(--bg);
         color: var(--ink);
-        box-shadow: var(--neu-raised-sm);
+        box-shadow: var(--surface-raised-sm);
         text-decoration: none;
         font-weight: 600;
         font-size: 14px;
@@ -116,7 +116,7 @@
       }
 
       a:hover {
-        box-shadow: var(--neu-inset);
+        box-shadow: var(--surface-recessed);
         color: var(--accent);
       }
 

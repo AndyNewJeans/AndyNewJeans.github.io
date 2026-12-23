@@ -1,12 +1,19 @@
 import type { CSSProperties, ReactNode } from 'react'
 import type { GlassCopyActionProps } from '@/adapters/liquid-glass/types'
-import { ABOUT_CONTENT, UI_COPY, t, type CopyTargetKind, type Lang } from '@/domain'
+import {
+  UI_COPY,
+  t,
+  type AboutContent,
+  type CopyTargetKind,
+  type Lang,
+} from '@/domain'
 import { GithubCardTray } from './GithubCardTray'
 import { HongKongClockWell } from './HongKongClockWell'
 
 export interface AboutRoomProps {
   readonly active: boolean
   readonly lang: Lang
+  readonly content: AboutContent
   readonly headingRef?: (el: HTMLHeadingElement | null) => void
   readonly renderCopyAction?: (props: GlassCopyActionProps) => ReactNode
   readonly onCopySuccess?: (value: string, kind?: CopyTargetKind) => void
@@ -16,13 +23,12 @@ export interface AboutRoomProps {
 export function AboutRoom({
   active,
   lang,
+  content,
   headingRef,
   renderCopyAction,
   onCopySuccess,
   onCopyError,
 }: AboutRoomProps) {
-  const content = ABOUT_CONTENT
-
   return (
     <div className="about-spread">
       <HongKongClockWell active={active} lang={lang} />

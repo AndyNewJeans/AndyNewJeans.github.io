@@ -34,7 +34,7 @@ export function CaseColophon({ role, stack, lang }: CaseColophonProps) {
         <dd>{t(role, lang)}</dd>
       </div>
 
-      <div className="meta-stack-col">
+      <div>
         <dt>
           <span className="meta-dt-icon" aria-hidden="true">
             <svg
@@ -59,26 +59,6 @@ export function CaseColophon({ role, stack, lang }: CaseColophonProps) {
             </span>
           ))}
         </dd>
-      </div>
-
-      <div>
-        <dt>
-          <span className="meta-dt-icon" aria-hidden="true">
-            <svg
-              viewBox="0 0 16 16"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.5"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <rect x="3.5" y="7" width="9" height="6.5" rx="1.8" />
-              <path d="M5.5 7V5.2a2.5 2.5 0 0 1 5 0V7" />
-            </svg>
-          </span>
-          {t(CASE_COPY.codeLabel, lang)}
-        </dt>
-        <dd>{t(CASE_COPY.codeValue, lang)}</dd>
       </div>
     </dl>
   )

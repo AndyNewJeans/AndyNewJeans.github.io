@@ -1,5 +1,4 @@
 export { RoomShell } from './RoomShell'
 export { CaseStudyRoom } from './case-study/CaseStudyRoom'
 export { useCaseStudyRail } from './hooks/useCaseStudyRail'
-export { copyText, useClipboardCopy } from './hooks/useClipboardCopy'
 export { StackRoom } from './stack/StackRoom'

@@ -1,17 +1,22 @@
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { useRef } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { ABOUT_CONTENT, CASE_SECTIONS, ROOM_IDS, getProjectRoom } from '@/domain'
+import {
+  ABOUT_CONTENT,
+  CASE_SECTIONS,
+  ROOM_IDS,
+  ROOM_REGISTRY,
+  getProjectRoom,
+} from '@/domain'
 import { ChromeControls } from '@/features/chrome'
 import {
   CaseStudyRoom,
   RoomShell,
   StackRoom,
-  copyText,
   useCaseStudyRail,
-  useClipboardCopy,
 } from '@/features/rooms'
 import { Specimen } from '@/features/specimens'
+import { copyText } from '@/platform'
 
 afterEach(() => {
   cleanup()
@@ -19,47 +24,18 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-describe('StackRoom keycap filter & structure', () => {
-  it('clicking AI keycap highlights BOTH ai and delivery (Testing & CI) cards and dims the other 3', () => {
-    const onSelectRoom = vi.fn()
+describe('StackRoom', () => {
+  it('shows only the five categories in the gallery and opens tools on tap', () => {
     const { container } = render(
-      <StackRoom active lang="en" onSelectRoom={onSelectRoom} />,
+      <StackRoom active lang="en" content={ROOM_REGISTRY.stack.content} />,
     )
-
-    // Zero eyebrow in Stack room
-    expect(container.querySelector('.eyebrow')).toBeNull()
-
-    // 4 shared brass CornerHardware studs
-    expect(container.querySelectorAll('.hw-dot.hw-brass')).toHaveLength(4)
-
-    const aiButton = screen.getByRole('button', { name: 'AI' })
-    expect(aiButton.getAttribute('aria-pressed')).toBe('false')
-
-    fireEvent.click(aiButton)
-    expect(aiButton.getAttribute('aria-pressed')).toBe('true')
-
-    const cards = Array.from(container.querySelectorAll<HTMLElement>('.stack-card'))
-    expect(cards).toHaveLength(5)
-
-    const highlighted = cards
-      .filter((el) => el.classList.contains('is-highlighted'))
-      .map((el) => el.dataset.category)
-    const dimmed = cards
-      .filter((el) => el.classList.contains('is-dimmed'))
-      .map((el) => el.dataset.category)
-
-    expect(highlighted).toEqual(['ai', 'delivery'])
-    expect(dimmed).toEqual(['frontend', 'backend', 'data'])
-
-    // Clicking AI again clears the filter cleanly
-    fireEvent.click(aiButton)
-    expect(aiButton.getAttribute('aria-pressed')).toBe('false')
-    expect(container.querySelectorAll('.stack-card.is-highlighted')).toHaveLength(0)
-    expect(container.querySelectorAll('.stack-card.is-dimmed')).toHaveLength(0)
-
-    // Clicking a related project jump calls onSelectRoom
-    fireEvent.click(screen.getAllByRole('button', { name: /AI & RAG/ })[0])
-    expect(onSelectRoom).toHaveBeenCalledWith('ai-rag')
+    expect(container.querySelectorAll('.stack-gallery button')).toHaveLength(5)
+    expect(container.querySelector('.stack-gallery a')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Frontend' }))
+    const details = screen.getByRole('dialog', { name: 'Frontend' })
+    expect(details.textContent).toContain('TypeScript')
+    expect(details.querySelectorAll('button')).toHaveLength(1)
+    expect(details.querySelector('a')).toBeNull()
   })
 })
 
@@ -136,7 +112,7 @@ describe('ChromeControls skip-link & injected control slots', () => {
   })
 })
 
-describe('useClipboardCopy fallback & error propagation', () => {
+describe('copyText fallback & error propagation', () => {
   it('falls back cleanly to document.execCommand("copy") when navigator.clipboard.writeText rejects', async () => {
     const writeText = vi.fn().mockRejectedValue(new Error('Permission denied'))
     vi.stubGlobal('navigator', {
@@ -168,30 +144,9 @@ describe('useClipboardCopy fallback & error propagation', () => {
       value: execCommand,
     })
 
-    function Probe() {
-      const { copyText: doCopy, lastError } = useClipboardCopy()
-      return (
-        <div>
-          <button
-            type="button"
-            onClick={() => {
-              void doCopy('https://github.com/AndyNewJeans').catch(() => {})
-            }}
-          >
-            Copy
-          </button>
-          <span data-testid="err">{lastError?.message ?? ''}</span>
-        </div>
-      )
-    }
-
-    render(<Probe />)
-    await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: 'Copy' }))
-      await Promise.resolve()
-    })
-
-    expect(screen.getByTestId('err').textContent).toMatch(/unable to copy/i)
+    await expect(copyText('https://github.com/AndyNewJeans')).rejects.toThrow(
+      /unable to copy/i,
+    )
   })
 })
 
@@ -217,6 +172,9 @@ describe('CaseStudyRoom structure, a11y list roles, and CaseNextPlate', () => {
     }
 
     const { container } = render(<CaseHarness />)
+
+    const fields = container.querySelectorAll('.case-meta dt')
+    expect(Array.from(fields, (field) => field.textContent)).toEqual(['Role', 'Stack'])
 
     // Zero eyebrow element
     expect(container.querySelector('.eyebrow')).toBeNull()
@@ -305,8 +263,8 @@ describe('CaseStudyRoom structure, a11y list roles, and CaseNextPlate', () => {
   })
 })
 
-describe('RoomShell archetype dispatch & Specimens theme tokenization', () => {
-  it('dispatches About room with injected renderCopyAction and renders theme-tokenized Specimens without hardcoded hex attributes', () => {
+describe('RoomShell archetype dispatch & creature previews', () => {
+  it('dispatches About room with injected renderCopyAction and renders matching creature previews', () => {
     const renderCopyAction = vi.fn((props) => (
       <button type="button" data-testid="custom-copy" onClick={() => void props.onCopy()}>
         {props.idleLabel}
@@ -337,9 +295,9 @@ describe('RoomShell archetype dispatch & Specimens theme tokenization', () => {
 
     for (const id of ROOM_IDS) {
       const { container: specContainer, unmount } = render(<Specimen id={id} />)
-      const html = specContainer.innerHTML
-      expect(specContainer.querySelector('svg')).not.toBeNull()
-      expect(html).not.toMatch(/#[0-9a-fA-F]{3,6}\b/)
+      const preview = specContainer.querySelector('img')
+      expect(preview?.getAttribute('src')).toBe(`/creatures/${id}.webp`)
+      expect(preview?.getAttribute('alt')).toBe('')
       unmount()
     }
   })

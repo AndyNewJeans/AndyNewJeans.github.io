@@ -1,4 +1,4 @@
-import type { ClarityAuraSpec, RoomId } from '@/domain'
+import type { RoomId } from '@/domain'
 
 export interface LayoutMetrics {
   readonly w: number
@@ -6,6 +6,7 @@ export interface LayoutMetrics {
   readonly compact: boolean
   readonly basinW: number
   readonly basinH: number
+  readonly basinRadius: number
   readonly basinYOffset: number
   readonly dockH: number
   readonly dockV: number
@@ -43,24 +44,25 @@ export interface ToyMotionSnapshot {
   readonly docked: boolean
 }
 
-export interface GardenToyEmitter {
+export interface PaneToyEmitter {
   readonly id: RoomId
   nx: number
   ny: number
   rx: number
   ry: number
   dragging: boolean
-  readonly clarityAura?: ClarityAuraSpec
 }
 
-export interface GardenFrameInput {
-  pointerNx: number
-  pointerNy: number
-  prevPointerNx: number
-  prevPointerNy: number
-  pointerInside: boolean
-  pointerSeq: number
-  readonly toys: readonly GardenToyEmitter[]
+export interface BasinPointerState {
+  nx: number
+  ny: number
+  inside: boolean
+}
+
+export interface PaneFrameInput {
+  basinWidth: number
+  basinHeight: number
+  readonly toys: readonly PaneToyEmitter[]
 }
 
 export type FramePhase = 'physics' | 'toys' | 'dom' | 'webgl'

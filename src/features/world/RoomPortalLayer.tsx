@@ -54,6 +54,7 @@ export function RoomPortalLayer({
               setRoomRef(id, el)
             }}
             className={`room side-${roomMeta.side} ${isActive ? 'active' : ''} ${isSettled ? 'settled' : ''}`}
+            data-room-id={id}
             aria-hidden={!isActive}
             aria-label={t(roomMeta.label, lang)}
           >

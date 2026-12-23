@@ -14,13 +14,7 @@ export interface WorldDomRefs {
   readonly lenses: Partial<Record<RoomId, HTMLButtonElement | null>>
 }
 
-export function defaultMeasureGlassHost(el: HTMLElement): void {
-  el.dispatchEvent(new Event('glass-measure'))
-}
-
-export function readBasinViewportRect(
-  basinWrap: HTMLDivElement | null,
-): BasinViewportRect | null {
+export function readBasinViewportRect(basinWrap: HTMLDivElement | null): BasinViewportRect | null {
   if (!basinWrap) return null
   const rect = basinWrap.getBoundingClientRect()
   return {
@@ -38,6 +32,7 @@ export function applyWorldLayout(
 ): void {
   if (basinWrap) {
     const basin = computeBasinRect(m)
+    basinWrap.style.borderRadius = `${m.basinRadius}px`
     basinWrap.style.left = `${basin.left.toFixed(1)}px`
     basinWrap.style.top = `${basin.top.toFixed(1)}px`
     basinWrap.style.width = `${basin.width.toFixed(1)}px`
@@ -59,7 +54,6 @@ export function applyWorldLayout(
 export function applyWorldFrame(
   sim: WorldSimulation,
   refs: WorldDomRefs,
-  measureHost: (el: HTMLElement) => void,
   forceMeasure = false,
 ): void {
   const cam = sim.getCamera()
@@ -83,19 +77,7 @@ export function applyWorldFrame(
       lens.dataset.sz = `${rs.width}x${rs.height}`
       lens.style.width = `${rs.width}px`
       lens.style.height = `${rs.height}px`
-      lens.style.borderRadius =
-        rs.borderRadius >= 999 ? '9999px' : `${rs.borderRadius}px`
-      measureHost(lens)
+      lens.style.borderRadius = rs.borderRadius >= 999 ? '9999px' : `${rs.borderRadius}px`
     }
-  }
-}
-
-export function measureAllToyLenses(
-  lenses: Partial<Record<RoomId, HTMLButtonElement | null>>,
-  measureHost: (el: HTMLElement) => void,
-): void {
-  for (const id of ROOM_IDS) {
-    const lens = lenses[id]
-    if (lens) measureHost(lens)
   }
 }

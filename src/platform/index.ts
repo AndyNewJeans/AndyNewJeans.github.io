@@ -1,4 +1,6 @@
 export * from './bootConfig'
+export * from './clipboard'
 export * from './clockStore'
 export * from './preferences'
 export * from './router'
+export * from './useCopyAction'

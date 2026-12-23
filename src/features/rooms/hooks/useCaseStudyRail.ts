@@ -7,6 +7,7 @@ import {
   type RefObject,
 } from 'react'
 import type { CaseSectionId, CaseSectionSpec, Lang, RoomId } from '@/domain'
+import { ROOM_EXIT_HOLD_MS } from './useScrollReveal'
 
 export interface RailGeometry {
   readonly startY: number
@@ -32,6 +33,11 @@ export interface UseCaseStudyRailResult {
   readonly setButtonRef: (id: CaseSectionId) => (el: HTMLButtonElement | null) => void
   readonly jumpToSection: (id: CaseSectionId) => void
   readonly isPinned: () => boolean
+}
+
+interface StopsCache {
+  readonly maxScroll: number
+  readonly stops: readonly number[]
 }
 
 const SCROLL_KEYS = new Set([
@@ -155,6 +161,25 @@ function computeSectionStops(
   return stops
 }
 
+function measureSectionStops(
+  scroller: HTMLElement,
+  sections: readonly CaseSectionSpec[],
+): StopsCache {
+  const maxScroll = Math.max(1, scroller.scrollHeight - scroller.clientHeight)
+  const stops = computeSectionStops(scroller, sections, maxScroll)
+  return { maxScroll, stops }
+}
+
+function sameStopsCache(a: StopsCache, b: StopsCache): boolean {
+  if (
+    Math.abs(a.maxScroll - b.maxScroll) > 0.5 ||
+    a.stops.length !== b.stops.length
+  ) {
+    return false
+  }
+  return a.stops.every((val, i) => Math.abs(val - (b.stops[i] ?? 0)) <= 0.5)
+}
+
 function computeScrollProgress(
   scrollTop: number,
   maxScroll: number,
@@ -198,9 +223,13 @@ export function useCaseStudyRail({
   const fillLineRef = useRef<SVGLineElement | null>(null)
   const runnerRef = useRef<HTMLSpanElement | null>(null)
   const geometryRef = useRef<RailGeometry>(geometry)
+  const stopsCacheRef = useRef<StopsCache | null>(null)
   const progressRef = useRef<number>(0)
   const scrollRafRef = useRef<number>(0)
   const pinRef = useRef<{ id: CaseSectionId; until: number } | null>(null)
+  const wasActiveRef = useRef<boolean>(false)
+  const lastLayoutKeyRef = useRef<string>(`${roomId}:${lang}`)
+  const lastRoomIdRef = useRef<RoomId>(roomId)
 
   const applyRailVisual = useCallback(
     (progress: number, nextGeom: RailGeometry = geometryRef.current) => {
@@ -215,124 +244,269 @@ export function useCaseStudyRail({
     [sections.length],
   )
 
-  const syncRailFromScroll = useCallback(() => {
-    const scroller = scrollerRef.current
-    if (!scroller || sections.length === 0) return
+  const syncRailFromCachedStops = useCallback(
+    (nextGeom: RailGeometry = geometryRef.current) => {
+      const scroller = scrollerRef.current
+      const cache = stopsCacheRef.current
+      if (!scroller || !cache || sections.length === 0) return
 
-    const scrollTop = scroller.scrollTop
-    const maxScroll = Math.max(1, scroller.scrollHeight - scroller.clientHeight)
-    const stops = computeSectionStops(scroller, sections, maxScroll)
-    const progress = computeScrollProgress(scrollTop, maxScroll, stops)
+      // Single DOM read against cached stops/maxScroll; zero DOM geometry queries during scroll.
+      const scrollTop = scroller.scrollTop
+      const progress = computeScrollProgress(scrollTop, cache.maxScroll, cache.stops)
 
-    applyRailVisual(progress)
+      applyRailVisual(progress, nextGeom)
 
-    const pin = pinRef.current
-    if (pin && performance.now() < pin.until) {
-      setActiveSection(pin.id)
-      return
-    }
-    pinRef.current = null
-
-    const nearestIdx =
-      scrollTop >= maxScroll - 24
-        ? sections.length - 1
-        : Math.max(0, Math.min(sections.length - 1, Math.round(progress)))
-    const nearest = sections[nearestIdx]
-    if (nearest) setActiveSection(nearest.id)
-  }, [scrollerRef, sections, applyRailVisual])
-
-  const remeasure = useCallback(() => {
-    const measured = measureRailGeometry(railRef.current, sections, buttonMapRef.current)
-    geometryRef.current = measured
-    setGeometry((prev) => (sameGeometry(prev, measured) ? prev : measured))
-    applyRailVisual(progressRef.current, measured)
-  }, [sections, applyRailVisual])
-
-  const layoutKey = `${roomId}:${lang}:${active ? '1' : '0'}`
-  const lastLayoutKeyRef = useRef<string>('')
-
-  useLayoutEffect(() => {
-    lastLayoutKeyRef.current = layoutKey
-    remeasure()
-  }, [remeasure, layoutKey])
-
-  useEffect(() => {
-    const rail = railRef.current
-    let observer: ResizeObserver | null = null
-
-    if (typeof ResizeObserver !== 'undefined' && rail) {
-      observer = new ResizeObserver(remeasure)
-      observer.observe(rail)
-      for (const sec of sections) {
-        const btn = buttonMapRef.current.get(sec.id)
-        if (btn) observer.observe(btn)
+      const pin = pinRef.current
+      if (pin && performance.now() < pin.until) {
+        setActiveSection((prev) => (prev === pin.id ? prev : pin.id))
+        return
       }
-    }
-
-    const handleResize = () => {
-      remeasure()
-      syncRailFromScroll()
-    }
-
-    window.addEventListener('resize', handleResize)
-    return () => {
-      observer?.disconnect()
-      window.removeEventListener('resize', handleResize)
-    }
-  }, [sections, remeasure, syncRailFromScroll])
-
-  const resetKey = `${roomId}:${active ? '1' : '0'}`
-
-  useEffect(() => {
-    if (resetKey.endsWith(':1')) {
       pinRef.current = null
-      applyRailVisual(0)
-      return
-    }
-    const timer = window.setTimeout(() => {
-      pinRef.current = null
-      setActiveSection(firstId)
-      applyRailVisual(0)
-    }, 420)
-    return () => window.clearTimeout(timer)
-  }, [resetKey, firstId, applyRailVisual])
 
-  useEffect(() => {
-    const scroller = scrollerRef.current
-    if (!scroller) return
+      const nearestIdx =
+        scrollTop >= cache.maxScroll - 24
+          ? sections.length - 1
+          : Math.max(0, Math.min(sections.length - 1, Math.round(progress)))
+      const nearest = sections[nearestIdx]
+      if (nearest) {
+        setActiveSection((prev) => (prev === nearest.id ? prev : nearest.id))
+      }
+    },
+    [scrollerRef, sections, applyRailVisual],
+  )
 
-    const clearPin = () => {
-      pinRef.current = null
-    }
-    const onScroll = () => {
-      if (scrollRafRef.current) return
-      scrollRafRef.current = window.requestAnimationFrame(() => {
-        scrollRafRef.current = 0
-        syncRailFromScroll()
-      })
-    }
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (active && isScrollKey(event)) clearPin()
-    }
-
-    scroller.addEventListener('scroll', onScroll, { passive: true })
-    scroller.addEventListener('wheel', clearPin, { passive: true })
-    scroller.addEventListener('touchstart', clearPin, { passive: true })
-    scroller.addEventListener('pointerdown', clearPin, { passive: true })
-    window.addEventListener('keydown', onKeyDown)
-
-    return () => {
-      scroller.removeEventListener('scroll', onScroll)
-      scroller.removeEventListener('wheel', clearPin)
-      scroller.removeEventListener('touchstart', clearPin)
-      scroller.removeEventListener('pointerdown', clearPin)
-      window.removeEventListener('keydown', onKeyDown)
+  const invalidateLayout = useCallback(
+    ({
+      forceClearPin = false,
+      clearPinOnStopsChange = true,
+    }: {
+      readonly forceClearPin?: boolean
+      readonly clearPinOnStopsChange?: boolean
+    } = {}) => {
       if (scrollRafRef.current) {
         window.cancelAnimationFrame(scrollRafRef.current)
         scrollRafRef.current = 0
       }
+
+      const measuredGeom = measureRailGeometry(
+        railRef.current,
+        sections,
+        buttonMapRef.current,
+      )
+      geometryRef.current = measuredGeom
+      setGeometry((prev) => (sameGeometry(prev, measuredGeom) ? prev : measuredGeom))
+
+      const scroller = scrollerRef.current
+      if (!scroller || sections.length === 0) {
+        applyRailVisual(progressRef.current, measuredGeom)
+        return
+      }
+
+      const prevCache = stopsCacheRef.current
+      const nextCache = measureSectionStops(scroller, sections)
+      const stopsChanged =
+        prevCache === null || !sameStopsCache(prevCache, nextCache)
+      stopsCacheRef.current = nextCache
+
+      const pin = pinRef.current
+      const hasActivePin = pin !== null && performance.now() < pin.until
+
+      if (hasActivePin && (forceClearPin || (clearPinOnStopsChange && stopsChanged))) {
+        pinRef.current = null
+        syncRailFromCachedStops(measuredGeom)
+        return
+      }
+
+      if (hasActivePin) {
+        applyRailVisual(progressRef.current, measuredGeom)
+        return
+      }
+
+      pinRef.current = null
+      syncRailFromCachedStops(measuredGeom)
+    },
+    [scrollerRef, sections, applyRailVisual, syncRailFromCachedStops],
+  )
+
+  useLayoutEffect(() => {
+    if (!active) return
+
+    const nextLayoutKey = `${roomId}:${lang}`
+    const layoutKeyChanged = lastLayoutKeyRef.current !== nextLayoutKey
+    lastLayoutKeyRef.current = nextLayoutKey
+
+    if (wasActiveRef.current && layoutKeyChanged) {
+      invalidateLayout({ forceClearPin: true })
+      return
     }
-  }, [scrollerRef, active, syncRailFromScroll])
+
+    const measured = measureRailGeometry(railRef.current, sections, buttonMapRef.current)
+    geometryRef.current = measured
+    setGeometry((prev) => (sameGeometry(prev, measured) ? prev : measured))
+    if (!wasActiveRef.current) {
+      pinRef.current = null
+      applyRailVisual(0, measured)
+    }
+  }, [active, lang, roomId, sections, applyRailVisual, invalidateLayout])
+
+  // Restore imperative runner/fill position after React reconciles a new measured geometry.
+  useLayoutEffect(() => {
+    if (!active) return
+    applyRailVisual(progressRef.current, geometry)
+  }, [active, geometry, applyRailVisual])
+
+  useEffect(() => {
+    if (!active) {
+      if (scrollRafRef.current) {
+        window.cancelAnimationFrame(scrollRafRef.current)
+        scrollRafRef.current = 0
+      }
+      pinRef.current = null
+      stopsCacheRef.current = null
+
+      if (!wasActiveRef.current) return
+      wasActiveRef.current = false
+
+      const timer = window.setTimeout(() => {
+        pinRef.current = null
+        setActiveSection(firstId)
+        applyRailVisual(0)
+      }, ROOM_EXIT_HOLD_MS)
+
+      return () => window.clearTimeout(timer)
+    }
+
+    wasActiveRef.current = true
+    const roomChanged = lastRoomIdRef.current !== roomId
+    lastRoomIdRef.current = roomId
+    if (roomChanged) {
+      stopsCacheRef.current = null
+      setActiveSection(firstId)
+    }
+    let disposed = false
+
+    invalidateLayout({ forceClearPin: true })
+
+    const scroller = scrollerRef.current
+    const rail = railRef.current
+    const contentTargets = new Set<Element>()
+    const observedTargets = new Set<Element>()
+
+    if (rail) observedTargets.add(rail)
+    for (const sec of sections) {
+      const btn = buttonMapRef.current.get(sec.id)
+      if (btn) observedTargets.add(btn)
+    }
+    if (scroller) {
+      contentTargets.add(scroller)
+      observedTargets.add(scroller)
+
+      const story = scroller.querySelector<HTMLElement>('.case-story')
+      if (story) {
+        contentTargets.add(story)
+        observedTargets.add(story)
+      }
+
+      const projectFrame = scroller.querySelector<HTMLElement>('.project-frame')
+      if (projectFrame) {
+        contentTargets.add(projectFrame)
+        observedTargets.add(projectFrame)
+      }
+
+      for (const sec of sections) {
+        const secEl = scroller.querySelector<HTMLElement>(`[data-sec="${sec.id}"]`)
+        if (secEl) {
+          contentTargets.add(secEl)
+          observedTargets.add(secEl)
+        }
+      }
+    }
+
+    let observer: ResizeObserver | null = null
+    if (typeof ResizeObserver !== 'undefined' && observedTargets.size > 0) {
+      observer = new ResizeObserver((entries) => {
+        if (disposed) return
+        const isContentResize = entries.some((entry) =>
+          contentTargets.has(entry.target),
+        )
+        invalidateLayout({
+          forceClearPin: isContentResize,
+          clearPinOnStopsChange: true,
+        })
+      })
+      for (const target of observedTargets) {
+        observer.observe(target)
+      }
+    }
+
+    const handleResize = () => {
+      if (disposed) return
+      invalidateLayout({ forceClearPin: true })
+    }
+
+    const clearPin = () => {
+      pinRef.current = null
+    }
+
+    const onScroll = () => {
+      if (disposed || scrollRafRef.current) return
+      scrollRafRef.current = window.requestAnimationFrame(() => {
+        scrollRafRef.current = 0
+        if (disposed) return
+        syncRailFromCachedStops()
+      })
+    }
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (isScrollKey(event)) clearPin()
+    }
+
+    window.addEventListener('resize', handleResize)
+    window.addEventListener('keydown', onKeyDown)
+    if (scroller) {
+      scroller.addEventListener('scroll', onScroll, { passive: true })
+      scroller.addEventListener('wheel', clearPin, { passive: true })
+      scroller.addEventListener('touchstart', clearPin, { passive: true })
+      scroller.addEventListener('pointerdown', clearPin, { passive: true })
+    }
+
+    const fontsReady =
+      typeof document !== 'undefined' ? document.fonts?.ready : undefined
+    if (fontsReady) {
+      void fontsReady.then(() => {
+        if (disposed) return
+        invalidateLayout({ clearPinOnStopsChange: true })
+      })
+    }
+
+    return () => {
+      disposed = true
+      observer?.disconnect()
+      window.removeEventListener('resize', handleResize)
+      window.removeEventListener('keydown', onKeyDown)
+      if (scroller) {
+        scroller.removeEventListener('scroll', onScroll)
+        scroller.removeEventListener('wheel', clearPin)
+        scroller.removeEventListener('touchstart', clearPin)
+        scroller.removeEventListener('pointerdown', clearPin)
+      }
+      if (scrollRafRef.current) {
+        window.cancelAnimationFrame(scrollRafRef.current)
+        scrollRafRef.current = 0
+      }
+      pinRef.current = null
+      stopsCacheRef.current = null
+    }
+  }, [
+    active,
+    roomId,
+    sections,
+    firstId,
+    scrollerRef,
+    applyRailVisual,
+    invalidateLayout,
+    syncRailFromCachedStops,
+  ])
 
   const setButtonRef = useCallback(
     (id: CaseSectionId) => (el: HTMLButtonElement | null) => {
@@ -344,6 +518,7 @@ export function useCaseStudyRail({
 
   const jumpToSection = useCallback(
     (secId: CaseSectionId) => {
+      if (!active) return
       const scroller = scrollerRef.current
       if (!scroller) return
       const idx = sections.findIndex((s) => s.id === secId)
@@ -365,7 +540,7 @@ export function useCaseStudyRail({
         behavior: reduced ? 'auto' : 'smooth',
       })
     },
-    [scrollerRef, sections, applyRailVisual],
+    [active, scrollerRef, sections, applyRailVisual],
   )
 
   const isPinned = useCallback(() => pinRef.current !== null, [])

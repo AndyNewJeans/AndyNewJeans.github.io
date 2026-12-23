@@ -1,19 +1,16 @@
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { Fragment, type CSSProperties, type ReactNode } from 'react'
 import type { GlassCopyActionProps } from '@/adapters/liquid-glass/types'
 import {
   ABOUT_COPY,
-  CONTACT_EMAIL,
-  CONTACT_EMAIL_URL,
-  GITHUB_DISPLAY_URL,
-  GITHUB_HANDLE,
-  GITHUB_URL,
+  COPY_TARGET_LIST,
   UI_COPY,
   t,
+  type CopyTargetDef,
   type CopyTargetKind,
   type Lang,
 } from '@/domain'
 import { GitHubIcon, MailIcon } from '@/features/specimens'
-import { useClipboardCopy } from '../hooks/useClipboardCopy'
+import { copyText, useCopyAction } from '@/platform'
 
 export interface GithubCardTrayProps {
   readonly lang: Lang
@@ -22,19 +19,13 @@ export interface GithubCardTrayProps {
   readonly onCopyError?: (error: unknown, kind?: CopyTargetKind) => void
 }
 
-function resolveFallbackLabels(
-  status: 'idle' | 'pending' | 'success' | 'error',
-  idleLabel: ReactNode,
-  pendingLabel: ReactNode,
-  successLabel: ReactNode,
-  errorLabel: ReactNode,
-): { readonly visible: ReactNode; readonly announcement: ReactNode } {
-  if (status === 'pending') return { visible: pendingLabel, announcement: '' }
-  if (status === 'success') return { visible: successLabel, announcement: successLabel }
-  if (status === 'error') {
-    return { visible: errorLabel ?? idleLabel, announcement: errorLabel ?? '' }
+function TargetIcon({ kind }: { readonly kind: CopyTargetKind }) {
+  switch (kind) {
+    case 'github':
+      return <GitHubIcon className="size-5" />
+    case 'email':
+      return <MailIcon className="size-5" />
   }
-  return { visible: idleLabel, announcement: '' }
 }
 
 function DefaultCopyAction({
@@ -43,48 +34,21 @@ function DefaultCopyAction({
   successLabel,
   errorLabel,
   onCopy,
+  onCopySuccess,
   onCopyError,
   resetAfter = 2200,
   className,
 }: GlassCopyActionProps) {
-  const [status, setStatus] = useState<'idle' | 'pending' | 'success' | 'error'>('idle')
-  const timerRef = useRef<number | null>(null)
-
-  useEffect(() => {
-    return () => {
-      if (timerRef.current !== null) window.clearTimeout(timerRef.current)
-    }
-  }, [])
-
-  const handleClick = async () => {
-    if (status === 'pending') return
-    if (timerRef.current !== null) {
-      window.clearTimeout(timerRef.current)
-      timerRef.current = null
-    }
-    setStatus('pending')
-    try {
-      await onCopy()
-      setStatus('success')
-      if (resetAfter > 0) {
-        timerRef.current = window.setTimeout(() => {
-          setStatus('idle')
-          timerRef.current = null
-        }, resetAfter)
-      }
-    } catch (error) {
-      setStatus('error')
-      onCopyError?.(error)
-    }
-  }
-
-  const { visible, announcement } = resolveFallbackLabels(
-    status,
+  const { status, label, announcement, isBusy, isLocked, trigger } = useCopyAction({
     idleLabel,
     pendingLabel,
     successLabel,
     errorLabel,
-  )
+    onCopy,
+    onCopySuccess,
+    onCopyError,
+    resetAfter,
+  })
 
   return (
     <span className="about-copy-fallback-wrap">
@@ -92,12 +56,11 @@ function DefaultCopyAction({
         type="button"
         className={`about-copy-fallback ${className ?? ''}`.trim()}
         data-state={status}
-        aria-busy={status === 'pending'}
-        onClick={() => {
-          void handleClick()
-        }}
+        aria-busy={isBusy}
+        aria-disabled={isLocked || undefined}
+        onClick={trigger}
       >
-        {visible}
+        {label}
       </button>
       <output className="visually-hidden">{announcement}</output>
     </span>
@@ -110,9 +73,7 @@ export function GithubCardTray({
   onCopySuccess,
   onCopyError,
 }: GithubCardTrayProps) {
-  const { copyText } = useClipboardCopy()
-
-  const githubCopyProps: GlassCopyActionProps = {
+  const buildCopyActionProps = (target: CopyTargetDef): GlassCopyActionProps => ({
     idleLabel: t(UI_COPY.copy, lang),
     pendingLabel: t(UI_COPY.copying, lang),
     successLabel: t(UI_COPY.copied, lang),
@@ -120,39 +81,22 @@ export function GithubCardTray({
     resetAfter: 2200,
     size: 'sm',
     className: 'about-copy-btn',
-    onCopy: async () => {
-      await copyText(GITHUB_URL)
-      onCopySuccess?.(GITHUB_URL, 'github')
-    },
-    ...(onCopyError
+    onCopy: () => copyText(target.value),
+    ...(onCopySuccess
       ? {
-          onCopyError: (error: unknown) => {
-            onCopyError(error, 'github')
+          onCopySuccess: () => {
+            onCopySuccess(target.value, target.kind)
           },
         }
       : {}),
-  }
-
-  const emailCopyProps: GlassCopyActionProps = {
-    idleLabel: t(UI_COPY.copy, lang),
-    pendingLabel: t(UI_COPY.copying, lang),
-    successLabel: t(UI_COPY.copied, lang),
-    errorLabel: t(UI_COPY.copyFailed, lang),
-    resetAfter: 2200,
-    size: 'sm',
-    className: 'about-copy-btn',
-    onCopy: async () => {
-      await copyText(CONTACT_EMAIL)
-      onCopySuccess?.(CONTACT_EMAIL, 'email')
-    },
     ...(onCopyError
       ? {
           onCopyError: (error: unknown) => {
-            onCopyError(error, 'email')
+            onCopyError(error, target.kind)
           },
         }
       : {}),
-  }
+  })
 
   return (
     <div
@@ -165,56 +109,41 @@ export function GithubCardTray({
         {t(ABOUT_COPY.linksHeading, lang)}
       </p>
 
-      <a
-        className="ccard primary-ccard"
-        href={GITHUB_URL}
-        target="_blank"
-        rel="noopener noreferrer"
-      >
-        <span className="cc-icon" aria-hidden="true">
-          <GitHubIcon className="size-5" />
-        </span>
-        <span className="cc-arrow" aria-hidden="true">
-          ↗
-        </span>
-        <span className="cc-body">
-          <strong>{t(UI_COPY.githubCta, lang)}</strong>
-          <span>{GITHUB_HANDLE}</span>
-        </span>
-      </a>
+      {COPY_TARGET_LIST.map((target) => {
+        const copyProps = buildCopyActionProps(target)
+        return (
+          <Fragment key={target.kind}>
+            <a
+              className="ccard primary-ccard"
+              href={target.href}
+              {...(target.external
+                ? { target: '_blank', rel: 'noopener noreferrer' }
+                : {})}
+            >
+              <span className="cc-icon" aria-hidden="true">
+                <TargetIcon kind={target.kind} />
+              </span>
+              <span className="cc-arrow" aria-hidden="true">
+                ↗
+              </span>
+              <span className="cc-body">
+                <strong>{t(target.ctaLabel, lang)}</strong>
+                <span>{t(target.subLabel, lang)}</span>
+              </span>
+            </a>
 
-      {/* Recessed action tray framing the GitHub Copy button */}
-      <div className="about-action-bar" data-copy-target="github">
-        <span className="about-action-url">{GITHUB_DISPLAY_URL}</span>
-        {renderCopyAction ? (
-          renderCopyAction(githubCopyProps)
-        ) : (
-          <DefaultCopyAction {...githubCopyProps} />
-        )}
-      </div>
-
-      <a className="ccard primary-ccard" href={CONTACT_EMAIL_URL}>
-        <span className="cc-icon" aria-hidden="true">
-          <MailIcon className="size-5" />
-        </span>
-        <span className="cc-arrow" aria-hidden="true">
-          ↗
-        </span>
-        <span className="cc-body">
-          <strong>{t(UI_COPY.emailCta, lang)}</strong>
-          <span>{t(UI_COPY.emailActionSub, lang)}</span>
-        </span>
-      </a>
-
-      {/* Recessed action tray framing the Email Copy button */}
-      <div className="about-action-bar" data-copy-target="email">
-        <span className="about-action-url">{CONTACT_EMAIL}</span>
-        {renderCopyAction ? (
-          renderCopyAction(emailCopyProps)
-        ) : (
-          <DefaultCopyAction {...emailCopyProps} />
-        )}
-      </div>
+            {/* Recessed action tray framing the Copy button */}
+            <div className="about-action-bar" data-copy-target={target.kind}>
+              <span className="about-action-url">{target.displayValue}</span>
+              {renderCopyAction ? (
+                renderCopyAction(copyProps)
+              ) : (
+                <DefaultCopyAction {...copyProps} />
+              )}
+            </div>
+          </Fragment>
+        )
+      })}
 
       <div className="cgrid">
         <div className="ccard static-ccard">
