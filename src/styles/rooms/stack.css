@@ -1,0 +1,273 @@
+/* ==========================================================================
+   TECH STACK ROOM — Interactive 4-Key Switch Tester + Calm Ceramic Tiles
+   ========================================================================== */
+
+@layer components {
+  .stack-spread {
+    width: 100%;
+    display: grid;
+    grid-template-columns: minmax(240px, 300px) minmax(0, 1fr);
+    gap: clamp(28px, 4vw, 52px);
+    align-items: center;
+    padding: 8px 0;
+  }
+
+  .stack-intro-col {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 24px;
+  }
+
+  /* Clear acrylic 4-key mechanical switch tester emblem */
+  .stack-anchor-emblem {
+    --hw-size: 4.5px;
+    --hw-x: 6px;
+    --hw-y: 6px;
+    position: relative;
+    display: grid;
+    grid-template-columns: repeat(2, 38px);
+    gap: 8px;
+    padding: 14px;
+    border-radius: 22px;
+    background: var(--mat-acrylic-emblem-bg);
+    border: 1px solid var(--mat-acrylic-emblem-border);
+    box-shadow:
+      var(--neu-raised-sm),
+      inset 0 1px 0 var(--mat-acrylic-emblem-inset);
+  }
+
+  .stack-anchor-emblem .hw-dot.hw-brass {
+    background: radial-gradient(circle at 35% 35%, #f5e2ae, #b78d3c);
+    box-shadow: inset 0 0.5px 1px rgba(0, 0, 0, 0.35);
+  }
+
+  .anchor-tile {
+    width: 38px;
+    height: 31px;
+    padding: 0;
+    border-radius: 8px;
+    display: grid;
+    place-items: center;
+    font-family: var(--font-mono);
+    font-size: 9.5px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    cursor: pointer;
+    transition:
+      transform 130ms cubic-bezier(0.22, 1, 0.36, 1),
+      box-shadow 130ms ease,
+      filter var(--dur-fast) ease;
+  }
+
+  .anchor-tile:hover {
+    filter: brightness(1.04);
+    transform: translateY(-1px);
+  }
+
+  .anchor-tile:active,
+  .anchor-tile.is-pressed {
+    transform: translateY(2.5px) scale(0.97);
+  }
+
+  .anchor-tile.t-porcelain {
+    background: linear-gradient(155deg, #fcfbf8 0%, #eae5da 100%);
+    color: #171614;
+    border: 1px solid rgba(23, 22, 20, 0.12);
+    box-shadow:
+      0 3.5px 0 #c9c3b6,
+      0 6px 10px rgba(23, 22, 20, 0.12),
+      inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  }
+
+  .anchor-tile.t-porcelain:active,
+  .anchor-tile.t-porcelain.is-pressed {
+    box-shadow:
+      0 1px 0 #c9c3b6,
+      0 2px 4px rgba(23, 22, 20, 0.14),
+      inset 0 1px 2px rgba(23, 22, 20, 0.12);
+  }
+
+  .anchor-tile.t-celadon {
+    background: linear-gradient(155deg, #74ad9b 0%, #487e6d 100%);
+    color: #f7faf8;
+    border: 1px solid rgba(220, 240, 232, 0.45);
+    box-shadow:
+      0 3.5px 0 #2d5749,
+      0 6px 10px rgba(23, 22, 20, 0.16),
+      inset 0 1px 0 rgba(255, 255, 255, 0.42);
+  }
+
+  .anchor-tile.t-celadon:active,
+  .anchor-tile.t-celadon.is-pressed {
+    box-shadow:
+      0 1px 0 #2d5749,
+      0 2px 4px rgba(23, 22, 20, 0.18),
+      inset 0 1px 2px rgba(0, 0, 0, 0.16);
+  }
+
+  .anchor-tile.t-slate {
+    background: linear-gradient(155deg, #65869f 0%, #3b586e 100%);
+    color: #f4f7fa;
+    border: 1px solid rgba(210, 226, 238, 0.4);
+    box-shadow:
+      0 3.5px 0 #243848,
+      0 6px 10px rgba(23, 22, 20, 0.18),
+      inset 0 1px 0 rgba(255, 255, 255, 0.36);
+  }
+
+  .anchor-tile.t-slate:active,
+  .anchor-tile.t-slate.is-pressed {
+    box-shadow:
+      0 1px 0 #243848,
+      0 2px 4px rgba(23, 22, 20, 0.2),
+      inset 0 1px 2px rgba(0, 0, 0, 0.18);
+  }
+
+  .anchor-tile.t-terracotta {
+    background: linear-gradient(155deg, #e0765b 0%, #bf4b31 100%);
+    color: #fff6f3;
+    border: 1px solid rgba(255, 226, 216, 0.45);
+    box-shadow:
+      0 3.5px 0 #8c2f1b,
+      0 6px 10px rgba(23, 22, 20, 0.18),
+      inset 0 1px 0 rgba(255, 255, 255, 0.42);
+  }
+
+  .anchor-tile.t-terracotta:active,
+  .anchor-tile.t-terracotta.is-pressed {
+    box-shadow:
+      0 1px 0 #8c2f1b,
+      0 2px 4px rgba(23, 22, 20, 0.2),
+      inset 0 1px 2px rgba(0, 0, 0, 0.18);
+  }
+
+  .room-content.kind-stack .display-title {
+    letter-spacing: -0.015em;
+  }
+
+  .stack-line {
+    margin: 14px 0 0;
+    font-size: 16px;
+    line-height: 1.62;
+    color: var(--ink-muted);
+    text-wrap: balance;
+  }
+
+  .stack-gh-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 18px;
+    border-radius: 999px;
+    background: var(--bg);
+    border: 0;
+    box-shadow: var(--neu-raised-sm);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    font-size: 13px;
+    font-weight: 600;
+    text-decoration: none;
+    transition:
+      box-shadow var(--dur-med) ease,
+      color var(--dur-fast) ease,
+      transform var(--dur-fast) ease;
+  }
+
+  .stack-gh-link:hover {
+    box-shadow: var(--neu-inset);
+    color: var(--accent);
+  }
+
+  .stack-gh-link:active {
+    transform: scale(0.98);
+  }
+
+  /* Balanced 3-over-2 borderless ceramic grid */
+  .stack-bento {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 18px;
+    align-items: stretch;
+  }
+
+  .stack-card {
+    height: 100%;
+    padding: 24px 26px 22px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .stack-card .card-k {
+    margin-bottom: 2px;
+  }
+
+  .stack-card.is-highlighted {
+    box-shadow:
+      var(--neu-raised),
+      0 0 0 1.5px color-mix(in srgb, var(--accent) 55%, transparent);
+    transform: translateY(-2px);
+  }
+
+  .stack-card.is-dimmed {
+    opacity: 0.42;
+  }
+
+  .stack-used-in {
+    margin-top: auto;
+    padding-top: 10px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .stack-used-label {
+    font-family: var(--font-sans);
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--ink-muted);
+    opacity: 0.72;
+  }
+
+  .stack-room-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .stack-room-btn {
+    padding: 3px 10px;
+    border-radius: 999px;
+    border: 0;
+    background: var(--bg);
+    box-shadow: var(--neu-socket);
+    color: var(--ink-muted);
+    font-family: var(--font-sans);
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    transition:
+      color var(--dur-fast) ease,
+      box-shadow var(--dur-fast) ease,
+      transform var(--dur-fast) cubic-bezier(0.25, 1, 0.5, 1);
+  }
+
+  .stack-room-btn:hover {
+    color: var(--accent);
+    transform: translateY(-1px);
+  }
+
+  .stack-room-btn:active {
+    transform: translateY(0) scale(0.96);
+  }
+
+  .stack-card.stack-top {
+    grid-column: span 2;
+  }
+
+  .stack-card.stack-wide {
+    grid-column: span 3;
+  }
+}

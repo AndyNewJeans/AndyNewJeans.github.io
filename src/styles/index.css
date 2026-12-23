@@ -1,0 +1,14 @@
+@import 'tailwindcss';
+@import './tokens.css';
+@import './base.css';
+@import './surfaces.css';
+@import './chrome.css';
+@import './world.css';
+@import './toys.css';
+@import './specimens.css';
+@import './rooms/about.css';
+@import './rooms/stack.css';
+@import './rooms/case-study.css';
+@import './responsive.css';
+
+@custom-variant dark (&:where([data-theme=dark], [data-theme=dark] *));

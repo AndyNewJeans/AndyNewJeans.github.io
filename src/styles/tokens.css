@@ -1,0 +1,447 @@
+/* ==========================================================================
+   Single Theme, Motion & Bilingual Typography Authority
+   - :root defines Day (Architectural Limestone #f4f2ee) defaults
+   - ONE :root[data-theme='dark'] block defines Night (Matte Slate-Graphite #363940)
+   - Semantic --dur-* motion tokens zeroed ONCE in prefers-reduced-motion
+   - Semantic --type-* bilingual tokens overridden ONCE on :root[lang='zh-Hans']
+   ========================================================================== */
+
+@layer base {
+  :root {
+    color-scheme: light;
+
+    /* Core Architectural Limestone Light Palette */
+    --bg: #f4f2ee;
+    --surface: #fcfbf9;
+    --surface-soft: #eae6de;
+    --surface-pill: rgba(23, 22, 20, 0.05);
+
+    --ink: #171614;
+    --ink-muted: rgba(23, 22, 20, 0.58);
+    --line: rgba(23, 22, 20, 0.09);
+    --line-strong: rgba(23, 22, 20, 0.16);
+
+    /* Crisp Editorial Accents */
+    --accent: #c24d34;
+    --emerald: #2d6a58;
+    --brass: #9c7838;
+    --steel: #35536b;
+    --case-accent-lighten: 0%;
+
+    /* Elevation & Sculptural Ceramic Shadow Pair */
+    --shadow-card: 0 16px 38px rgba(23, 22, 20, 0.055), 0 2px 6px rgba(23, 22, 20, 0.03);
+    --shadow-lift: 0 22px 46px rgba(23, 22, 20, 0.09), 0 3px 10px rgba(23, 22, 20, 0.045);
+    --nd: rgba(146, 140, 128, 0.32);
+    --nl: rgba(255, 255, 255, 0.94);
+    --neu-raised: 0 12px 24px var(--nd), 0 -6px 14px var(--nl);
+    --neu-raised-sm: 0 8px 16px var(--nd), 0 -4px 10px var(--nl);
+    --neu-inset: inset 0 8px 18px var(--nd), inset 0 -5px 12px var(--nl);
+    --neu-socket: inset 0 3px 7px var(--nd), inset 0 -2px 5px var(--nl);
+
+    --dock-bg: rgba(252, 251, 249, 0.76);
+    --scroll-thumb: rgba(23, 22, 20, 0.22);
+
+    /* Chrome Surface Tokens */
+    --chrome-pill-bg: color-mix(in srgb, var(--surface) 64%, var(--surface-pill));
+    --chrome-pill-border: color-mix(in srgb, var(--line) 85%, transparent);
+    --chrome-pill-shadow:
+      0 2px 10px rgba(23, 22, 20, 0.045),
+      inset 0 1px 0 rgba(255, 255, 255, 0.68);
+    --chrome-basin-bg: var(--dock-bg);
+    --chrome-basin-border: var(--line);
+    --chrome-basin-shadow:
+      0 4px 16px rgba(23, 22, 20, 0.06),
+      inset 0 1px 0 rgba(255, 255, 255, 0.72);
+    --chrome-switch-filter: none;
+
+    /* World, Basin & Peek Optical Tokens */
+    --room-wash:
+      radial-gradient(640px 440px at 12% 10%, color-mix(in srgb, var(--emerald) 7%, transparent), transparent 72%),
+      radial-gradient(620px 460px at 88% 90%, color-mix(in srgb, var(--brass) 7%, transparent), transparent 72%);
+    --basin-shell-bg: color-mix(in srgb, var(--surface) 44%, var(--surface-soft));
+    --basin-shell-border: color-mix(in srgb, var(--line) 55%, transparent);
+    --basin-shell-shadow:
+      inset 0 14px 28px -10px rgba(23, 22, 20, 0.14),
+      inset 0 -3px 10px rgba(255, 255, 255, 0.86),
+      0 1px 0 rgba(255, 255, 255, 0.9);
+    --basin-inner-border: rgba(23, 22, 20, 0.06);
+    --basin-inner-shadow:
+      inset 0 10px 26px rgba(23, 22, 20, 0.095),
+      inset 0 -2px 8px rgba(255, 255, 255, 0.52);
+    --basin-dock-scrim: rgba(214, 209, 200, 0.24);
+    --garden-fallback-bg: linear-gradient(125deg, #c7cfaf 0%, #5b6e58 55%, #17271c 100%);
+
+    --stage-eyebrow-shadow: 0 1px 12px rgba(10, 24, 14, 0.45);
+    --stage-title-shadow: 0 4px 26px rgba(10, 24, 14, 0.38);
+    --stage-sub-color: rgba(255, 255, 255, 0.86);
+    --stage-sub-shadow: 0 2px 14px rgba(10, 24, 14, 0.45);
+    --block-label-shadow: 0 1px 8px rgba(8, 20, 12, 0.65);
+
+    --toy-shadow-bg: rgba(23, 22, 20, 0.155);
+    --toy-shadow-blur: 15px;
+    --toy-shadow-ao-bg: rgba(23, 22, 20, 0.15);
+    --toy-shadow-ao-blur: 4px;
+    --toy-caustic-opacity: 0;
+
+    --peek-bg: color-mix(in srgb, var(--surface) 92%, transparent);
+    --peek-border-base: var(--line);
+    --peek-border-accent-mix: 22%;
+    --peek-shadow: var(--shadow-lift), inset 0 1px 0 rgba(255, 255, 255, 0.8);
+    --peek-sub-color: var(--ink-muted);
+
+    --clock-dial-shadow: drop-shadow(0 8px 16px rgba(23, 22, 20, 0.06));
+
+    /* Physical Material Tokens — Braun Clock */
+    --mat-clock-casing-bg: linear-gradient(148deg, #faf9f5 0%, #dedad0 100%);
+    --mat-clock-casing-border: rgba(255, 255, 255, 0.92);
+    --mat-clock-casing-shadow:
+      0 20px 40px rgba(6, 18, 10, 0.34),
+      0 4px 10px rgba(6, 18, 10, 0.18),
+      inset 0 2px 3px rgba(255, 255, 255, 0.96),
+      inset 0 -4px 8px rgba(30, 28, 24, 0.16);
+    --mat-clock-body: #ece9e1;
+    --mat-clock-body-stroke: rgba(23, 22, 20, 0.24);
+    --mat-clock-face: #f9f8f4;
+    --mat-clock-sp-face: #fdfcf9;
+    --mat-clock-face-stroke: rgba(23, 22, 20, 0.14);
+    --mat-clock-rim: rgba(23, 22, 20, 0.06);
+    --mat-clock-tick-min: rgba(23, 22, 20, 0.24);
+    --mat-clock-tick-hour: rgba(23, 22, 20, 0.72);
+    --mat-clock-tick-quarter: #171614;
+    --mat-clock-sp-tick: rgba(23, 22, 20, 0.45);
+    --mat-clock-sp-tick-major: rgba(23, 22, 20, 0.88);
+    --mat-clock-brand: #171614;
+    --mat-clock-sub: rgba(23, 22, 20, 0.48);
+    --mat-clock-hand: #171614;
+    --mat-clock-sp-hand: #171614;
+    --mat-clock-sec: #df5d3c;
+    --mat-clock-toy-sec: #df5d3c;
+    --mat-clock-pin-dot: #fff7f4;
+
+    /* Physical Material Tokens — Clear Acrylic, Hardware & PBT Keycaps */
+    --mat-acrylic-toy-bg:
+      linear-gradient(150deg, rgba(255, 255, 255, 0.34) 0%, rgba(255, 255, 255, 0.06) 44%, transparent 72%),
+      rgba(244, 248, 245, 0.16);
+    --mat-acrylic-toy-border: rgba(255, 255, 255, 0.62);
+    --mat-acrylic-emblem-bg: linear-gradient(150deg, rgba(255, 255, 255, 0.68), rgba(226, 232, 240, 0.36));
+    --mat-acrylic-emblem-border: rgba(148, 163, 184, 0.34);
+    --mat-acrylic-emblem-inset: rgba(255, 255, 255, 0.9);
+    --mat-acrylic-plate-fill: rgba(148, 163, 184, 0.2);
+    --mat-acrylic-plate-stroke: rgba(148, 163, 184, 0.56);
+
+    --mat-brass-stud: #d4b062;
+    --mat-brass-rivet: #e3c47e;
+    --mat-brass-rivet-rim: #7a5b22;
+    --mat-steel-stud: #eceff3;
+
+    --mat-keycap-ivory-base: #c9c3b6;
+    --mat-keycap-ivory-top: #fcfbf8;
+    --mat-keycap-sage-base: #2d5749;
+    --mat-keycap-sage-top: #5b9582;
+    --mat-keycap-slate-base: #273d4e;
+    --mat-keycap-slate-top: #4e6f88;
+    --mat-keycap-terracotta-base: #8c2f1b;
+    --mat-keycap-terracotta-top: #d45f43;
+
+    /* Physical Material Tokens — Jeweler's 10x Optical Loupe */
+    --mat-loupe-metal-start: #464e59;
+    --mat-loupe-metal-end: #1b2027;
+    --mat-loupe-edge: #e2e8f0;
+    --mat-loupe-lens-fill: rgba(214, 232, 245, 0.44);
+    --mat-loupe-lens-stroke: rgba(226, 234, 242, 0.9);
+    --mat-loupe-cross: rgba(36, 48, 60, 0.48);
+    --mat-loupe-pip: #df5d3c;
+    --mat-loupe-glint: rgba(255, 255, 255, 0.92);
+
+    /* Physical Material Tokens — Thick Magnetic Glass Ticket Block */
+    --mat-ticket-lens-bg:
+      linear-gradient(148deg, rgba(255, 255, 255, 0.36) 0%, rgba(255, 255, 255, 0.08) 46%, transparent 74%),
+      rgba(244, 248, 245, 0.14);
+    --mat-ticket-lens-border: rgba(255, 255, 255, 0.68);
+    --mat-ticket-lens-shadow:
+      0 20px 42px rgba(6, 18, 10, 0.36),
+      0 4px 10px rgba(6, 18, 10, 0.18),
+      inset 1.5px 1.5px 0 rgba(255, 255, 255, 0.85),
+      inset -1.5px -2px 0 rgba(14, 28, 20, 0.18);
+    --mat-ticket-glaze-bg: linear-gradient(
+      134deg,
+      rgba(255, 255, 255, 0.5) 0%,
+      rgba(255, 255, 255, 0.14) 26%,
+      rgba(255, 255, 255, 0) 50%,
+      rgba(255, 255, 255, 0.1) 100%
+    );
+    --mat-ticket-glaze-inset: rgba(255, 255, 255, 0.65);
+    --mat-glaze-sheen: #ffffff;
+    --mat-ticket-paper: #fbf8ef;
+    --mat-ticket-ink: #24211d;
+    --mat-ticket-jade: #2d6a58;
+
+    /* Physical Material Tokens — Machined Analog Dial Gauge */
+    --mat-gauge-casing-bg: linear-gradient(148deg, #e5e8ec 0%, #b8c0c9 52%, #858d97 100%);
+    --mat-gauge-casing-border: rgba(255, 255, 255, 0.72);
+    --mat-gauge-casing-shadow:
+      0 20px 42px rgba(6, 18, 10, 0.36),
+      0 4px 10px rgba(6, 18, 10, 0.2),
+      inset 0 2px 3px rgba(255, 255, 255, 0.85),
+      inset 0 -4px 8px rgba(20, 26, 32, 0.28);
+    --mat-gauge-bezel-start: #c8cfd8;
+    --mat-gauge-bezel-mid: #858e99;
+    --mat-gauge-bezel-end: #4f5762;
+    --mat-gauge-bezel-stroke: rgba(23, 22, 20, 0.24);
+    --mat-gauge-face: #f8f6f0;
+    --mat-gauge-face-stroke: rgba(23, 22, 20, 0.22);
+    --mat-gauge-arc-jade: #3a856e;
+    --mat-gauge-arc-brass: #c59b47;
+    --mat-gauge-arc-red: #cc5238;
+    --mat-gauge-tick: rgba(23, 22, 20, 0.36);
+    --mat-gauge-tick-major: rgba(23, 22, 20, 0.78);
+    --mat-gauge-unit: rgba(23, 22, 20, 0.56);
+    --mat-gauge-needle: #c84f34;
+    --mat-gauge-hub: #2e333b;
+    --mat-gauge-hub-stroke: #ffffff;
+    --mat-gauge-hub-core: #e2c27a;
+
+    /* Typography Families & Bilingual Scale Tokens */
+    --font-display: 'Instrument Serif', Georgia, 'Songti SC', serif;
+    --font-sans: 'Plus Jakarta Sans', 'PingFang SC', 'Noto Sans SC', -apple-system, BlinkMacSystemFont, sans-serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+    --type-stage-title: clamp(50px, 7.2vw, 96px);
+    --type-stage-title-weight: 400;
+    --type-stage-title-tracking: -0.025em;
+    --type-stage-title-measure: 14ch;
+
+    --type-display-title: clamp(38px, 4.6vw, 56px);
+    --type-display-title-weight: 400;
+    --type-display-title-leading: 1.05;
+
+    --type-wordmark: clamp(32px, 3.8vw, 46px);
+    --type-wordmark-tracking: -0.035em;
+    --type-wordmark-leading: 1.06;
+
+    --type-card-big: clamp(25px, 2.35vw, 31px);
+    --type-card-big-family: var(--font-display);
+    --type-card-big-weight: 400;
+    --type-card-big-leading: 1.24;
+    --type-card-big-tracking: -0.012em;
+
+    --type-next-title: clamp(24px, 2.4vw, 30px);
+    --type-next-title-family: var(--font-display);
+    --type-next-title-weight: 400;
+
+    /* Semantic Motion Duration Tokens */
+    --dur-fast: 180ms;
+    --dur-med: 260ms;
+    --dur-slow: 400ms;
+    --dur-reveal: 500ms;
+    --dur-rise: 700ms;
+    --dur-rise-transform: 800ms;
+    --dur-stagger-step: 50ms;
+    --dur-stagger-cap: 200ms;
+    --dur-li-step: 60ms;
+
+    accent-color: var(--accent);
+  }
+
+  /* Single Night Mode Authority (Clean Matte Slate-Graphite #363940) */
+  :root[data-theme='dark'] {
+    color-scheme: dark;
+
+    --bg: #363940;
+    --surface: #40444c;
+    --surface-soft: #2b2e34;
+    --surface-pill: rgba(255, 255, 255, 0.085);
+
+    --ink: #ffffff;
+    --ink-muted: rgba(244, 246, 250, 0.66);
+    --line: rgba(255, 255, 255, 0.09);
+    --line-strong: rgba(255, 255, 255, 0.16);
+
+    --accent: #f08269;
+    --emerald: #5fc2a6;
+    --brass: #e2c27a;
+    --steel: #8abce2;
+    --case-accent-lighten: 32%;
+
+    --shadow-card:
+      0 16px 36px rgba(0, 0, 0, 0.34),
+      0 2px 6px rgba(0, 0, 0, 0.22),
+      inset 0 1px 0 rgba(255, 255, 255, 0.09);
+    --shadow-lift:
+      0 22px 44px rgba(0, 0, 0, 0.46),
+      0 3px 10px rgba(0, 0, 0, 0.28),
+      inset 0 1px 0 rgba(255, 255, 255, 0.12);
+    --nd: rgba(0, 0, 0, 0.44);
+    --nl: rgba(255, 255, 255, 0.085);
+
+    --dock-bg: rgba(48, 51, 58, 0.78);
+    --scroll-thumb: rgba(255, 255, 255, 0.24);
+
+    --chrome-pill-bg: rgba(44, 47, 54, 0.72);
+    --chrome-pill-border: rgba(255, 255, 255, 0.11);
+    --chrome-pill-shadow:
+      0 4px 14px rgba(0, 0, 0, 0.26),
+      inset 0 1px 0 rgba(255, 255, 255, 0.1);
+    --chrome-basin-bg: rgba(46, 49, 56, 0.8);
+    --chrome-basin-border: rgba(255, 255, 255, 0.14);
+    --chrome-basin-shadow:
+      0 6px 18px rgba(0, 0, 0, 0.32),
+      inset 0 1px 0 rgba(255, 255, 255, 0.12);
+    --chrome-switch-filter: brightness(0.86) contrast(0.96);
+
+    --room-wash:
+      radial-gradient(680px 460px at 14% 8%, rgba(138, 188, 226, 0.065), transparent 70%),
+      radial-gradient(620px 460px at 86% 92%, rgba(255, 255, 255, 0.03), transparent 70%);
+    --basin-shell-bg:
+      radial-gradient(36% 12px at 26% 0%, rgba(255, 255, 255, 0.13), transparent),
+      radial-gradient(34% 12px at 74% 0%, rgba(255, 255, 255, 0.11), transparent),
+      #2b2e34;
+    --basin-shell-border: rgba(255, 255, 255, 0.07);
+    --basin-shell-shadow:
+      inset 0 14px 32px rgba(0, 0, 0, 0.56),
+      inset 0 -2px 10px rgba(255, 255, 255, 0.1),
+      0 1px 0 rgba(255, 255, 255, 0.08);
+    --basin-inner-border: rgba(255, 255, 255, 0.12);
+    --basin-inner-shadow:
+      inset 0 12px 30px rgba(0, 0, 0, 0.45),
+      inset 0 -2px 10px rgba(255, 255, 255, 0.08);
+    --basin-dock-scrim: rgba(16, 22, 30, 0.14);
+    --garden-fallback-bg: linear-gradient(125deg, #435f78 0%, #203244 55%, #0c1722 100%);
+
+    --stage-eyebrow-shadow: 0 3px 22px rgba(6, 12, 20, 0.58);
+    --stage-title-shadow: 0 3px 22px rgba(6, 12, 20, 0.58);
+    --stage-sub-color: rgba(244, 248, 255, 0.84);
+    --stage-sub-shadow: 0 3px 22px rgba(6, 12, 20, 0.58);
+    --block-label-shadow: 0 1px 8px rgba(6, 12, 20, 0.78);
+
+    --toy-shadow-bg: rgba(0, 0, 0, 0.68);
+    --toy-shadow-blur: 18px;
+    --toy-shadow-ao-bg: rgba(0, 0, 0, 0.72);
+    --toy-shadow-ao-blur: 5px;
+    --toy-caustic-opacity: 1;
+
+    --peek-bg: rgba(62, 66, 74, 0.94);
+    --peek-border-base: rgba(255, 255, 255, 0.16);
+    --peek-border-accent-mix: 28%;
+    --peek-shadow:
+      0 18px 42px rgba(0, 0, 0, 0.48),
+      inset 0 1px 0 rgba(255, 255, 255, 0.14);
+    --peek-sub-color: rgba(244, 246, 250, 0.76);
+
+    --clock-dial-shadow: drop-shadow(0 10px 20px rgba(0, 0, 0, 0.28));
+
+    --mat-clock-casing-bg: linear-gradient(148deg, #4f5561 0%, #272b33 100%);
+    --mat-clock-casing-border: rgba(255, 255, 255, 0.24);
+    --mat-clock-casing-shadow:
+      0 22px 44px rgba(0, 0, 0, 0.52),
+      inset 0 1.5px 2px rgba(255, 255, 255, 0.22),
+      inset 0 -4px 8px rgba(0, 0, 0, 0.45);
+    --mat-clock-body: #2f333c;
+    --mat-clock-body-stroke: rgba(255, 255, 255, 0.2);
+    --mat-clock-face: #242830;
+    --mat-clock-sp-face: #20242c;
+    --mat-clock-face-stroke: rgba(255, 255, 255, 0.12);
+    --mat-clock-rim: rgba(0, 0, 0, 0.32);
+    --mat-clock-tick-min: rgba(255, 255, 255, 0.22);
+    --mat-clock-tick-hour: rgba(255, 255, 255, 0.72);
+    --mat-clock-tick-quarter: #ffffff;
+    --mat-clock-sp-tick: rgba(255, 255, 255, 0.36);
+    --mat-clock-sp-tick-major: rgba(255, 255, 255, 0.88);
+    --mat-clock-brand: rgba(255, 255, 255, 0.85);
+    --mat-clock-sub: rgba(255, 255, 255, 0.46);
+    --mat-clock-hand: #f6f8fb;
+    --mat-clock-sp-hand: #f4f6fa;
+    --mat-clock-sec: #f08269;
+
+    --mat-acrylic-toy-bg:
+      linear-gradient(150deg, rgba(255, 255, 255, 0.18) 0%, rgba(255, 255, 255, 0.03) 44%, transparent 72%),
+      rgba(30, 40, 52, 0.24);
+    --mat-acrylic-toy-border: rgba(255, 255, 255, 0.26);
+    --mat-acrylic-emblem-bg: linear-gradient(150deg, rgba(84, 92, 106, 0.48), rgba(43, 46, 52, 0.86));
+    --mat-acrylic-emblem-border: rgba(255, 255, 255, 0.14);
+    --mat-acrylic-emblem-inset: rgba(255, 255, 255, 0.14);
+    --mat-acrylic-plate-fill: rgba(148, 163, 184, 0.16);
+    --mat-acrylic-plate-stroke: rgba(226, 232, 240, 0.34);
+
+    --mat-loupe-lens-fill: rgba(176, 206, 230, 0.16);
+    --mat-loupe-lens-stroke: rgba(226, 234, 242, 0.72);
+    --mat-loupe-cross: rgba(255, 255, 255, 0.68);
+    --mat-loupe-pip: #f08269;
+
+    --mat-ticket-lens-bg:
+      linear-gradient(148deg, rgba(255, 255, 255, 0.2) 0%, rgba(255, 255, 255, 0.04) 46%, transparent 74%),
+      rgba(30, 40, 52, 0.22);
+    --mat-ticket-lens-border: rgba(255, 255, 255, 0.3);
+    --mat-ticket-lens-shadow:
+      0 22px 44px rgba(0, 0, 0, 0.5),
+      inset 1px 1px 0 rgba(255, 255, 255, 0.28),
+      inset -1.5px -2px 0 rgba(0, 0, 0, 0.42);
+    --mat-ticket-glaze-bg: linear-gradient(
+      134deg,
+      rgba(255, 255, 255, 0.28) 0%,
+      rgba(255, 255, 255, 0.06) 28%,
+      rgba(255, 255, 255, 0) 52%,
+      rgba(255, 255, 255, 0.08) 100%
+    );
+    --mat-ticket-glaze-inset: rgba(255, 255, 255, 0.32);
+
+    --mat-gauge-casing-bg: linear-gradient(148deg, #565d68 0%, #343942 52%, #1f2329 100%);
+    --mat-gauge-casing-border: rgba(255, 255, 255, 0.22);
+    --mat-gauge-casing-shadow:
+      0 22px 44px rgba(0, 0, 0, 0.54),
+      inset 0 1.5px 2px rgba(255, 255, 255, 0.2),
+      inset 0 -4px 8px rgba(0, 0, 0, 0.5);
+    --mat-gauge-bezel-stroke: rgba(255, 255, 255, 0.16);
+    --mat-gauge-face: #20252d;
+    --mat-gauge-face-stroke: rgba(255, 255, 255, 0.14);
+    --mat-gauge-arc-jade: #5fc2a6;
+    --mat-gauge-arc-brass: #e2c27a;
+    --mat-gauge-arc-red: #f08269;
+    --mat-gauge-tick: rgba(255, 255, 255, 0.3);
+    --mat-gauge-tick-major: rgba(255, 255, 255, 0.76);
+    --mat-gauge-unit: rgba(255, 255, 255, 0.56);
+    --mat-gauge-needle: #f08269;
+  }
+
+  /* Single Bilingual Typography Override */
+  :root[lang='zh-Hans'] {
+    --font-display: 'Instrument Serif', 'Noto Serif SC', 'Songti SC', Georgia, serif;
+
+    --type-stage-title: clamp(36px, 5vw, 66px);
+    --type-stage-title-weight: 500;
+    --type-stage-title-tracking: 0.01em;
+    --type-stage-title-measure: 16ch;
+
+    --type-display-title: clamp(32px, 3.6vw, 44px);
+    --type-display-title-weight: 500;
+    --type-display-title-leading: 1.18;
+
+    --type-wordmark: clamp(28px, 3.2vw, 40px);
+    --type-wordmark-tracking: -0.01em;
+    --type-wordmark-leading: 1.2;
+
+    --type-card-big: clamp(20px, 1.95vw, 24px);
+    --type-card-big-family: var(--font-sans);
+    --type-card-big-weight: 500;
+    --type-card-big-leading: 1.44;
+    --type-card-big-tracking: -0.005em;
+
+    --type-next-title: clamp(20px, 2vw, 24px);
+    --type-next-title-family: var(--font-sans);
+    --type-next-title-weight: 600;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    :root {
+      --dur-fast: 0ms;
+      --dur-med: 0ms;
+      --dur-slow: 0ms;
+      --dur-reveal: 0ms;
+      --dur-rise: 0ms;
+      --dur-rise-transform: 0ms;
+      --dur-stagger-step: 0ms;
+      --dur-stagger-cap: 0ms;
+      --dur-li-step: 0ms;
+    }
+  }
+}
