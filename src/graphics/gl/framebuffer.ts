@@ -1,6 +1,6 @@
-export type RenderTargetFormat = 'rgba8' | 'r16f'
+type RenderTargetFormat = 'rgba8' | 'r16f'
 
-export interface RenderTargetOptions {
+interface RenderTargetOptions {
   readonly format?: RenderTargetFormat
   readonly filter?: 'linear' | 'nearest'
 }
@@ -32,10 +32,6 @@ export class RenderTarget {
     return this.tex
   }
 
-  get framebuffer(): WebGLFramebuffer | null {
-    return this.fbo
-  }
-
   isAllocated(): boolean {
     return this.fbo !== null && this.tex !== null && this.w > 0 && this.h > 0
   }
@@ -48,58 +44,9 @@ export class RenderTarget {
     }
 
     const gl = this.gl
-    const isFirstAlloc = !this.tex || !this.fbo
-
-    if (!this.tex) {
-      this.tex = gl.createTexture()
-      if (!this.tex) {
-        throw new Error('Failed to allocate RenderTarget texture')
-      }
-    }
-
-    if (!this.fbo) {
-      this.fbo = gl.createFramebuffer()
-      if (!this.fbo) {
-        gl.deleteTexture(this.tex)
-        this.tex = null
-        throw new Error('Failed to allocate RenderTarget framebuffer')
-      }
-    }
-
-    const glFilter = this.filter === 'nearest' ? gl.NEAREST : gl.LINEAR
-    gl.bindTexture(gl.TEXTURE_2D, this.tex)
-    if (isFirstAlloc) {
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, glFilter)
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, glFilter)
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE)
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
-    }
-
-    if (this.format === 'r16f') {
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.R16F, nw, nh, 0, gl.RED, gl.HALF_FLOAT, null)
-    } else {
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, nw, nh, 0, gl.RGBA, gl.UNSIGNED_BYTE, null)
-    }
-
-    gl.bindFramebuffer(gl.FRAMEBUFFER, this.fbo)
-    if (isFirstAlloc) {
-      gl.framebufferTexture2D(
-        gl.FRAMEBUFFER,
-        gl.COLOR_ATTACHMENT0,
-        gl.TEXTURE_2D,
-        this.tex,
-        0,
-      )
-    }
-
-    const status = gl.checkFramebufferStatus(gl.FRAMEBUFFER)
-    gl.bindFramebuffer(gl.FRAMEBUFFER, null)
-    gl.bindTexture(gl.TEXTURE_2D, null)
-
-    if (status !== gl.FRAMEBUFFER_COMPLETE) {
-      this.dispose()
-      throw new Error(`Incomplete WebGL2 framebuffer (${this.format}): 0x${status.toString(16)}`)
-    }
+    const isFirstAlloc = this.ensureHandles(gl)
+    this.allocateTextureStorage(gl, nw, nh, isFirstAlloc)
+    this.attachAndVerify(gl, isFirstAlloc)
 
     this.w = nw
     this.h = nh
@@ -131,6 +78,65 @@ export class RenderTarget {
     this.w = 0
     this.h = 0
   }
+
+  private ensureHandles(gl: WebGL2RenderingContext): boolean {
+    const isFirstAlloc = !this.tex || !this.fbo
+    if (!this.tex) {
+      this.tex = gl.createTexture()
+      if (!this.tex) throw new Error('Failed to allocate RenderTarget texture')
+    }
+    if (!this.fbo) {
+      this.fbo = gl.createFramebuffer()
+      if (!this.fbo) {
+        gl.deleteTexture(this.tex)
+        this.tex = null
+        throw new Error('Failed to allocate RenderTarget framebuffer')
+      }
+    }
+    return isFirstAlloc
+  }
+
+  private allocateTextureStorage(
+    gl: WebGL2RenderingContext,
+    nw: number,
+    nh: number,
+    isFirstAlloc: boolean,
+  ): void {
+    gl.bindTexture(gl.TEXTURE_2D, this.tex)
+    if (isFirstAlloc) {
+      const glFilter = this.filter === 'nearest' ? gl.NEAREST : gl.LINEAR
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, glFilter)
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, glFilter)
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE)
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
+    }
+    if (this.format === 'r16f') {
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.R16F, nw, nh, 0, gl.RED, gl.HALF_FLOAT, null)
+    } else {
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, nw, nh, 0, gl.RGBA, gl.UNSIGNED_BYTE, null)
+    }
+  }
+
+  private attachAndVerify(gl: WebGL2RenderingContext, isFirstAlloc: boolean): void {
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.fbo)
+    if (isFirstAlloc) {
+      gl.framebufferTexture2D(
+        gl.FRAMEBUFFER,
+        gl.COLOR_ATTACHMENT0,
+        gl.TEXTURE_2D,
+        this.tex,
+        0,
+      )
+    }
+    const status = gl.checkFramebufferStatus(gl.FRAMEBUFFER)
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null)
+    gl.bindTexture(gl.TEXTURE_2D, null)
+
+    if (status !== gl.FRAMEBUFFER_COMPLETE) {
+      this.dispose()
+      throw new Error(`Incomplete WebGL2 framebuffer (${this.format}): 0x${status.toString(16)}`)
+    }
+  }
 }
 
 export class PingPongTarget {
@@ -148,14 +154,6 @@ export class PingPongTarget {
 
   get write(): RenderTarget {
     return this.back
-  }
-
-  get width(): number {
-    return this.front.width
-  }
-
-  get height(): number {
-    return this.front.height
   }
 
   isAllocated(): boolean {

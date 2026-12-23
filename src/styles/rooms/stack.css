@@ -2,7 +2,7 @@
    TECH STACK ROOM — Interactive 4-Key Switch Tester + Calm Ceramic Tiles
    ========================================================================== */
 
-@layer components {
+@layer app {
   .stack-spread {
     width: 100%;
     display: grid;
@@ -25,6 +25,8 @@
     --hw-x: 6px;
     --hw-y: 6px;
     position: relative;
+    margin: 0;
+    min-inline-size: 0;
     display: grid;
     grid-template-columns: repeat(2, 38px);
     gap: 8px;

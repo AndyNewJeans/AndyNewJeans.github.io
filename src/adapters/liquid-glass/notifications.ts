@@ -12,7 +12,7 @@ export function getNotificationsActivated(): boolean {
   return notificationsActivated
 }
 
-export function activateNotifications(): void {
+function activateNotifications(): void {
   if (notificationsActivated) return
   notificationsActivated = true
   for (const listener of activationListeners) {

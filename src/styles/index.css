@@ -1,4 +1,10 @@
-@import 'tailwindcss';
+/* Declare `app` strictly between Tailwind `base` (Preflight) and `utilities` so
+   vendored liquid-glass prepending `@layer components` into <head> at runtime can
+   never reorder Preflight above app rules. */
+@layer theme, base, components, app, utilities;
+
+@import 'tailwindcss/theme.css' layer(theme);
+@import 'tailwindcss/preflight.css' layer(base);
 @import './tokens.css';
 @import './base.css';
 @import './surfaces.css';
@@ -10,5 +16,6 @@
 @import './rooms/stack.css';
 @import './rooms/case-study.css';
 @import './responsive.css';
+@import 'tailwindcss/utilities.css' layer(utilities);
 
 @custom-variant dark (&:where([data-theme=dark], [data-theme=dark] *));

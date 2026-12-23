@@ -107,12 +107,7 @@ function lineNumberAt(content, index) {
   return line
 }
 
-function scanFile(filePath, denylist, findings) {
-  const relPath = relative(ROOT, filePath)
-  const content = readFileSync(filePath, 'utf8')
-  const ext = extname(filePath).toLowerCase()
-
-  // 1. Email addresses (excluding GitHub noreply addresses)
+function scanEmails(relPath, content, findings) {
   EMAIL_RE.lastIndex = 0
   let match = EMAIL_RE.exec(content)
   while (match !== null) {
@@ -127,8 +122,9 @@ function scanFile(filePath, denylist, findings) {
     }
     match = EMAIL_RE.exec(content)
   }
+}
 
-  // 2. Structural secrets, LinkedIn URLs, and forbidden role titles
+function scanPatternRules(relPath, content, denylist, findings) {
   for (const pattern of SECRET_PATTERNS) {
     pattern.regex.lastIndex = 0
     let hit = pattern.regex.exec(content)
@@ -143,7 +139,6 @@ function scanFile(filePath, denylist, findings) {
     }
   }
 
-  // 3. External denylist terms (from env or gitignored .privacy-denylist.local)
   for (const entry of denylist) {
     entry.regex.lastIndex = 0
     let hit = entry.regex.exec(content)
@@ -157,30 +152,38 @@ function scanFile(filePath, denylist, findings) {
       hit = entry.regex.exec(content)
     }
   }
+}
 
-  // 4. target="_blank" links must include rel="noopener noreferrer"
-  if (MARKUP_EXTENSIONS.has(ext)) {
-    BLANK_TARGET_TAG_RE.lastIndex = 0
-    let tagMatch = BLANK_TARGET_TAG_RE.exec(content)
-    while (tagMatch !== null) {
-      const tag = tagMatch[0]
-      const relMatch = REL_ATTR_RE.exec(tag)
-      const relTokens = (relMatch?.[1] ?? relMatch?.[2] ?? relMatch?.[3] ?? '')
-        .toLowerCase()
-        .split(/\s+/)
-        .filter(Boolean)
-      const hasNoopener = relTokens.includes('noopener')
-      const hasNoreferrer = relTokens.includes('noreferrer')
-      if (!hasNoopener || !hasNoreferrer) {
-        findings.push({
-          file: relPath,
-          line: lineNumberAt(content, tagMatch.index),
-          rule: 'Unsafe target="_blank"',
-          detail: 'Missing rel="noopener noreferrer"',
-        })
-      }
-      tagMatch = BLANK_TARGET_TAG_RE.exec(content)
+function scanBlankTargetLinks(relPath, content, findings) {
+  BLANK_TARGET_TAG_RE.lastIndex = 0
+  let tagMatch = BLANK_TARGET_TAG_RE.exec(content)
+  while (tagMatch !== null) {
+    const relMatch = REL_ATTR_RE.exec(tagMatch[0])
+    const relTokens = (relMatch?.[1] ?? relMatch?.[2] ?? relMatch?.[3] ?? '')
+      .toLowerCase()
+      .split(/\s+/)
+      .filter(Boolean)
+    if (!relTokens.includes('noopener') || !relTokens.includes('noreferrer')) {
+      findings.push({
+        file: relPath,
+        line: lineNumberAt(content, tagMatch.index),
+        rule: 'Unsafe target="_blank"',
+        detail: 'Missing rel="noopener noreferrer"',
+      })
     }
+    tagMatch = BLANK_TARGET_TAG_RE.exec(content)
+  }
+}
+
+function scanFile(filePath, denylist, findings) {
+  const relPath = relative(ROOT, filePath)
+  const content = readFileSync(filePath, 'utf8')
+  const ext = extname(filePath).toLowerCase()
+
+  scanEmails(relPath, content, findings)
+  scanPatternRules(relPath, content, denylist, findings)
+  if (MARKUP_EXTENSIONS.has(ext)) {
+    scanBlankTargetLinks(relPath, content, findings)
   }
 }
 

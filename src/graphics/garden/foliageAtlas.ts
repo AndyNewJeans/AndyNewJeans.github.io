@@ -14,7 +14,6 @@ export {
   FOLIAGE_WIDTH,
   NEAR_FOLIAGE_SEED,
   createFoliagePrng,
-  paintFoliageToContext,
 }
 
 export type FoliageLayerSource = ImageBitmap | HTMLCanvasElement

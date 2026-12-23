@@ -36,15 +36,15 @@ export interface PeekPosition {
 }
 
 export const COMPACT_BREAKPOINT_PX = 860
-export const DEFAULT_PEEK_CARD_W = 244
-export const DEFAULT_PEEK_CARD_H = 74
+const DEFAULT_PEEK_CARD_W = 244
+const DEFAULT_PEEK_CARD_H = 74
 
 export function getToyShape(id: RoomId, compact: boolean): ToyShape {
   const toy = ROOM_REGISTRY[id].toy
   return compact ? toy.compactShape : toy.wideShape
 }
 
-export function getEffectiveRoomSide(room: RoomId, compact: boolean): RoomSide {
+function getEffectiveRoomSide(room: RoomId, compact: boolean): RoomSide {
   return compact ? 'top' : ROOM_REGISTRY[room].side
 }
 

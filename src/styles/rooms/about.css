@@ -2,7 +2,7 @@
    ABOUT ROOM — Calm 3-Column Sculptural Ceramic Studio Spread
    ========================================================================== */
 
-@layer components {
+@layer app {
   .about-spread {
     width: 100%;
     display: grid;

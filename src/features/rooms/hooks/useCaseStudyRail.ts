@@ -49,13 +49,30 @@ function isScrollKey(event: KeyboardEvent): boolean {
   return SCROLL_KEYS.has(event.key) || event.code === 'Space'
 }
 
+function measureButtonCenter(
+  btn: HTMLButtonElement | null | undefined,
+  rail: HTMLElement | null,
+  railRect: DOMRect | undefined,
+): number | null {
+  if (!btn) return null
+  if (btn.offsetHeight > 0) {
+    if (!railRect || (rail && btn.offsetParent === rail)) {
+      return btn.offsetTop + btn.offsetHeight / 2
+    }
+    const btnRect = btn.getBoundingClientRect()
+    return btnRect.top - railRect.top + btnRect.height / 2
+  }
+  if (!railRect) return null
+  const btnRect = btn.getBoundingClientRect()
+  return btnRect.height > 0 ? btnRect.top - railRect.top + btnRect.height / 2 : null
+}
+
 function measureRailGeometry(
   rail: HTMLElement | null,
   sections: readonly CaseSectionSpec[],
   buttonMap: ReadonlyMap<CaseSectionId, HTMLButtonElement | null>,
 ): RailGeometry {
-  const count = sections.length
-  if (count === 0) {
+  if (sections.length === 0) {
     return { startY: 0, endY: 0, height: 1, centers: [] }
   }
 
@@ -63,53 +80,26 @@ function measureRailGeometry(
   const centers: number[] = []
   let hasMeasuredLayout = false
 
-  for (let i = 0; i < count; i++) {
-    const btn = buttonMap.get(sections[i].id)
-    if (btn && btn.offsetHeight > 0) {
+  for (const section of sections) {
+    const measured = measureButtonCenter(buttonMap.get(section.id), rail, railRect)
+    if (measured !== null) {
       hasMeasuredLayout = true
-      if (rail && btn.offsetParent === rail) {
-        centers.push(btn.offsetTop + btn.offsetHeight / 2)
-      } else if (railRect) {
-        const btnRect = btn.getBoundingClientRect()
-        centers.push(btnRect.top - railRect.top + btnRect.height / 2)
-      } else {
-        centers.push(btn.offsetTop + btn.offsetHeight / 2)
-      }
-    } else if (btn && railRect) {
-      const btnRect = btn.getBoundingClientRect()
-      if (btnRect.height > 0) {
-        hasMeasuredLayout = true
-        centers.push(btnRect.top - railRect.top + btnRect.height / 2)
-      } else {
-        centers.push(0)
-      }
+      centers.push(measured)
     } else {
       centers.push(0)
     }
   }
 
   if (!hasMeasuredLayout) {
-    return {
-      startY: 0,
-      endY: 0,
-      height: 1,
-      centers: sections.map(() => 0),
-    }
+    return { startY: 0, endY: 0, height: 1, centers: sections.map(() => 0) }
   }
 
-  const startY = centers[0]
-  const endY = centers[centers.length - 1]
+  const startY = centers[0] ?? 0
+  const endY = centers[centers.length - 1] ?? startY
   const measuredHeight =
-    rail && rail.offsetHeight > 0
-      ? rail.offsetHeight
-      : Math.max(endY + startY, 1)
+    rail && rail.offsetHeight > 0 ? rail.offsetHeight : Math.max(endY + startY, 1)
 
-  return {
-    startY,
-    endY,
-    height: Math.max(1, measuredHeight),
-    centers,
-  }
+  return { startY, endY, height: Math.max(1, measuredHeight), centers }
 }
 
 function sameGeometry(a: RailGeometry, b: RailGeometry): boolean {
@@ -121,20 +111,70 @@ function sameGeometry(a: RailGeometry, b: RailGeometry): boolean {
   ) {
     return false
   }
-  for (let i = 0; i < a.centers.length; i++) {
-    if (Math.abs(a.centers[i] - b.centers[i]) > 0.25) return false
-  }
-  return true
+  return a.centers.every((val, i) => Math.abs(val - (b.centers[i] ?? 0)) <= 0.25)
 }
 
 function interpolateCenter(centers: readonly number[], progress: number): number {
-  if (centers.length === 0) return 0
-  if (centers.length === 1) return centers[0]
+  const first = centers[0]
+  if (first === undefined) return 0
+  if (centers.length === 1) return first
   const clamped = Math.max(0, Math.min(centers.length - 1, progress))
   const lo = Math.floor(clamped)
   const hi = Math.min(centers.length - 1, lo + 1)
-  const frac = clamped - lo
-  return centers[lo] + (centers[hi] - centers[lo]) * frac
+  const loVal = centers[lo] ?? first
+  const hiVal = centers[hi] ?? loVal
+  return loVal + (hiVal - loVal) * (clamped - lo)
+}
+
+function computeSectionStops(
+  scroller: HTMLElement,
+  sections: readonly CaseSectionSpec[],
+  maxScroll: number,
+): number[] {
+  const scrollerRect = scroller.getBoundingClientRect()
+  const scrollTop = scroller.scrollTop
+  const anchorOffset = Math.min(240, scroller.clientHeight * 0.34)
+  const denom = Math.max(1, sections.length - 1)
+
+  const stops = sections.map((sec, idx) => {
+    if (idx === 0) return 0
+    const el = scroller.querySelector<HTMLElement>(`[data-sec="${sec.id}"]`)
+    if (!el) return (idx / denom) * maxScroll
+    const rawTop =
+      el.getBoundingClientRect().top - scrollerRect.top + scrollTop - anchorOffset
+    return Math.max(0, Math.min(maxScroll, rawTop))
+  })
+
+  for (let i = 1; i < stops.length; i++) {
+    const prev = stops[i - 1] ?? 0
+    const cur = stops[i] ?? prev
+    if (cur <= prev + 8) {
+      stops[i] = Math.min(maxScroll, prev + Math.max(16, maxScroll * 0.35))
+    }
+  }
+  return stops
+}
+
+function computeScrollProgress(
+  scrollTop: number,
+  maxScroll: number,
+  stops: readonly number[],
+): number {
+  if (stops.length <= 1) return 0
+  if (scrollTop >= maxScroll - 14) return stops.length - 1
+
+  let progress = 0
+  for (let i = 0; i < stops.length - 1; i++) {
+    const a = stops[i] ?? 0
+    const b = stops[i + 1] ?? a
+    if (scrollTop >= a && scrollTop <= b) {
+      return i + (scrollTop - a) / Math.max(1, b - a)
+    }
+    if (scrollTop > b) {
+      progress = i + 1
+    }
+  }
+  return progress
 }
 
 export function useCaseStudyRail({
@@ -164,13 +204,10 @@ export function useCaseStudyRail({
 
   const applyRailVisual = useCallback(
     (progress: number, nextGeom: RailGeometry = geometryRef.current) => {
-      const maxIdx = Math.max(0, sections.length - 1)
-      const clamped = Math.max(0, Math.min(maxIdx, progress))
+      const clamped = Math.max(0, Math.min(Math.max(0, sections.length - 1), progress))
       progressRef.current = clamped
       const ny = interpolateCenter(nextGeom.centers, clamped)
-      if (fillLineRef.current) {
-        fillLineRef.current.setAttribute('y2', ny.toFixed(2))
-      }
+      fillLineRef.current?.setAttribute('y2', ny.toFixed(2))
       if (runnerRef.current) {
         runnerRef.current.style.transform = `translate3d(0, ${ny.toFixed(2)}px, 0)`
       }
@@ -182,42 +219,10 @@ export function useCaseStudyRail({
     const scroller = scrollerRef.current
     if (!scroller || sections.length === 0) return
 
-    const scrollerRect = scroller.getBoundingClientRect()
     const scrollTop = scroller.scrollTop
     const maxScroll = Math.max(1, scroller.scrollHeight - scroller.clientHeight)
-    const anchorOffset = Math.min(240, scroller.clientHeight * 0.34)
-
-    const stops = sections.map((sec, idx) => {
-      if (idx === 0) return 0
-      const el = scroller.querySelector<HTMLElement>(`[data-sec="${sec.id}"]`)
-      if (!el) return (idx / Math.max(1, sections.length - 1)) * maxScroll
-      const rawTop =
-        el.getBoundingClientRect().top - scrollerRect.top + scrollTop - anchorOffset
-      return Math.max(0, Math.min(maxScroll, rawTop))
-    })
-
-    for (let i = 1; i < stops.length; i++) {
-      if (stops[i] <= stops[i - 1] + 8) {
-        stops[i] = Math.min(maxScroll, stops[i - 1] + Math.max(16, maxScroll * 0.35))
-      }
-    }
-
-    let progress = 0
-    if (scrollTop >= maxScroll - 14) {
-      progress = sections.length - 1
-    } else {
-      for (let i = 0; i < stops.length - 1; i++) {
-        const a = stops[i]
-        const b = stops[i + 1]
-        if (scrollTop >= a && scrollTop <= b) {
-          progress = i + (scrollTop - a) / Math.max(1, b - a)
-          break
-        }
-        if (scrollTop > b) {
-          progress = i + 1
-        }
-      }
-    }
+    const stops = computeSectionStops(scroller, sections, maxScroll)
+    const progress = computeScrollProgress(scrollTop, maxScroll, stops)
 
     applyRailVisual(progress)
 
@@ -232,7 +237,8 @@ export function useCaseStudyRail({
       scrollTop >= maxScroll - 24
         ? sections.length - 1
         : Math.max(0, Math.min(sections.length - 1, Math.round(progress)))
-    setActiveSection(sections[nearestIdx].id)
+    const nearest = sections[nearestIdx]
+    if (nearest) setActiveSection(nearest.id)
   }, [scrollerRef, sections, applyRailVisual])
 
   const remeasure = useCallback(() => {
@@ -242,19 +248,20 @@ export function useCaseStudyRail({
     applyRailVisual(progressRef.current, measured)
   }, [sections, applyRailVisual])
 
-  // Measure DOM geometry on mount, lang/active/room changes, ResizeObserver, and window resize
+  const layoutKey = `${roomId}:${lang}:${active ? '1' : '0'}`
+  const lastLayoutKeyRef = useRef<string>('')
+
   useLayoutEffect(() => {
+    lastLayoutKeyRef.current = layoutKey
     remeasure()
-  }, [remeasure, lang, active, roomId])
+  }, [remeasure, layoutKey])
 
   useEffect(() => {
     const rail = railRef.current
     let observer: ResizeObserver | null = null
 
     if (typeof ResizeObserver !== 'undefined' && rail) {
-      observer = new ResizeObserver(() => {
-        remeasure()
-      })
+      observer = new ResizeObserver(remeasure)
       observer.observe(rail)
       for (const sec of sections) {
         const btn = buttonMapRef.current.get(sec.id)
@@ -272,11 +279,12 @@ export function useCaseStudyRail({
       observer?.disconnect()
       window.removeEventListener('resize', handleResize)
     }
-  }, [sections, remeasure, syncRailFromScroll, lang])
+  }, [sections, remeasure, syncRailFromScroll])
 
-  // Reset rail progress when opening room; reset active section cleanly after exit fade
+  const resetKey = `${roomId}:${active ? '1' : '0'}`
+
   useEffect(() => {
-    if (active) {
+    if (resetKey.endsWith(':1')) {
       pinRef.current = null
       applyRailVisual(0)
       return
@@ -287,17 +295,15 @@ export function useCaseStudyRail({
       applyRailVisual(0)
     }, 420)
     return () => window.clearTimeout(timer)
-  }, [active, roomId, firstId, applyRailVisual])
+  }, [resetKey, firstId, applyRailVisual])
 
-  // Bind scroll sync and click-pin cancellation listeners (wheel, touchstart, pointerdown, scroll keys)
   useEffect(() => {
     const scroller = scrollerRef.current
     if (!scroller) return
 
     const clearPin = () => {
-      if (pinRef.current) pinRef.current = null
+      pinRef.current = null
     }
-
     const onScroll = () => {
       if (scrollRafRef.current) return
       scrollRafRef.current = window.requestAnimationFrame(() => {
@@ -305,11 +311,8 @@ export function useCaseStudyRail({
         syncRailFromScroll()
       })
     }
-
     const onKeyDown = (event: KeyboardEvent) => {
-      if (active && isScrollKey(event)) {
-        clearPin()
-      }
+      if (active && isScrollKey(event)) clearPin()
     }
 
     scroller.addEventListener('scroll', onScroll, { passive: true })
@@ -333,11 +336,8 @@ export function useCaseStudyRail({
 
   const setButtonRef = useCallback(
     (id: CaseSectionId) => (el: HTMLButtonElement | null) => {
-      if (el) {
-        buttonMapRef.current.set(id, el)
-      } else {
-        buttonMapRef.current.delete(id)
-      }
+      if (el) buttonMapRef.current.set(id, el)
+      else buttonMapRef.current.delete(id)
     },
     [],
   )
@@ -349,24 +349,21 @@ export function useCaseStudyRail({
       const idx = sections.findIndex((s) => s.id === secId)
       pinRef.current = { id: secId, until: performance.now() + 900 }
       setActiveSection(secId)
-      if (idx >= 0) {
-        applyRailVisual(idx)
-      }
+      if (idx >= 0) applyRailVisual(idx)
 
       const target = scroller.querySelector<HTMLElement>(`[data-sec="${secId}"]`)
-      if (target) {
-        const relTop =
-          target.getBoundingClientRect().top -
-          scroller.getBoundingClientRect().top +
-          scroller.scrollTop
-        const reduced =
-          typeof window.matchMedia === 'function' &&
-          window.matchMedia('(prefers-reduced-motion: reduce)').matches
-        scroller.scrollTo({
-          top: Math.max(0, relTop - 28),
-          behavior: reduced ? 'auto' : 'smooth',
-        })
-      }
+      if (!target) return
+      const relTop =
+        target.getBoundingClientRect().top -
+        scroller.getBoundingClientRect().top +
+        scroller.scrollTop
+      const reduced =
+        typeof window.matchMedia === 'function' &&
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      scroller.scrollTo({
+        top: Math.max(0, relTop - 28),
+        behavior: reduced ? 'auto' : 'smooth',
+      })
     },
     [scrollerRef, sections, applyRailVisual],
   )

@@ -8,7 +8,7 @@ export interface BilingualText {
 export type RoomId = 'about' | 'ai-rag' | 'order-flow' | 'analytics' | 'stack'
 export type ProjectRoomId = 'ai-rag' | 'order-flow' | 'analytics'
 export type RoomSide = 'top' | 'bottom' | 'left' | 'right'
-export type RoomKind = 'about' | 'stack' | 'project'
+type RoomKind = 'about' | 'stack' | 'project'
 
 export type StackCategoryId = 'frontend' | 'backend' | 'data' | 'ai' | 'delivery'
 export type StackDotTone = 'steel' | 'jade' | 'brass' | 'terracotta'
@@ -26,7 +26,7 @@ export interface ClarityAuraSpec {
   readonly scale: number
 }
 
-export interface ToySpec {
+interface ToySpec {
   readonly wideShape: ToyShape
   readonly compactShape: ToyShape
   readonly wideAnchor: readonly [number, number]

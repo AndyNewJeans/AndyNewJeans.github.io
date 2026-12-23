@@ -1,9 +1,86 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "ignorePatterns": ["src/components/liquid-glass/**"],
+  "plugins": ["react", "typescript", "oxc", "jsx-a11y", "import"],
+  "categories": {
+    "correctness": "error",
+    "suspicious": "error",
+    "perf": "error"
+  },
+  "ignorePatterns": ["src/components/liquid-glass/**", "dist/**"],
   "rules": {
+    "react/react-in-jsx-scope": "off",
     "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
+    "react/exhaustive-deps": "error",
+    "react/only-export-components": ["error", { "allowConstantExport": true }],
+    "import/no-unassigned-import": ["error", { "allow": ["**/*.css"] }],
+    "jsx-a11y/no-redundant-roles": ["error", { "ul": ["list"], "ol": ["list"] }]
+  },
+  "overrides": [
+    {
+      "files": ["src/**/*.{ts,tsx}", "tests/**/*.{ts,tsx}"],
+      "excludeFiles": [
+        "src/adapters/liquid-glass/**",
+        "src/components/liquid-glass/**"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "@/components/liquid-glass",
+                  "@/components/liquid-glass/*",
+                  "**/components/liquid-glass",
+                  "**/components/liquid-glass/*"
+                ],
+                "message": "Import vendored liquid-glass primitives only through '@/adapters/liquid-glass'."
+              },
+              {
+                "group": ["@ui-sdk/*"],
+                "message": "Import '@ui-sdk/*' only inside 'src/adapters/liquid-glass/'."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "src/domain/**/*.{ts,tsx}",
+        "src/engine/**/*.{ts,tsx}",
+        "src/graphics/**/*.{ts,tsx}"
+      ],
+      "excludeFiles": ["src/graphics/garden/WiredGlassGarden.tsx"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["react", "react/*", "react-dom", "react-dom/*"],
+                "message": "Keep domain, engine, and pure graphics modules free of React imports."
+              },
+              {
+                "group": [
+                  "@/components/liquid-glass",
+                  "@/components/liquid-glass/*",
+                  "@ui-sdk/*",
+                  "@/features",
+                  "@/features/*"
+                ],
+                "message": "Domain, engine, and graphics layers must not depend on features or vendor liquid-glass."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["tests/e2e/**/*.ts"],
+      "rules": {
+        "no-await-in-loop": "off"
+      }
+    }
+  ]
 }

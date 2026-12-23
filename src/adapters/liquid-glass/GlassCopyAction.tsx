@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState, type CSSProperties } from 'react'
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react'
 import { GlassLayer } from '@/components/liquid-glass/glass-layer'
 import type { GlassCopyActionProps } from './types'
 
-export type GlassCopyActionStatus = 'idle' | 'pending' | 'success' | 'error'
+type GlassCopyActionStatus = 'idle' | 'pending' | 'success' | 'error'
 
 const SIZES = {
   sm: {
@@ -67,7 +67,21 @@ const SVG_BASE = {
   'aria-hidden': true,
 } as const
 
-function ArrowIcon() {
+function CopyStatusIcon({ status }: { readonly status: GlassCopyActionStatus }) {
+  if (status === 'pending') {
+    return (
+      <svg {...SVG_BASE} strokeWidth="2.5" data-glass-spin="">
+        <path d="M21 12a9 9 0 1 1-6.22-8.56" />
+      </svg>
+    )
+  }
+  if (status === 'success') {
+    return (
+      <svg {...SVG_BASE} strokeWidth="2.5">
+        <path data-glass-draw="" d="M4.5 12.75l6 6 9-13.5" />
+      </svg>
+    )
+  }
   return (
     <svg {...SVG_BASE} strokeWidth="2">
       <path d="M4 12h14" />
@@ -76,19 +90,74 @@ function ArrowIcon() {
   )
 }
 
-function SpinnerIcon() {
-  return (
-    <svg {...SVG_BASE} strokeWidth="2.5" data-glass-spin="">
-      <path d="M21 12a9 9 0 1 1-6.22-8.56" />
-    </svg>
-  )
+function resolveCopyLabels(
+  status: GlassCopyActionStatus,
+  idleLabel: ReactNode,
+  pendingLabel: ReactNode,
+  successLabel: ReactNode,
+  errorLabel: ReactNode,
+): { readonly label: ReactNode; readonly announcement: ReactNode } {
+  switch (status) {
+    case 'pending':
+      return { label: pendingLabel, announcement: pendingLabel }
+    case 'success':
+      return { label: successLabel, announcement: successLabel }
+    case 'error':
+      return { label: errorLabel ?? idleLabel, announcement: errorLabel ?? '' }
+    case 'idle':
+      return { label: idleLabel, announcement: '' }
+  }
 }
 
-function CheckIcon() {
+function computePulseHold(touched: boolean, label: ReactNode): number {
+  if (!touched) return SUCCESS_WAIT
+  const entrance =
+    typeof label === 'string'
+      ? LETTER.duration + LETTER.gap * Math.max(0, Array.from(label).length - 1)
+      : RISE
+  return Math.max(entrance, CHECK) + SUCCESS_WAIT
+}
+
+function CopyLabelTrack({
+  label,
+  status,
+  touched,
+  sizerRef,
+  labelWidth,
+}: {
+  readonly label: ReactNode
+  readonly status: GlassCopyActionStatus
+  readonly touched: boolean
+  readonly sizerRef: RefObject<HTMLSpanElement | null>
+  readonly labelWidth: number | undefined
+}) {
+  const spelled = typeof label === 'string'
+  const swap = touched ? { 'data-glass-in': '' } : {}
+  const letterAttr = touched ? { 'data-glass-letter': '' } : {}
+
   return (
-    <svg {...SVG_BASE} strokeWidth="2.5">
-      <path data-glass-draw="" d="M4.5 12.75l6 6 9-13.5" />
-    </svg>
+    <span
+      aria-hidden
+      className={`relative -m-4 box-content inline-flex overflow-hidden p-4 transition-[width] ${EASE_CLASS}`}
+      style={{ width: labelWidth, ...LABEL_MASK, ...BEND }}
+    >
+      <span ref={sizerRef} className="invisible absolute">
+        {label}
+      </span>
+      {spelled ? (
+        <span key={status}>
+          {Array.from(label, (char, i) => (
+            <span key={i} {...letterAttr} style={{ '--glass-c': i } as CSSProperties}>
+              {char}
+            </span>
+          ))}
+        </span>
+      ) : (
+        <span key={status} {...swap}>
+          {label}
+        </span>
+      )}
+    </span>
   )
 }
 
@@ -118,14 +187,13 @@ export function GlassCopyAction({
   const aliveRef = useRef(true)
   const runIdRef = useRef(0)
 
-  const label =
-    status === 'pending'
-      ? pendingLabel
-      : status === 'success'
-        ? successLabel
-        : status === 'error'
-          ? (errorLabel ?? idleLabel)
-          : idleLabel
+  const { label, announcement } = resolveCopyLabels(
+    status,
+    idleLabel,
+    pendingLabel,
+    successLabel,
+    errorLabel,
+  )
 
   useEffect(() => {
     const el = sizerRef.current
@@ -144,9 +212,7 @@ export function GlassCopyAction({
 
   useEffect(() => {
     if ((status !== 'success' && status !== 'error') || resetAfter <= 0) return
-    const timer = window.setTimeout(() => {
-      setStatus('idle')
-    }, resetAfter)
+    const timer = window.setTimeout(() => setStatus('idle'), resetAfter)
     return () => window.clearTimeout(timer)
   }, [status, resetAfter])
 
@@ -170,9 +236,7 @@ export function GlassCopyAction({
         setLanded((n) => n + 1)
       },
       (error: unknown) => {
-        if (isCurrent()) {
-          setStatus('error')
-        }
+        if (isCurrent()) setStatus('error')
         onCopyError?.(error)
       },
     )
@@ -180,22 +244,7 @@ export function GlassCopyAction({
 
   const apart = status === 'idle' || status === 'error'
   const swap = touched ? { 'data-glass-in': '' } : {}
-  const spelled = typeof label === 'string'
-  const entrance = !touched
-    ? 0
-    : spelled
-      ? LETTER.duration + LETTER.gap * Math.max(0, Array.from(label).length - 1)
-      : RISE
-  const swollen = Math.max(entrance, touched ? CHECK : 0) + SUCCESS_WAIT
-
-  const liveAnnouncement =
-    status === 'pending'
-      ? pendingLabel
-      : status === 'success'
-        ? successLabel
-        : status === 'error'
-          ? (errorLabel ?? '')
-          : ''
+  const pulseHold = computePulseHold(touched, label)
 
   return (
     <button
@@ -215,38 +264,19 @@ export function GlassCopyAction({
         droplet={apart ? 'apart' : 'merged'}
         swell
         pulse={landed}
-        pulseHold={swollen}
+        pulseHold={pulseHold}
       />
       <style href="liquid-glass-letters" precedence="default">
         {LETTERS_CSS}
       </style>
 
-      <span
-        aria-hidden
-        className={`relative -m-4 box-content inline-flex overflow-hidden p-4 transition-[width] ${EASE_CLASS}`}
-        style={{ width: labelWidth, ...LABEL_MASK, ...BEND }}
-      >
-        <span ref={sizerRef} className="invisible absolute">
-          {label}
-        </span>
-        {spelled ? (
-          <span key={status}>
-            {Array.from(label, (char, i) => (
-              <span
-                key={i}
-                {...(touched ? { 'data-glass-letter': '' } : {})}
-                style={{ '--glass-c': i } as CSSProperties}
-              >
-                {char}
-              </span>
-            ))}
-          </span>
-        ) : (
-          <span key={status} {...swap}>
-            {label}
-          </span>
-        )}
-      </span>
+      <CopyLabelTrack
+        label={label}
+        status={status}
+        touched={touched}
+        sizerRef={sizerRef}
+        labelWidth={labelWidth}
+      />
 
       <span
         aria-hidden
@@ -270,20 +300,12 @@ export function GlassCopyAction({
         style={{ ...BEND, translate: apart ? undefined : `${-MERGED_SHIFT}px` }}
       >
         <span key={status} className="flex" {...swap}>
-          {status === 'pending' ? (
-            <SpinnerIcon />
-          ) : status === 'success' ? (
-            <CheckIcon />
-          ) : (
-            <ArrowIcon />
-          )}
+          <CopyStatusIcon status={status} />
         </span>
       </span>
 
       <span className="sr-only">{idleLabel}</span>
-      <span role="status" className="sr-only">
-        {liveAnnouncement}
-      </span>
+      <output className="sr-only">{announcement}</output>
     </button>
   )
 }

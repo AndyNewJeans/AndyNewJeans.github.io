@@ -120,7 +120,7 @@ export class GardenRenderer {
   private readonly presentCanvas: HTMLCanvasElement
   private readonly presentCtx: CanvasRenderingContext2D | null
   private readonly offscreenCanvas: HTMLCanvasElement
-  private readonly onNeedsFrame?: () => void
+  private readonly onNeedsFrame: (() => void) | undefined
 
   private glContext: ManagedGLContext | null = null
   private gpu: GPUResources | null = null
@@ -182,6 +182,7 @@ export class GardenRenderer {
     return this.glContext !== null && this.presentCtx !== null && !this.disposed
   }
 
+  // fallow-ignore-next-line unused-class-member -- invoked via rendererRef.current in WiredGlassGarden.tsx
   setMode(nextMode: GardenRenderMode): void {
     if (
       this.mode.isDark === nextMode.isDark &&
@@ -252,27 +253,19 @@ export class GardenRenderer {
     this.onNeedsFrame?.()
   }
 
-  /**
-   * Executes one simulation + WebGL2 render step and blits onto the visible 2D canvas.
-   * Returns false when docked & settled OR reducedMotion & settled so FrameScheduler sleeps at 0 fps.
-   */
-  stepAndRender(ctx: FrameContext, input: GardenFrameInput): boolean {
-    if (
-      this.disposed ||
-      !this.glContext ||
-      !this.presentCtx ||
-      !this.gpu ||
-      this.glContext.isLost() ||
-      this.pixelW === 0 ||
-      this.pixelH === 0
-    ) {
-      return false
-    }
+  private isRenderReady(): boolean {
+    return (
+      !this.disposed &&
+      this.glContext !== null &&
+      this.presentCtx !== null &&
+      this.gpu !== null &&
+      !this.glContext.isLost() &&
+      this.pixelW > 0 &&
+      this.pixelH > 0
+    )
+  }
 
-    const dt = Math.min(0.04, Math.max(0.001, ctx.dt))
-    const isDocked = this.mode.docked
-    const reduced = this.mode.reducedMotion || ctx.reducedMotion
-
+  private advanceTransitions(dt: number, isDocked: boolean, reduced: boolean): boolean {
     if (!reduced) {
       if (!isDocked) {
         this.elapsed += dt * 0.72
@@ -289,78 +282,89 @@ export class GardenRenderer {
     if (Math.abs(targetDark - this.darkBlend) < 0.001) this.darkBlend = targetDark
     if (Math.abs(targetDocked - this.dockedBlend) < 0.001) this.dockedBlend = targetDocked
 
-    const ambientX = reduced || isDocked ? 0 : Math.sin(this.elapsed * 0.25) * 0.48
-    const ambientY = reduced || isDocked ? 0 : Math.sin(this.elapsed * 0.18) * 0.22
-    const targetViewX =
-      input.pointerInside && !isDocked ? (input.pointerNx - 0.5) * 1.25 : ambientX
-    const targetViewY =
-      input.pointerInside && !isDocked ? -(input.pointerNy - 0.5) * 0.9 : ambientY
+    return this.darkBlend === targetDark && this.dockedBlend === targetDocked
+  }
+
+  private advanceViewParallax(
+    dt: number,
+    input: GardenFrameInput,
+    isDocked: boolean,
+    reduced: boolean,
+  ): boolean {
+    const idleMotion = !reduced && !isDocked
+    const ambientX = idleMotion ? Math.sin(this.elapsed * 0.25) * 0.48 : 0
+    const ambientY = idleMotion ? Math.sin(this.elapsed * 0.18) * 0.22 : 0
+    const usePointer = input.pointerInside && !isDocked
+    const targetViewX = usePointer ? (input.pointerNx - 0.5) * 1.25 : ambientX
+    const targetViewY = usePointer ? -(input.pointerNy - 0.5) * 0.9 : ambientY
     const viewLerp = reduced ? 1 : 1 - Math.exp(-7.5 * dt)
+
     this.viewX += (targetViewX - this.viewX) * viewLerp
     this.viewY += (targetViewY - this.viewY) * viewLerp
 
-    if ((isDocked || reduced) && Math.abs(targetViewX - this.viewX) < 0.0008) {
+    const viewSettled =
+      Math.abs(targetViewX - this.viewX) < 0.0008 &&
+      Math.abs(targetViewY - this.viewY) < 0.0008
+    if ((isDocked || reduced) && viewSettled) {
       this.viewX = targetViewX
-    }
-    if ((isDocked || reduced) && Math.abs(targetViewY - this.viewY) < 0.0008) {
       this.viewY = targetViewY
     }
+    return viewSettled
+  }
 
-    let reducedPointerChanged = false
-    if (reduced) {
-      if (
-        input.pointerSeq !== this.lastReducedPointerSeq ||
-        input.pointerInside !== this.lastReducedPointerInside
-      ) {
-        this.lastReducedPointerSeq = input.pointerSeq
-        this.lastReducedPointerInside = input.pointerInside
-        reducedPointerChanged = true
-      }
+  private didReducedPointerChange(input: GardenFrameInput, reduced: boolean): boolean {
+    if (!reduced) return false
+    const changed =
+      input.pointerSeq !== this.lastReducedPointerSeq ||
+      input.pointerInside !== this.lastReducedPointerInside
+    if (changed) {
+      this.lastReducedPointerSeq = input.pointerSeq
+      this.lastReducedPointerInside = input.pointerInside
     }
+    return changed
+  }
 
-    const gl = this.glContext.gl
+  /**
+   * Executes one simulation + WebGL2 render step and blits onto the visible 2D canvas.
+   * Returns false when docked & settled OR reducedMotion & settled so FrameScheduler sleeps at 0 fps.
+   */
+  stepAndRender(ctx: FrameContext, input: GardenFrameInput): boolean {
+    if (!this.isRenderReady() || !this.glContext || !this.gpu) return false
+
+    const dt = Math.min(0.04, Math.max(0.001, ctx.dt))
+    const isDocked = this.mode.docked
+    const reduced = this.mode.reducedMotion || ctx.reducedMotion
+    const blendsSettled = this.advanceTransitions(dt, isDocked, reduced)
+    const viewSettled = this.advanceViewParallax(dt, input, isDocked, reduced)
+    const reducedPointerChanged = this.didReducedPointerChange(input, reduced)
+
     const gpu = this.gpu
+    if (!gpu.normalRT.isAllocated()) this.syncRenderTargetSizes()
 
-    if (!gpu.normalRT.isAllocated()) {
-      this.syncRenderTargetSizes()
-    }
-
-    gl.bindVertexArray(gpu.vao)
-
+    this.glContext.gl.bindVertexArray(gpu.vao)
     const clarityChanged = gpu.clarityPass.step(dt, input, {
       docked: isDocked,
       reducedMotion: reduced,
     })
-
-    const blendsSettled =
-      this.darkBlend === targetDark && this.dockedBlend === targetDocked
-    const viewSettled =
-      Math.abs(targetViewX - this.viewX) < 0.0008 &&
-      Math.abs(targetViewY - this.viewY) < 0.0008
-    const claritySettled = gpu.clarityPass.isSettled()
+    const settled = blendsSettled && viewSettled && gpu.clarityPass.isSettled()
     const activelyAnimating = !isDocked && !reduced
 
-    const shouldRender =
+    const needsRepaint =
       activelyAnimating ||
+      !settled ||
       this.dirty ||
       this.needsNormalBake ||
       !this.hasRenderedFrame ||
-      !blendsSettled ||
-      !viewSettled ||
       clarityChanged ||
-      !claritySettled ||
       reducedPointerChanged
 
-    if (shouldRender) {
-      this.renderFrame(gl, gpu)
+    if (needsRepaint) {
+      this.renderFrame(this.glContext.gl, gpu)
       this.dirty = false
       this.hasRenderedFrame = true
     }
 
-    if (activelyAnimating) {
-      return true
-    }
-    return !blendsSettled || !viewSettled || !claritySettled || this.dirty
+    return activelyAnimating || !settled || this.dirty
   }
 
   dispose(): void {

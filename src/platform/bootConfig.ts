@@ -3,7 +3,15 @@ export const LANG_STORAGE_KEY = 'andy-lang'
 export const THEME_BG_LIGHT = '#f4f2ee'
 export const THEME_BG_DARK = '#363940'
 
-export function buildBootInlineScript(): string {
+export interface BootInlineScriptOptions {
+  readonly zhTitle?: string
+}
+
+export function buildBootInlineScript(options: BootInlineScriptOptions = {}): string {
+  const zhTitleBlock = options.zhTitle
+    ? `\n    if (lang === 'zh') {\n      document.title = ${JSON.stringify(options.zhTitle)};\n    }`
+    : ''
+
   return `(function () {
   try {
     var stored = localStorage.getItem(${JSON.stringify(THEME_STORAGE_KEY)});
@@ -40,7 +48,7 @@ export function buildBootInlineScript(): string {
       }
     }
     document.documentElement.lang = lang === 'zh' ? 'zh-Hans' : 'en';
-    document.documentElement.dataset.lang = lang;
+    document.documentElement.dataset.lang = lang;${zhTitleBlock}
   } catch (e) {}
 })();`
 }

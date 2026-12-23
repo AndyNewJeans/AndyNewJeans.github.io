@@ -2,7 +2,7 @@
    Theme-Tokenized Specimen SVG Materials (referencing --mat-* tokens)
    ========================================================================== */
 
-@layer components {
+@layer app {
   /* Braun Clock Specimen */
   .sp-clock-body {
     fill: var(--mat-clock-body);

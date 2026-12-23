@@ -19,7 +19,7 @@ import type {
 
 export const DRAG_THRESHOLD_PX = 6
 export const MAX_FLICK_SPEED = 1100
-export const FLICK_SAMPLE_WINDOW_MS = 75
+const FLICK_SAMPLE_WINDOW_MS = 75
 
 const CAMERA_OMEGA = 5.4
 const CAMERA_POS_EPS = 0.35
@@ -114,6 +114,17 @@ interface SizeTrack {
   borderRadius: number
 }
 
+function advanceSpringAxis(
+  pos: number,
+  vel: number,
+  target: number,
+  omega: number,
+  dt: number,
+): readonly [number, number] {
+  const nextVel = vel + (omega * omega * (target - pos) - 2 * omega * vel) * dt
+  return [pos + nextVel * dt, nextVel]
+}
+
 export class WorldSimulation {
   private metrics: LayoutMetrics
   private activeRoom: RoomId | null
@@ -194,14 +205,7 @@ export class WorldSimulation {
         dragging: false,
       }
       bodyById[id] = body
-
-      motionById[id] = {
-        id,
-        vx: 0,
-        vy: 0,
-        dragging: false,
-        docked: isDocked,
-      }
+      motionById[id] = { id, vx: 0, vy: 0, dragging: false, docked: isDocked }
 
       const pw = Math.round(w0)
       const ph = Math.round(h0)
@@ -319,6 +323,7 @@ export class WorldSimulation {
     const isDocked = this.activeRoom !== null
     for (let i = 0; i < this.bodies.length; i++) {
       const b = this.bodies[i]
+      if (!b) continue
       const shape = getToyShape(b.id, m.compact)
       const [hx, hy] = getHomePoint(b.id, m)
       b.homeW = shape.w
@@ -463,17 +468,16 @@ export class WorldSimulation {
     )
 
     const prevSample = drag.samples[drag.samples.length - 1]
-    const dtInst = Math.max(0.012, (timeStamp - prevSample.t) / 1000)
+    const dtInst = Math.max(0.012, (timeStamp - (prevSample?.t ?? timeStamp)) / 1000)
     body.vx = (nextX - body.x) / dtInst
     body.vy = (nextY - body.y) / dtInst
     body.x = nextX
     body.y = nextY
 
     drag.samples.push({ x: nextX, y: nextY, t: timeStamp })
-    while (
-      drag.samples.length > 2 &&
-      timeStamp - drag.samples[0].t > FLICK_SAMPLE_WINDOW_MS
-    ) {
+    while (drag.samples.length > 2) {
+      const oldest = drag.samples[0]
+      if (!oldest || timeStamp - oldest.t <= FLICK_SAMPLE_WINDOW_MS) break
       drag.samples.shift()
     }
 
@@ -499,16 +503,13 @@ export class WorldSimulation {
     body.dragging = false
     this.motionById[id].dragging = false
 
-    if (cancelled) {
-      return { kind: 'cancelled', id }
-    }
-
-    if (!drag.moved) {
-      return { kind: 'click', id }
-    }
+    if (cancelled) return { kind: 'cancelled', id }
+    if (!drag.moved) return { kind: 'click', id }
 
     const first = drag.samples[0]
     const last = drag.samples[drag.samples.length - 1]
+    if (!first || !last) return { kind: 'click', id }
+
     const dtSec = Math.max(0.012, (last.t - first.t) / 1000)
     let vx = (last.x - first.x) / dtSec
     let vy = (last.y - first.y) / dtSec
@@ -529,289 +530,22 @@ export class WorldSimulation {
     const safeDt = Math.min(0.04, Math.max(0.001, dt))
     this.pointerMovedSinceStep = false
 
-    const m = this.metrics
     const room = this.activeRoom
-    const isDocked = room !== null
-    const reduced = this.reducedMotion
-    const cam = this.cameraState
-
-    // 1. Critically-damped spring camera flight
-    const [targetCamX, targetCamY] = getCameraTarget(room, m)
-    let camMoving = false
-    if (reduced) {
-      cam.x = targetCamX
-      cam.y = targetCamY
-      cam.vx = 0
-      cam.vy = 0
-      cam.settled = true
-    } else {
-      const dx = targetCamX - cam.x
-      const dy = targetCamY - cam.y
-      cam.vx += (CAMERA_OMEGA * CAMERA_OMEGA * dx - 2 * CAMERA_OMEGA * cam.vx) * safeDt
-      cam.vy += (CAMERA_OMEGA * CAMERA_OMEGA * dy - 2 * CAMERA_OMEGA * cam.vy) * safeDt
-      cam.x += cam.vx * safeDt
-      cam.y += cam.vy * safeDt
-      if (
-        Math.hypot(targetCamX - cam.x, targetCamY - cam.y) < CAMERA_POS_EPS &&
-        Math.hypot(cam.vx, cam.vy) < CAMERA_VEL_EPS
-      ) {
-        cam.x = targetCamX
-        cam.y = targetCamY
-        cam.vx = 0
-        cam.vy = 0
-        cam.settled = true
-      } else {
-        cam.settled = false
-        camMoving = true
-      }
-    }
-
+    const camMoving = this.stepCamera(safeDt)
     this.headlineOpacity = this.computeHeadlineOpacity()
 
-    // Emit deterministic onSettle(room) once camera settles on the target room
-    if (room !== null && cam.settled && this.settleEmittedForRoom !== room) {
+    if (room !== null && this.cameraState.settled && this.settleEmittedForRoom !== room) {
       this.settleEmittedForRoom = room
       this.onSettleCallback?.(room)
     }
 
-    // 2. Step all 5 living glass toy bodies
-    const sizeLerp = reduced ? 1 : 1 - Math.exp(-SIZE_LERP_RATE * safeDt)
-    let anyToyActive = false
+    const sizeLerp = this.reducedMotion ? 1 : 1 - Math.exp(-SIZE_LERP_RATE * safeDt)
+    const anyToyActive =
+      room !== null
+        ? this.stepDockedToys(room, safeDt, sizeLerp, camMoving)
+        : this.stepFreeToys(safeDt, sizeLerp)
 
-    if (isDocked && room !== null) {
-      for (let i = 0; i < this.bodies.length; i++) {
-        const b = this.bodies[i]
-        const [tx, ty] = getDockedPoint(b.orderIndex, room, m)
-        if (reduced) {
-          b.x = tx
-          b.y = ty
-          b.vx = 0
-          b.vy = 0
-          b.w = m.dockSize
-          b.h = m.dockSize
-        } else {
-          const dx = tx - b.x
-          const dy = ty - b.y
-          b.vx += (DOCK_OMEGA * DOCK_OMEGA * dx - 2 * DOCK_OMEGA * b.vx) * safeDt
-          b.vy += (DOCK_OMEGA * DOCK_OMEGA * dy - 2 * DOCK_OMEGA * b.vy) * safeDt
-          b.x += b.vx * safeDt
-          b.y += b.vy * safeDt
-
-          let posSettled = false
-          if (
-            Math.hypot(tx - b.x, ty - b.y) < DOCK_POS_EPS &&
-            Math.hypot(b.vx, b.vy) < DOCK_VEL_EPS
-          ) {
-            b.x = tx
-            b.y = ty
-            b.vx = 0
-            b.vy = 0
-            posSettled = true
-          }
-
-          b.w += (m.dockSize - b.w) * sizeLerp
-          b.h += (m.dockSize - b.h) * sizeLerp
-          if (Math.abs(m.dockSize - b.w) < SIZE_SETTLE_EPS) b.w = m.dockSize
-          if (Math.abs(m.dockSize - b.h) < SIZE_SETTLE_EPS) b.h = m.dockSize
-
-          const sizeSettled = b.w === m.dockSize && b.h === m.dockSize
-          if (!posSettled || !sizeSettled) {
-            anyToyActive = true
-          }
-        }
-      }
-      this.dockSettled = !camMoving && !anyToyActive
-    } else {
-      this.dockSettled = false
-      const returning = this.returning
-      let allReturned = returning
-      const wave = this.pointerWave
-      const waveSpeed = Math.hypot(wave.vx, wave.vy)
-
-      for (let i = 0; i < this.bodies.length; i++) {
-        const b = this.bodies[i]
-        b.w += (b.homeW - b.w) * sizeLerp
-        b.h += (b.homeH - b.h) * sizeLerp
-        if (Math.abs(b.homeW - b.w) < SIZE_SETTLE_EPS) b.w = b.homeW
-        if (Math.abs(b.homeH - b.h) < SIZE_SETTLE_EPS) b.h = b.homeH
-
-        const bounds = getBasinBounds(m, b.homeW, b.homeH)
-
-        if (b.dragging) {
-          allReturned = false
-          anyToyActive = true
-          continue
-        }
-
-        if (returning) {
-          const dx = b.homeX - b.x
-          const dy = b.homeY - b.y
-          if (reduced) {
-            b.x = b.homeX
-            b.y = b.homeY
-            b.vx = 0
-            b.vy = 0
-            b.w = b.homeW
-            b.h = b.homeH
-          } else {
-            b.vx +=
-              (RETURN_OMEGA * RETURN_OMEGA * dx - 2 * RETURN_OMEGA * b.vx) * safeDt
-            b.vy +=
-              (RETURN_OMEGA * RETURN_OMEGA * dy - 2 * RETURN_OMEGA * b.vy) * safeDt
-            b.x += b.vx * safeDt
-            b.y += b.vy * safeDt
-            if (
-              Math.hypot(b.homeX - b.x, b.homeY - b.y) > RETURN_POS_EPS ||
-              Math.hypot(b.vx, b.vy) > RETURN_VEL_EPS
-            ) {
-              allReturned = false
-              anyToyActive = true
-            } else {
-              b.x = b.homeX
-              b.y = b.homeY
-              b.vx = 0
-              b.vy = 0
-            }
-          }
-        } else {
-          if (!reduced && wave.inside && waveSpeed > WAKE_SPEED_THRESHOLD) {
-            const dpx = b.x - wave.x
-            const dpy = b.y - wave.y
-            const dist = Math.hypot(dpx, dpy)
-            const reach = Math.max(b.homeW, b.homeH) * WAKE_REACH_MULT
-            if (dist > Math.min(b.homeW, b.homeH) * 0.42 && dist < reach) {
-              const falloff = (1 - dist / reach) * Math.min(1, waveSpeed / 950)
-              b.vx += (dpx / dist) * falloff * WAKE_FORCE * safeDt
-              b.vy += (dpy / dist) * falloff * WAKE_FORCE * safeDt
-            }
-          }
-
-          b.x += b.vx * safeDt
-          b.y += b.vy * safeDt
-          const friction = Math.exp(-FRICTION_RATE * safeDt)
-          b.vx *= friction
-          b.vy *= friction
-          if (Math.hypot(b.vx, b.vy) < VELOCITY_STOP_EPS) {
-            b.vx = 0
-            b.vy = 0
-          } else {
-            anyToyActive = true
-          }
-        }
-
-        if (b.x < bounds.left) {
-          b.x = bounds.left
-          if (b.vx < 0) b.vx = -b.vx * WALL_RESTITUTION
-        } else if (b.x > bounds.right) {
-          b.x = bounds.right
-          if (b.vx > 0) b.vx = -b.vx * WALL_RESTITUTION
-        }
-        if (b.y < bounds.top) {
-          b.y = bounds.top
-          if (b.vy < 0) b.vy = -b.vy * WALL_RESTITUTION
-        } else if (b.y > bounds.bottom) {
-          b.y = bounds.bottom
-          if (b.vy > 0) b.vy = -b.vy * WALL_RESTITUTION
-        }
-
-        if (b.w !== b.homeW || b.h !== b.homeH || b.vx !== 0 || b.vy !== 0) {
-          anyToyActive = true
-        }
-      }
-
-      // Elastic pairwise collisions using each toy's own footprint radius
-      const gapPad = m.compact ? 12 : 22
-      for (let i = 0; i < this.bodies.length; i++) {
-        for (let j = i + 1; j < this.bodies.length; j++) {
-          const a = this.bodies[i]
-          const b = this.bodies[j]
-          const ra = (a.homeW + a.homeH) * 0.26
-          const rb = (b.homeW + b.homeH) * 0.26
-          const minDist = ra + rb + gapPad
-          const dx = b.x - a.x
-          const dy = b.y - a.y
-          const dist = Math.hypot(dx, dy)
-          if (dist > 0.001 && dist < minDist) {
-            const nx = dx / dist
-            const ny = dy / dist
-            const overlap = minDist - dist
-
-            if (a.dragging && !b.dragging) {
-              b.x += nx * overlap
-              b.y += ny * overlap
-              b.vx += nx * Math.max(115, overlap * 16)
-              b.vy += ny * Math.max(115, overlap * 16)
-              anyToyActive = true
-            } else if (b.dragging && !a.dragging) {
-              a.x -= nx * overlap
-              a.y -= ny * overlap
-              a.vx -= nx * Math.max(115, overlap * 16)
-              a.vy -= ny * Math.max(115, overlap * 16)
-              anyToyActive = true
-            } else if (!a.dragging && !b.dragging) {
-              const push = overlap * 0.5
-              a.x -= nx * push
-              a.y -= ny * push
-              b.x += nx * push
-              b.y += ny * push
-
-              const rvx = b.vx - a.vx
-              const rvy = b.vy - a.vy
-              const relNorm = rvx * nx + rvy * ny
-              if (relNorm < 0) {
-                const impulse = (-(1 + PAIRWISE_RESTITUTION) * relNorm) * 0.5
-                a.vx -= impulse * nx
-                a.vy -= impulse * ny
-                b.vx += impulse * nx
-                b.vy += impulse * ny
-              }
-              anyToyActive = true
-            }
-          }
-        }
-      }
-
-      for (let i = 0; i < this.bodies.length; i++) {
-        const b = this.bodies[i]
-        const bounds = getBasinBounds(m, b.homeW, b.homeH)
-        b.x = Math.max(bounds.left, Math.min(bounds.right, b.x))
-        b.y = Math.max(bounds.top, Math.min(bounds.bottom, b.y))
-      }
-
-      const waveDecay = Math.exp(-WAKE_DECAY_RATE * safeDt)
-      wave.vx *= waveDecay
-      wave.vy *= waveDecay
-      if (Math.hypot(wave.vx, wave.vy) < 0.1) {
-        wave.vx = 0
-        wave.vy = 0
-      }
-
-      if (returning && allReturned) {
-        this.returning = false
-      }
-    }
-
-    // 3. Push outputs to motion map, GardenFrameInput, and per-toy DOM render states
-    const baseDrift = m.compact ? COMPACT_DRIFT_AMP : WIDE_DRIFT_AMP
-    let anyDrift = false
-
-    for (let i = 0; i < this.bodies.length; i++) {
-      const b = this.bodies[i]
-      const speedMag = Math.hypot(b.vx, b.vy)
-      const driftAmp =
-        reduced || isDocked || b.dragging || this.returning
-          ? 0
-          : Math.max(0, 1 - speedMag / 160) * baseDrift
-      if (driftAmp > 0.001) {
-        anyDrift = true
-      }
-      const driftX = driftAmp > 0 ? Math.sin(elapsed * b.speed + b.phase) * driftAmp : 0
-      const driftY =
-        driftAmp > 0 ? Math.cos(elapsed * (b.speed * 0.84) + b.phase * 1.25) * driftAmp : 0
-
-      this.syncSingleToyOutputs(i, b, b.x + driftX, b.y + driftY, isDocked)
-    }
-
+    const anyDrift = this.syncAllToyOutputs(elapsed, room !== null)
     return camMoving || anyToyActive || anyDrift
   }
 
@@ -840,10 +574,6 @@ export class WorldSimulation {
     return this.dockSettled
   }
 
-  getDraggingId(): RoomId | null {
-    return this.drag?.id ?? null
-  }
-
   getBody(id: RoomId): Readonly<ToyBody> {
     return this.bodyById[id]
   }
@@ -866,6 +596,306 @@ export class WorldSimulation {
 
   getGardenInput(): GardenFrameInput {
     return this.gardenInput
+  }
+
+  private stepCamera(safeDt: number): boolean {
+    const cam = this.cameraState
+    const [targetCamX, targetCamY] = getCameraTarget(this.activeRoom, this.metrics)
+    if (this.reducedMotion) {
+      cam.x = targetCamX
+      cam.y = targetCamY
+      cam.vx = 0
+      cam.vy = 0
+      cam.settled = true
+      return false
+    }
+
+    ;[cam.x, cam.vx] = advanceSpringAxis(cam.x, cam.vx, targetCamX, CAMERA_OMEGA, safeDt)
+    ;[cam.y, cam.vy] = advanceSpringAxis(cam.y, cam.vy, targetCamY, CAMERA_OMEGA, safeDt)
+
+    const closeEnough =
+      Math.hypot(targetCamX - cam.x, targetCamY - cam.y) < CAMERA_POS_EPS &&
+      Math.hypot(cam.vx, cam.vy) < CAMERA_VEL_EPS
+    if (closeEnough) {
+      cam.x = targetCamX
+      cam.y = targetCamY
+      cam.vx = 0
+      cam.vy = 0
+      cam.settled = true
+      return false
+    }
+    cam.settled = false
+    return true
+  }
+
+  private stepDockedToys(
+    room: RoomId,
+    safeDt: number,
+    sizeLerp: number,
+    camMoving: boolean,
+  ): boolean {
+    const m = this.metrics
+    let anyToyActive = false
+
+    for (const b of this.bodies) {
+      const [tx, ty] = getDockedPoint(b.orderIndex, room, m)
+      if (this.reducedMotion) {
+        b.x = tx
+        b.y = ty
+        b.vx = 0
+        b.vy = 0
+        b.w = m.dockSize
+        b.h = m.dockSize
+        continue
+      }
+
+      ;[b.x, b.vx] = advanceSpringAxis(b.x, b.vx, tx, DOCK_OMEGA, safeDt)
+      ;[b.y, b.vy] = advanceSpringAxis(b.y, b.vy, ty, DOCK_OMEGA, safeDt)
+
+      let posSettled = false
+      if (
+        Math.hypot(tx - b.x, ty - b.y) < DOCK_POS_EPS &&
+        Math.hypot(b.vx, b.vy) < DOCK_VEL_EPS
+      ) {
+        b.x = tx
+        b.y = ty
+        b.vx = 0
+        b.vy = 0
+        posSettled = true
+      }
+
+      b.w += (m.dockSize - b.w) * sizeLerp
+      b.h += (m.dockSize - b.h) * sizeLerp
+      if (Math.abs(m.dockSize - b.w) < SIZE_SETTLE_EPS) b.w = m.dockSize
+      if (Math.abs(m.dockSize - b.h) < SIZE_SETTLE_EPS) b.h = m.dockSize
+
+      if (!posSettled || b.w !== m.dockSize || b.h !== m.dockSize) {
+        anyToyActive = true
+      }
+    }
+
+    this.dockSettled = !camMoving && !anyToyActive
+    return anyToyActive
+  }
+
+  private stepFreeToys(safeDt: number, sizeLerp: number): boolean {
+    this.dockSettled = false
+    const returning = this.returning
+    let allReturned = returning
+    let anyToyActive = false
+    const waveSpeed = Math.hypot(this.pointerWave.vx, this.pointerWave.vy)
+
+    for (const b of this.bodies) {
+      this.lerpBodyToHomeSize(b, sizeLerp)
+      if (b.dragging) {
+        allReturned = false
+        anyToyActive = true
+        continue
+      }
+
+      const moved = returning
+        ? this.stepReturningBody(b, safeDt)
+        : this.stepCoastingBody(b, safeDt, waveSpeed)
+      if (moved) {
+        if (returning) allReturned = false
+        anyToyActive = true
+      }
+
+      this.clampBodyToBounds(b, true)
+      if (b.w !== b.homeW || b.h !== b.homeH || b.vx !== 0 || b.vy !== 0) {
+        anyToyActive = true
+      }
+    }
+
+    if (this.resolvePairwiseCollisions()) {
+      anyToyActive = true
+    }
+
+    for (const b of this.bodies) {
+      this.clampBodyToBounds(b, false)
+    }
+
+    this.decayPointerWave(safeDt)
+    if (returning && allReturned) {
+      this.returning = false
+    }
+    return anyToyActive
+  }
+
+  private lerpBodyToHomeSize(b: ToyBody, sizeLerp: number): void {
+    b.w += (b.homeW - b.w) * sizeLerp
+    b.h += (b.homeH - b.h) * sizeLerp
+    if (Math.abs(b.homeW - b.w) < SIZE_SETTLE_EPS) b.w = b.homeW
+    if (Math.abs(b.homeH - b.h) < SIZE_SETTLE_EPS) b.h = b.homeH
+  }
+
+  private stepReturningBody(b: ToyBody, safeDt: number): boolean {
+    if (this.reducedMotion) {
+      b.x = b.homeX
+      b.y = b.homeY
+      b.vx = 0
+      b.vy = 0
+      b.w = b.homeW
+      b.h = b.homeH
+      return false
+    }
+
+    ;[b.x, b.vx] = advanceSpringAxis(b.x, b.vx, b.homeX, RETURN_OMEGA, safeDt)
+    ;[b.y, b.vy] = advanceSpringAxis(b.y, b.vy, b.homeY, RETURN_OMEGA, safeDt)
+
+    const stillReturning =
+      Math.hypot(b.homeX - b.x, b.homeY - b.y) > RETURN_POS_EPS ||
+      Math.hypot(b.vx, b.vy) > RETURN_VEL_EPS
+    if (!stillReturning) {
+      b.x = b.homeX
+      b.y = b.homeY
+      b.vx = 0
+      b.vy = 0
+    }
+    return stillReturning
+  }
+
+  private stepCoastingBody(b: ToyBody, safeDt: number, waveSpeed: number): boolean {
+    const wave = this.pointerWave
+    if (!this.reducedMotion && wave.inside && waveSpeed > WAKE_SPEED_THRESHOLD) {
+      const dpx = b.x - wave.x
+      const dpy = b.y - wave.y
+      const dist = Math.hypot(dpx, dpy)
+      const reach = Math.max(b.homeW, b.homeH) * WAKE_REACH_MULT
+      if (dist > Math.min(b.homeW, b.homeH) * 0.42 && dist < reach) {
+        const falloff = (1 - dist / reach) * Math.min(1, waveSpeed / 950)
+        b.vx += (dpx / dist) * falloff * WAKE_FORCE * safeDt
+        b.vy += (dpy / dist) * falloff * WAKE_FORCE * safeDt
+      }
+    }
+
+    b.x += b.vx * safeDt
+    b.y += b.vy * safeDt
+    const friction = Math.exp(-FRICTION_RATE * safeDt)
+    b.vx *= friction
+    b.vy *= friction
+    if (Math.hypot(b.vx, b.vy) < VELOCITY_STOP_EPS) {
+      b.vx = 0
+      b.vy = 0
+      return false
+    }
+    return true
+  }
+
+  private clampBodyToBounds(b: ToyBody, bounce: boolean): void {
+    const bounds = getBasinBounds(this.metrics, b.homeW, b.homeH)
+    if (b.x < bounds.left) {
+      b.x = bounds.left
+      if (bounce && b.vx < 0) b.vx = -b.vx * WALL_RESTITUTION
+    } else if (b.x > bounds.right) {
+      b.x = bounds.right
+      if (bounce && b.vx > 0) b.vx = -b.vx * WALL_RESTITUTION
+    }
+    if (b.y < bounds.top) {
+      b.y = bounds.top
+      if (bounce && b.vy < 0) b.vy = -b.vy * WALL_RESTITUTION
+    } else if (b.y > bounds.bottom) {
+      b.y = bounds.bottom
+      if (bounce && b.vy > 0) b.vy = -b.vy * WALL_RESTITUTION
+    }
+  }
+
+  private resolvePairwiseCollisions(): boolean {
+    const gapPad = this.metrics.compact ? 12 : 22
+    let collided = false
+
+    for (let i = 0; i < this.bodies.length; i++) {
+      const a = this.bodies[i]
+      if (!a) continue
+      for (let j = i + 1; j < this.bodies.length; j++) {
+        const b = this.bodies[j]
+        if (!b) continue
+        if (this.resolveBodyPair(a, b, gapPad)) {
+          collided = true
+        }
+      }
+    }
+    return collided
+  }
+
+  private resolveBodyPair(a: ToyBody, b: ToyBody, gapPad: number): boolean {
+    const minDist = (a.homeW + a.homeH + b.homeW + b.homeH) * 0.26 + gapPad
+    const dx = b.x - a.x
+    const dy = b.y - a.y
+    const dist = Math.hypot(dx, dy)
+    if (dist <= 0.001 || dist >= minDist) return false
+
+    const nx = dx / dist
+    const ny = dy / dist
+    const overlap = minDist - dist
+
+    if (a.dragging && !b.dragging) {
+      const shove = Math.max(115, overlap * 16)
+      b.x += nx * overlap
+      b.y += ny * overlap
+      b.vx += nx * shove
+      b.vy += ny * shove
+      return true
+    }
+    if (b.dragging && !a.dragging) {
+      const shove = Math.max(115, overlap * 16)
+      a.x -= nx * overlap
+      a.y -= ny * overlap
+      a.vx -= nx * shove
+      a.vy -= ny * shove
+      return true
+    }
+    if (a.dragging || b.dragging) return false
+
+    const push = overlap * 0.5
+    a.x -= nx * push
+    a.y -= ny * push
+    b.x += nx * push
+    b.y += ny * push
+
+    const relNorm = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny
+    if (relNorm < 0) {
+      const impulse = (-(1 + PAIRWISE_RESTITUTION) * relNorm) * 0.5
+      a.vx -= impulse * nx
+      a.vy -= impulse * ny
+      b.vx += impulse * nx
+      b.vy += impulse * ny
+    }
+    return true
+  }
+
+  private decayPointerWave(safeDt: number): void {
+    const wave = this.pointerWave
+    const decay = Math.exp(-WAKE_DECAY_RATE * safeDt)
+    wave.vx *= decay
+    wave.vy *= decay
+    if (Math.hypot(wave.vx, wave.vy) < 0.1) {
+      wave.vx = 0
+      wave.vy = 0
+    }
+  }
+
+  private syncAllToyOutputs(elapsed: number, isDocked: boolean): boolean {
+    const baseDrift = this.metrics.compact ? COMPACT_DRIFT_AMP : WIDE_DRIFT_AMP
+    let anyDrift = false
+
+    for (let i = 0; i < this.bodies.length; i++) {
+      const b = this.bodies[i]
+      if (!b) continue
+      const speedMag = Math.hypot(b.vx, b.vy)
+      const driftAmp =
+        this.reducedMotion || isDocked || b.dragging || this.returning
+          ? 0
+          : Math.max(0, 1 - speedMag / 160) * baseDrift
+      if (driftAmp > 0.001) anyDrift = true
+
+      const driftX = driftAmp > 0 ? Math.sin(elapsed * b.speed + b.phase) * driftAmp : 0
+      const driftY =
+        driftAmp > 0 ? Math.cos(elapsed * (b.speed * 0.84) + b.phase * 1.25) * driftAmp : 0
+      this.syncSingleToyOutputs(i, b, b.x + driftX, b.y + driftY, isDocked)
+    }
+
+    return anyDrift
   }
 
   private computeHeadlineOpacity(): number {

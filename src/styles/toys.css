@@ -3,7 +3,7 @@
    Magnetic Glass Ticket Block, Machined Analog Dial Gauge)
    ========================================================================== */
 
-@layer components {
+@layer app {
   .toy-vessel-wrap {
     position: relative;
     display: grid;

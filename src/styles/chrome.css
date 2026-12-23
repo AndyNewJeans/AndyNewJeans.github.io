@@ -2,7 +2,7 @@
    Fixed Minimal Chrome Header & Liquid Glass Control Adapters
    ========================================================================== */
 
-@layer components {
+@layer app {
   .studio-app {
     position: relative;
     width: 100%;

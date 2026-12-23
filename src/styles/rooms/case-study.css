@@ -2,7 +2,7 @@
    PROJECT CASE STUDY ROOMS — DOM-Measured SVG Thread Rail + Ceramic Cadence
    ========================================================================== */
 
-@layer components {
+@layer app {
   .case-layout {
     display: grid;
     grid-template-columns: 118px minmax(0, 1fr);
@@ -150,7 +150,7 @@
     text-wrap: balance;
   }
 
-  .case-wordmark:focus:not(:focus-visible) {
+  .case-wordmark:focus {
     outline: none;
   }
 

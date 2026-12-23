@@ -39,16 +39,20 @@ function DefaultSegmentedControl({
       {options.map((opt) => {
         const checked = opt.value === value
         return (
-          <button
+          <label
             key={opt.value}
-            type="button"
-            role="radio"
-            aria-checked={checked}
             className={`chrome-lang-option ${checked ? 'is-selected' : ''}`}
-            onClick={() => onValueChange(opt.value)}
           >
+            <input
+              type="radio"
+              name="chrome-lang"
+              value={opt.value}
+              checked={checked}
+              onChange={() => onValueChange(opt.value)}
+              className="visually-hidden"
+            />
             {opt.label}
-          </button>
+          </label>
         )
       })}
     </div>

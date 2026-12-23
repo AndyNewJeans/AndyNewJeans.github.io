@@ -2,7 +2,7 @@
    Unified Spatial #world, Recessed Optical Glass Basin, Peek & Room Shell
    ========================================================================== */
 
-@layer components {
+@layer app {
   .studio-viewport {
     position: relative;
     width: 100%;

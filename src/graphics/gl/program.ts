@@ -5,7 +5,7 @@ export interface CompiledProgram<U extends string = string> {
   dispose(): void
 }
 
-export function compileShader(
+function compileShader(
   gl: WebGL2RenderingContext,
   type: number,
   source: string,
@@ -24,13 +24,11 @@ export function compileShader(
   return shader
 }
 
-export function createProgram<U extends string>(
+function linkShaderProgram(
   gl: WebGL2RenderingContext,
   vsSource: string,
   fsSource: string,
-  uniformNames: readonly U[],
-  staticSamplers?: Partial<Record<U, number>>,
-): CompiledProgram<U> {
+): WebGLProgram {
   let vs: WebGLShader | null = null
   let fs: WebGLShader | null = null
   let program: WebGLProgram | null = null
@@ -38,11 +36,8 @@ export function createProgram<U extends string>(
   try {
     vs = compileShader(gl, gl.VERTEX_SHADER, vsSource)
     fs = compileShader(gl, gl.FRAGMENT_SHADER, fsSource)
-
     program = gl.createProgram()
-    if (!program) {
-      throw new Error('Failed to allocate WebGLProgram')
-    }
+    if (!program) throw new Error('Failed to allocate WebGLProgram')
 
     gl.attachShader(program, vs)
     gl.attachShader(program, fs)
@@ -59,40 +54,52 @@ export function createProgram<U extends string>(
       program = null
       throw new Error(`Program link error: ${log}`)
     }
+    return program
   } catch (error) {
     if (vs) gl.deleteShader(vs)
     if (fs) gl.deleteShader(fs)
     if (program) gl.deleteProgram(program)
     throw error
   }
+}
 
+function bindStaticSamplers<U extends string>(
+  gl: WebGL2RenderingContext,
+  program: WebGLProgram,
+  uniforms: Readonly<Record<U, WebGLUniformLocation | null>>,
+  staticSamplers: Partial<Record<U, number>>,
+): void {
+  gl.useProgram(program)
+  for (const [name, unit] of Object.entries(staticSamplers) as Array<[U, number | undefined]>) {
+    if (unit === undefined) continue
+    const loc = uniforms[name]
+    if (loc !== null) gl.uniform1i(loc, unit)
+  }
+  gl.useProgram(null)
+}
+
+export function createProgram<U extends string>(
+  gl: WebGL2RenderingContext,
+  vsSource: string,
+  fsSource: string,
+  uniformNames: readonly U[],
+  staticSamplers?: Partial<Record<U, number>>,
+): CompiledProgram<U> {
+  const compiledProgram = linkShaderProgram(gl, vsSource, fsSource)
   const uniforms = {} as Record<U, WebGLUniformLocation | null>
   for (const name of uniformNames) {
-    uniforms[name] = gl.getUniformLocation(program, name)
+    uniforms[name] = gl.getUniformLocation(compiledProgram, name)
   }
-
   if (staticSamplers) {
-    gl.useProgram(program)
-    for (const [name, unit] of Object.entries(staticSamplers) as Array<[U, number | undefined]>) {
-      if (unit === undefined) continue
-      const loc = uniforms[name]
-      if (loc !== null) {
-        gl.uniform1i(loc, unit)
-      }
-    }
-    gl.useProgram(null)
+    bindStaticSamplers(gl, compiledProgram, uniforms, staticSamplers)
   }
 
-  const compiledProgram = program
   let disposed = false
-
   return {
     program: compiledProgram,
     uniforms,
     use() {
-      if (!disposed) {
-        gl.useProgram(compiledProgram)
-      }
+      if (!disposed) gl.useProgram(compiledProgram)
     },
     dispose() {
       if (disposed) return

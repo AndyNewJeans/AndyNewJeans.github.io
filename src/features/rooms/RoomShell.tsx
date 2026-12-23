@@ -35,9 +35,10 @@ export function RoomShell({
     if (active && scrollRef.current) {
       scrollRef.current.scrollTop = 0
     }
-  }, [active, room])
+  }, [active])
 
   const contentKindClass = roomDef.kind === 'project' ? 'case' : roomDef.kind
+  const headingProps = headingRef ? { headingRef } : {}
 
   return (
     <div ref={scrollRef} className="room-scroll">
@@ -46,10 +47,10 @@ export function RoomShell({
           <AboutRoom
             active={active}
             lang={lang}
-            headingRef={headingRef}
-            renderCopyAction={renderCopyAction}
-            onCopySuccess={onCopySuccess}
-            onCopyError={onCopyError}
+            {...headingProps}
+            {...(renderCopyAction ? { renderCopyAction } : {})}
+            {...(onCopySuccess ? { onCopySuccess } : {})}
+            {...(onCopyError ? { onCopyError } : {})}
           />
         )}
 
@@ -57,7 +58,7 @@ export function RoomShell({
           <StackRoom
             active={active}
             lang={lang}
-            headingRef={headingRef}
+            {...headingProps}
             onSelectRoom={onSelectRoom}
           />
         )}
@@ -69,7 +70,7 @@ export function RoomShell({
             settled={settled}
             lang={lang}
             scrollerRef={scrollRef}
-            headingRef={headingRef}
+            {...headingProps}
             onSelectRoom={onSelectRoom}
           />
         )}

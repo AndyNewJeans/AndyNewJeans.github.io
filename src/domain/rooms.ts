@@ -367,5 +367,5 @@ export function getProjectRoom(id: RoomId): ProjectRoomDef | undefined {
 
 export function getNextRoomId(id: RoomId): RoomId {
   const idx = ROOM_IDS.indexOf(id)
-  return ROOM_IDS[(idx + 1) % ROOM_IDS.length]
+  return ROOM_IDS[(idx + 1) % ROOM_IDS.length] ?? ROOM_IDS[0]
 }

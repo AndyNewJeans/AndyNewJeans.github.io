@@ -11,12 +11,12 @@ export type ThemePreference = 'system' | 'light' | 'dark'
 export type ResolvedTheme = 'light' | 'dark'
 export type LangPreference = 'system' | Lang
 
-export function getSystemTheme(): ResolvedTheme {
+function getSystemTheme(): ResolvedTheme {
   if (typeof window === 'undefined' || !window.matchMedia) return 'light'
   return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
 }
 
-export function readStoredThemePreference(): ThemePreference {
+function readStoredThemePreference(): ThemePreference {
   if (typeof window === 'undefined') return 'system'
   try {
     const raw = window.localStorage.getItem(THEME_STORAGE_KEY)
@@ -27,14 +27,14 @@ export function readStoredThemePreference(): ThemePreference {
   return 'system'
 }
 
-export function resolveTheme(
+function resolveTheme(
   preference: ThemePreference,
   systemTheme: ResolvedTheme = getSystemTheme(),
 ): ResolvedTheme {
   return preference === 'system' ? systemTheme : preference
 }
 
-export function applyThemeToDocument(
+function applyThemeToDocument(
   preference: ThemePreference,
   resolved: ResolvedTheme,
 ): void {
@@ -142,14 +142,14 @@ export function useTheme(): ThemeState {
   }
 }
 
-export function readQueryLang(search?: string): Lang | null {
+function readQueryLang(search?: string): Lang | null {
   const target =
     search ?? (typeof window !== 'undefined' ? window.location.search : '')
   const match = /[?&]lang=(zh|en)\b/.exec(target)
   return match ? (match[1] as Lang) : null
 }
 
-export function readStoredLangPreference(): LangPreference {
+function readStoredLangPreference(): LangPreference {
   if (typeof window === 'undefined') return 'system'
   try {
     const raw = window.localStorage.getItem(LANG_STORAGE_KEY)
@@ -160,7 +160,7 @@ export function readStoredLangPreference(): LangPreference {
   return 'system'
 }
 
-export function detectBrowserLang(): Lang {
+function detectBrowserLang(): Lang {
   if (typeof navigator === 'undefined') return 'en'
   const langs = navigator.languages ?? [navigator.language ?? '']
   for (const entry of langs) {
@@ -171,7 +171,7 @@ export function detectBrowserLang(): Lang {
   return 'en'
 }
 
-export function resolveLang(
+function resolveLang(
   preference: LangPreference,
   queryOverride: Lang | null,
   browserLang: Lang = detectBrowserLang(),
@@ -180,7 +180,7 @@ export function resolveLang(
   return preference === 'system' ? browserLang : preference
 }
 
-export function applyLangToDocument(lang: Lang): void {
+function applyLangToDocument(lang: Lang): void {
   if (typeof document === 'undefined') return
   document.documentElement.lang = lang === 'zh' ? 'zh-Hans' : 'en'
   document.documentElement.dataset.lang = lang

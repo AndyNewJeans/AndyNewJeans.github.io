@@ -16,7 +16,7 @@
   }
 }
 
-@layer components {
+@layer app {
   @media (max-width: 1060px) {
     .about-spread {
       grid-template-columns: minmax(200px, 240px) minmax(0, 1fr);

@@ -57,9 +57,9 @@ export function AboutRoom({
 
       <GithubCardTray
         lang={lang}
-        renderCopyAction={renderCopyAction}
-        onCopySuccess={onCopySuccess}
-        onCopyError={onCopyError}
+        {...(renderCopyAction ? { renderCopyAction } : {})}
+        {...(onCopySuccess ? { onCopySuccess } : {})}
+        {...(onCopyError ? { onCopyError } : {})}
       />
     </div>
   )

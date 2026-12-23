@@ -15,9 +15,8 @@ export function KeycapFilterEmblem({
   onToggleKeycap,
 }: KeycapFilterEmblemProps) {
   return (
-    <div
+    <fieldset
       className="stack-anchor-emblem"
-      role="group"
       aria-label={t(STACK_COPY.filterAria, lang)}
     >
       <CornerHardware variant="brass" />
@@ -35,6 +34,6 @@ export function KeycapFilterEmblem({
           </button>
         )
       })}
-    </div>
+    </fieldset>
   )
 }

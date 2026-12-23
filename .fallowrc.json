@@ -1,0 +1,80 @@
+{
+  "$schema": "https://raw.githubusercontent.com/fallow-rs/fallow/main/schema.json",
+  "minimumVersion": "3.54.0",
+  "ignorePatterns": ["src/components/liquid-glass/**"],
+  "ignoreDependencies": ["@ui-sdk/core", "@ui-sdk/react"],
+  "ignoreExportsUsedInFile": true,
+  "rules": {
+    "unused-files": "error",
+    "unused-exports": "error",
+    "unused-types": "error",
+    "unused-dependencies": "error",
+    "circular-dependencies": "error",
+    "boundary-violation": "error",
+    "policy-violation": "off"
+  },
+  "boundaries": {
+    "zones": [
+      {
+        "name": "domain",
+        "patterns": ["src/domain/**"]
+      },
+      {
+        "name": "platform",
+        "patterns": ["src/platform/**"]
+      },
+      {
+        "name": "engine",
+        "patterns": ["src/engine/**"]
+      },
+      {
+        "name": "graphics",
+        "patterns": ["src/graphics/**"]
+      },
+      {
+        "name": "adapters",
+        "patterns": ["src/adapters/**"]
+      },
+      {
+        "name": "features",
+        "patterns": ["src/features/**"]
+      },
+      {
+        "name": "app",
+        "patterns": ["src/App.tsx", "src/main.tsx"]
+      }
+    ],
+    "rules": [
+      {
+        "from": "domain",
+        "allow": []
+      },
+      {
+        "from": "platform",
+        "allow": ["domain"]
+      },
+      {
+        "from": "engine",
+        "allow": ["domain"]
+      },
+      {
+        "from": "graphics",
+        "allow": ["domain"],
+        "allowTypeOnly": ["engine", "platform"]
+      },
+      {
+        "from": "adapters",
+        "allow": ["domain", "platform", "engine", "graphics"]
+      },
+      {
+        "from": "features",
+        "allow": ["domain", "platform", "engine"],
+        "allowTypeOnly": ["adapters"]
+      },
+      {
+        "from": "app",
+        "allow": ["domain", "platform", "engine", "graphics", "adapters", "features"]
+      }
+    ]
+  }
+}

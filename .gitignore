@@ -13,6 +13,7 @@ dist-ssr
 coverage
 playwright-report
 test-results
+.fallow
 *.local
 
 # Editor directories and files

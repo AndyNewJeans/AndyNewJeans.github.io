@@ -2,7 +2,7 @@
    Shared Sculptural Ceramic Surfaces, Typography, Reveals & Corner Hardware
    ========================================================================== */
 
-@layer components {
+@layer app {
   /* Stage 1: Two-stage arrival stagger (waits until camera settles) */
   .room [data-reveal] {
     opacity: 0;
@@ -59,7 +59,7 @@
     word-break: keep-all;
   }
 
-  .display-title:focus:not(:focus-visible) {
+  .display-title:focus {
     outline: none;
   }
 

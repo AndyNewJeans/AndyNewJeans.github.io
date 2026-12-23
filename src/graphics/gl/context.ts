@@ -51,7 +51,7 @@ function probeR16FRenderable(gl: WebGL2RenderingContext): boolean {
   return ok
 }
 
-export function queryGLCapabilities(gl: WebGL2RenderingContext): GLCapabilities {
+function queryGLCapabilities(gl: WebGL2RenderingContext): GLCapabilities {
   const colorBufferFloat = Boolean(gl.getExtension('EXT_color_buffer_float'))
   const colorBufferHalfFloat = Boolean(gl.getExtension('EXT_color_buffer_half_float'))
   const floatLinear = Boolean(gl.getExtension('OES_texture_float_linear'))

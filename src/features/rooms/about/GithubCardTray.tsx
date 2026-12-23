@@ -19,6 +19,21 @@ export interface GithubCardTrayProps {
   readonly onCopyError?: (error: unknown) => void
 }
 
+function resolveFallbackLabels(
+  status: 'idle' | 'pending' | 'success' | 'error',
+  idleLabel: ReactNode,
+  pendingLabel: ReactNode,
+  successLabel: ReactNode,
+  errorLabel: ReactNode,
+): { readonly visible: ReactNode; readonly announcement: ReactNode } {
+  if (status === 'pending') return { visible: pendingLabel, announcement: '' }
+  if (status === 'success') return { visible: successLabel, announcement: successLabel }
+  if (status === 'error') {
+    return { visible: errorLabel ?? idleLabel, announcement: errorLabel ?? '' }
+  }
+  return { visible: idleLabel, announcement: '' }
+}
+
 function DefaultCopyAction({
   idleLabel,
   pendingLabel,
@@ -34,9 +49,7 @@ function DefaultCopyAction({
 
   useEffect(() => {
     return () => {
-      if (timerRef.current !== null) {
-        window.clearTimeout(timerRef.current)
-      }
+      if (timerRef.current !== null) window.clearTimeout(timerRef.current)
     }
   }, [])
 
@@ -62,14 +75,13 @@ function DefaultCopyAction({
     }
   }
 
-  const visibleLabel =
-    status === 'pending'
-      ? pendingLabel
-      : status === 'success'
-        ? successLabel
-        : status === 'error'
-          ? (errorLabel ?? idleLabel)
-          : idleLabel
+  const { visible, announcement } = resolveFallbackLabels(
+    status,
+    idleLabel,
+    pendingLabel,
+    successLabel,
+    errorLabel,
+  )
 
   return (
     <span className="about-copy-fallback-wrap">
@@ -82,15 +94,9 @@ function DefaultCopyAction({
           void handleClick()
         }}
       >
-        {visibleLabel}
+        {visible}
       </button>
-      <span role="status" className="visually-hidden">
-        {status === 'success'
-          ? successLabel
-          : status === 'error'
-            ? (errorLabel ?? '')
-            : ''}
-      </span>
+      <output className="visually-hidden">{announcement}</output>
     </span>
   )
 }
@@ -116,7 +122,7 @@ export function GithubCardTray({
       await copyText(GITHUB_URL)
       onCopySuccess?.(GITHUB_URL)
     },
-    onCopyError,
+    ...(onCopyError ? { onCopyError } : {}),
   }
 
   return (

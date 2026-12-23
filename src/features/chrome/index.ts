@@ -1,1 +1,1 @@
-export { ChromeControls, type ChromeControlsProps } from './ChromeControls'
+export { ChromeControls } from './ChromeControls'

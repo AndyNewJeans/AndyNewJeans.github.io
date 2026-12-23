@@ -70,18 +70,15 @@ export function applyWorldFrame(
     refs.headline.style.opacity = sim.getHeadlineOpacity().toFixed(3)
   }
 
-  const states = sim.getToyRenderStates()
-  for (let i = 0; i < states.length; i++) {
-    const rs = states[i]
+  for (const rs of sim.getToyRenderStates()) {
     const item = refs.items[rs.id]
-    const lens = refs.lenses[rs.id]
-
     if (item) {
       item.style.transform = `translate3d(${rs.renderX.toFixed(2)}px, ${rs.renderY.toFixed(2)}px, 0) translate(-50%, -50%)`
       item.dataset.overCenter = rs.overCenter ? 'true' : 'false'
       item.dataset.docked = rs.docked ? 'true' : 'false'
     }
 
+    const lens = refs.lenses[rs.id]
     if (lens && (forceMeasure || rs.sizeChanged)) {
       lens.dataset.sz = `${rs.width}x${rs.height}`
       lens.style.width = `${rs.width}px`

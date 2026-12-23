@@ -7,10 +7,10 @@ import {
 import clarityFrag from './shaders/clarity.frag?raw'
 import fullscreenVert from './shaders/fullscreen.vert?raw'
 
-export const CLARITY_WIDTH = 256
-export const CLARITY_HEIGHT = 160
+const CLARITY_WIDTH = 256
+const CLARITY_HEIGHT = 160
 export const CLARITY_DECAY_RATE = 0.15
-export const MAX_CLARITY_EMITTERS = 8
+const MAX_CLARITY_EMITTERS = 8
 
 const CLARITY_DOCKED_DECAY_RATE = 4.5
 const CLARITY_REDUCED_DECAY_RATE = 4.8
@@ -36,6 +36,13 @@ type ClarityUniform = (typeof CLARITY_UNIFORMS)[number]
 export interface ClarityStepMode {
   readonly docked: boolean
   readonly reducedMotion: boolean
+}
+
+interface EmitterSummary {
+  readonly pointerMode: number
+  readonly pointerAlpha: number
+  readonly toyCount: number
+  readonly maxToyAlpha: number
 }
 
 /**
@@ -93,23 +100,10 @@ export class ClarityPass {
   }
 
   ensureInitialized(): void {
-    if (this.disposed) return
-    if (!this.targets.isAllocated()) {
-      this.targets.ensureSize(CLARITY_WIDTH, CLARITY_HEIGHT)
-      this.settled = true
-      this.maxEnergy = 0
-    }
-  }
-
-  reset(): void {
-    if (this.disposed) return
-    if (this.targets.isAllocated()) {
-      this.targets.clearAll()
-    }
-    this.maxEnergy = 0
+    if (this.disposed || this.targets.isAllocated()) return
+    this.targets.ensureSize(CLARITY_WIDTH, CLARITY_HEIGHT)
     this.settled = true
-    this.rgba8Accum = 0
-    this.rgba8Ticks = 0
+    this.maxEnergy = 0
   }
 
   step(dt: number, input: GardenFrameInput, mode: ClarityStepMode): boolean {
@@ -122,92 +116,14 @@ export class ClarityPass {
     const frameScale = Math.min(1.5, safeDt * 60)
 
     const pointerMoved = input.pointerSeq !== this.lastPointerSeq
-    if (pointerMoved) {
-      this.lastPointerSeq = input.pointerSeq
-    }
+    if (pointerMoved) this.lastPointerSeq = input.pointerSeq
 
-    let pointerMode = 0
-    let pointerAlpha = 0
-    let toyCount = 0
-    let maxToyAlpha = 0
+    const emitters = this.collectEmitters(input, mode, frameScale, pointerMoved)
+    const hasInput = emitters.pointerMode !== 0 || emitters.toyCount > 0
+    if (this.settled && !hasInput) return false
 
-    if (!mode.docked && !mode.reducedMotion) {
-      if (input.pointerInside && pointerMoved) {
-        pointerMode = 2
-        pointerAlpha = 0.5
-      } else if (input.pointerInside) {
-        pointerMode = 1
-        pointerAlpha = 0.13 * frameScale
-      }
-
-      const toys = input.toys
-      const len = toys.length
-      for (let i = 0; i < len && toyCount < MAX_CLARITY_EMITTERS; i++) {
-        const toy = toys[i]
-        if (!toy.dragging && !toy.clarityAura) continue
-
-        const scale = toy.dragging ? 1.45 : toy.clarityAura!.scale
-        const baseAlpha = toy.dragging ? 0.78 : toy.clarityAura!.idleAlpha
-        const alpha = baseAlpha * frameScale
-        if (alpha <= 0) continue
-
-        const rx = Math.max(12, toy.rx * CLARITY_WIDTH * scale)
-        const ry = Math.max(12, toy.ry * CLARITY_HEIGHT * scale)
-        const cx = toy.nx * CLARITY_WIDTH
-        const cy = (1 - toy.ny) * CLARITY_HEIGHT
-
-        const base = toyCount * 4
-        this.toyRects[base] = cx
-        this.toyRects[base + 1] = cy
-        this.toyRects[base + 2] = rx
-        this.toyRects[base + 3] = ry
-        this.toyAlphas[toyCount] = alpha
-        if (alpha > maxToyAlpha) maxToyAlpha = alpha
-        toyCount++
-      }
-    }
-
-    const hasInput = pointerMode !== 0 || toyCount > 0
-    if (this.settled && !hasInput) {
-      return false
-    }
-
-    const decayRate = mode.reducedMotion
-      ? CLARITY_REDUCED_DECAY_RATE
-      : mode.docked
-        ? CLARITY_DOCKED_DECAY_RATE
-        : CLARITY_DECAY_RATE
-
-    let decay = 1
-    let minSub = 0
-
-    if (this.useR16F) {
-      decay = computeClarityDecay(safeDt, decayRate)
-      minSub = 0
-    } else {
-      this.rgba8Accum += safeDt
-      if (this.rgba8Accum >= RGBA8_FIXED_STEP) {
-        const steps = Math.min(6, Math.floor(this.rgba8Accum / RGBA8_FIXED_STEP))
-        this.rgba8Accum -= steps * RGBA8_FIXED_STEP
-        this.rgba8Ticks += steps
-        decay = computeClarityDecay(steps * RGBA8_FIXED_STEP, decayRate)
-        if (mode.docked || mode.reducedMotion) {
-          minSub = (steps * 2) / 255
-        } else if (this.rgba8Ticks % 4 === 0) {
-          minSub = 1 / 255
-        }
-      }
-    }
-
-    this.maxEnergy = Math.max(0, this.maxEnergy * decay - minSub)
-    if (pointerMode === 2) {
-      this.maxEnergy = 1
-    } else if (pointerMode === 1) {
-      this.maxEnergy = Math.min(1, this.maxEnergy + pointerAlpha)
-    }
-    if (maxToyAlpha > 0) {
-      this.maxEnergy = Math.min(1, this.maxEnergy + maxToyAlpha)
-    }
+    const { decay, minSub } = this.computeDecayStep(safeDt, mode)
+    this.updateEnergyEstimate(emitters, decay, minSub)
 
     if (!hasInput && this.maxEnergy < CLARITY_EPSILON) {
       this.targets.clearAll()
@@ -218,12 +134,120 @@ export class ClarityPass {
     }
 
     this.settled = false
+    if (!hasInput && decay === 1 && minSub === 0) return false
 
-    // On RGBA8 between 60Hz accumulator ticks with no active strokes, skip redundant pass
-    if (!hasInput && decay === 1 && minSub === 0) {
-      return false
+    this.drawPass(readTex, input, emitters, decay, minSub)
+    return true
+  }
+
+  dispose(): void {
+    if (this.disposed) return
+    this.disposed = true
+    this.targets.dispose()
+    this.program.dispose()
+  }
+
+  private collectEmitters(
+    input: GardenFrameInput,
+    mode: ClarityStepMode,
+    frameScale: number,
+    pointerMoved: boolean,
+  ): EmitterSummary {
+    if (mode.docked || mode.reducedMotion) {
+      return { pointerMode: 0, pointerAlpha: 0, toyCount: 0, maxToyAlpha: 0 }
     }
 
+    let pointerMode = 0
+    let pointerAlpha = 0
+    if (input.pointerInside && pointerMoved) {
+      pointerMode = 2
+      pointerAlpha = 0.5
+    } else if (input.pointerInside) {
+      pointerMode = 1
+      pointerAlpha = 0.13 * frameScale
+    }
+
+    let toyCount = 0
+    let maxToyAlpha = 0
+    for (const toy of input.toys) {
+      if (toyCount >= MAX_CLARITY_EMITTERS) break
+      const aura = toy.clarityAura
+      if (!toy.dragging && !aura) continue
+
+      const scale = toy.dragging ? 1.45 : (aura?.scale ?? 1)
+      const baseAlpha = toy.dragging ? 0.78 : (aura?.idleAlpha ?? 0)
+      const alpha = baseAlpha * frameScale
+      if (alpha <= 0) continue
+
+      const base = toyCount * 4
+      this.toyRects[base] = toy.nx * CLARITY_WIDTH
+      this.toyRects[base + 1] = (1 - toy.ny) * CLARITY_HEIGHT
+      this.toyRects[base + 2] = Math.max(12, toy.rx * CLARITY_WIDTH * scale)
+      this.toyRects[base + 3] = Math.max(12, toy.ry * CLARITY_HEIGHT * scale)
+      this.toyAlphas[toyCount] = alpha
+      if (alpha > maxToyAlpha) maxToyAlpha = alpha
+      toyCount++
+    }
+
+    return { pointerMode, pointerAlpha, toyCount, maxToyAlpha }
+  }
+
+  private computeDecayStep(
+    safeDt: number,
+    mode: ClarityStepMode,
+  ): { readonly decay: number; readonly minSub: number } {
+    const decayRate = mode.reducedMotion
+      ? CLARITY_REDUCED_DECAY_RATE
+      : mode.docked
+        ? CLARITY_DOCKED_DECAY_RATE
+        : CLARITY_DECAY_RATE
+
+    if (this.useR16F) {
+      return { decay: computeClarityDecay(safeDt, decayRate), minSub: 0 }
+    }
+
+    this.rgba8Accum += safeDt
+    if (this.rgba8Accum < RGBA8_FIXED_STEP) {
+      return { decay: 1, minSub: 0 }
+    }
+
+    const steps = Math.min(6, Math.floor(this.rgba8Accum / RGBA8_FIXED_STEP))
+    this.rgba8Accum -= steps * RGBA8_FIXED_STEP
+    this.rgba8Ticks += steps
+
+    const decay = computeClarityDecay(steps * RGBA8_FIXED_STEP, decayRate)
+    const minSub =
+      mode.docked || mode.reducedMotion
+        ? (steps * 2) / 255
+        : this.rgba8Ticks % 4 === 0
+          ? 1 / 255
+          : 0
+    return { decay, minSub }
+  }
+
+  private updateEnergyEstimate(
+    emitters: EmitterSummary,
+    decay: number,
+    minSub: number,
+  ): void {
+    this.maxEnergy = Math.max(0, this.maxEnergy * decay - minSub)
+    if (emitters.pointerMode === 2) {
+      this.maxEnergy = 1
+    } else if (emitters.pointerMode === 1) {
+      this.maxEnergy = Math.min(1, this.maxEnergy + emitters.pointerAlpha)
+    }
+    if (emitters.maxToyAlpha > 0) {
+      this.maxEnergy = Math.min(1, this.maxEnergy + emitters.maxToyAlpha)
+    }
+  }
+
+  private drawPass(
+    readTex: WebGLTexture,
+    input: GardenFrameInput,
+    emitters: EmitterSummary,
+    decay: number,
+    minSub: number,
+  ): void {
     const gl = this.gl
     const u = this.program.uniforms
 
@@ -236,7 +260,7 @@ export class ClarityPass {
     gl.uniform2f(u.uSize, CLARITY_WIDTH, CLARITY_HEIGHT)
     gl.uniform1f(u.uDecay, decay)
     gl.uniform1f(u.uMinSub, minSub)
-    gl.uniform1i(u.uPointerMode, pointerMode)
+    gl.uniform1i(u.uPointerMode, emitters.pointerMode)
     gl.uniform2f(
       u.uPointerPrev,
       input.prevPointerNx * CLARITY_WIDTH,
@@ -247,23 +271,14 @@ export class ClarityPass {
       input.pointerNx * CLARITY_WIDTH,
       (1 - input.pointerNy) * CLARITY_HEIGHT,
     )
-    gl.uniform1f(u.uPointerAlpha, pointerAlpha)
-    gl.uniform1i(u.uToyCount, toyCount)
-    if (toyCount > 0) {
+    gl.uniform1f(u.uPointerAlpha, emitters.pointerAlpha)
+    gl.uniform1i(u.uToyCount, emitters.toyCount)
+    if (emitters.toyCount > 0) {
       gl.uniform4fv(u.uToyRects, this.toyRects)
       gl.uniform1fv(u.uToyAlphas, this.toyAlphas)
     }
 
     gl.drawArrays(gl.TRIANGLES, 0, 3)
     this.targets.swap()
-
-    return true
-  }
-
-  dispose(): void {
-    if (this.disposed) return
-    this.disposed = true
-    this.targets.dispose()
-    this.program.dispose()
   }
 }

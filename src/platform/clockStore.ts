@@ -155,7 +155,7 @@ export function createHongKongClockStore(
   }
 }
 
-export const hkClockStore = createHongKongClockStore()
+const hkClockStore = createHongKongClockStore()
 
 const noopSubscribe = () => () => {}
 

@@ -93,6 +93,27 @@ export function TerrariumBasin({
     }
   }, [headlineRef, isDocked])
 
+  useEffect(() => {
+    const shell = basinWrapRef.current
+    if (!shell) return
+
+    const onClick = (event: MouseEvent) => {
+      if ((event.target as Element).closest('.glass-block-item, button')) return
+      if (isDocked) onGoHome()
+    }
+    const onDblClick = (event: MouseEvent) => {
+      if ((event.target as Element).closest('.glass-block-item, button')) return
+      if (!isDocked) onDoubleClickBasin()
+    }
+
+    shell.addEventListener('click', onClick)
+    shell.addEventListener('dblclick', onDblClick)
+    return () => {
+      shell.removeEventListener('click', onClick)
+      shell.removeEventListener('dblclick', onDblClick)
+    }
+  }, [basinWrapRef, isDocked, onGoHome, onDoubleClickBasin])
+
   const previewRoom =
     !isDocked && !draggingId && hoveredRoom ? ROOM_REGISTRY[hoveredRoom] : null
 
@@ -113,18 +134,6 @@ export function TerrariumBasin({
       onPointerEnter={onBasinPointerEnter}
       onPointerMove={onBasinPointerMove}
       onPointerLeave={onBasinPointerLeave}
-      onClick={(event) => {
-        if ((event.target as Element).closest('.glass-block-item, button')) return
-        if (isDocked) {
-          onGoHome()
-        }
-      }}
-      onDoubleClick={(event) => {
-        if ((event.target as Element).closest('.glass-block-item, button')) return
-        if (!isDocked) {
-          onDoubleClickBasin()
-        }
-      }}
     >
       <div className="optical-basin relative isolate h-full w-full overflow-hidden">
         {renderGarden({

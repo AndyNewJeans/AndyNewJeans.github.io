@@ -1,9 +1,9 @@
 import type { FrameContext, FramePhase, FrameSchedulerHandle, FrameTask } from './types'
 
-export const FRAME_PHASE_ORDER: readonly FramePhase[] = ['physics', 'toys', 'dom', 'webgl']
+const FRAME_PHASE_ORDER: readonly FramePhase[] = ['physics', 'toys', 'dom', 'webgl']
 
-export const MIN_FRAME_DT = 0.001
-export const MAX_FRAME_DT = 0.04
+const MIN_FRAME_DT = 0.001
+const MAX_FRAME_DT = 0.04
 const NOMINAL_RESUME_DT = 1 / 60
 
 export interface FrameSchedulerOptions {
@@ -87,10 +87,6 @@ export class FrameScheduler implements FrameSchedulerHandle {
     return this.rafId !== null
   }
 
-  getElapsed(): number {
-    return this.elapsed
-  }
-
   dispose(): void {
     if (this.disposed) return
     this.disposed = true
@@ -166,6 +162,20 @@ export class FrameScheduler implements FrameSchedulerHandle {
     this.visibilityAttached = false
   }
 
+  private runPhaseBuckets(ctx: FrameContext): boolean {
+    let keepRunning = false
+    for (const phase of FRAME_PHASE_ORDER) {
+      const bucket = this.buckets[phase]
+      if (bucket.size === 0) continue
+      for (const task of Array.from(bucket.values())) {
+        if (bucket.get(task.id) === task && task.tick(ctx)) {
+          keepRunning = true
+        }
+      }
+    }
+    return keepRunning
+  }
+
   private readonly handleFrame = (now: number): void => {
     this.rafId = null
     if (this.disposed || !this.hasTasks()) {
@@ -184,29 +194,16 @@ export class FrameScheduler implements FrameSchedulerHandle {
     this.lastTime = now
     this.elapsed += dt
 
-    const ctx: FrameContext = {
-      now,
-      dt,
-      elapsed: this.elapsed,
-      reducedMotion: this.reducedMotion,
-    }
-
     this.inTick = true
     this.wokenDuringTick = false
     let keepRunning = false
-
     try {
-      for (const phase of FRAME_PHASE_ORDER) {
-        const bucket = this.buckets[phase]
-        if (bucket.size === 0) continue
-        const tasks = Array.from(bucket.values())
-        for (const task of tasks) {
-          if (bucket.get(task.id) !== task) continue
-          if (task.tick(ctx)) {
-            keepRunning = true
-          }
-        }
-      }
+      keepRunning = this.runPhaseBuckets({
+        now,
+        dt,
+        elapsed: this.elapsed,
+        reducedMotion: this.reducedMotion,
+      })
     } finally {
       this.inTick = false
     }
@@ -216,13 +213,14 @@ export class FrameScheduler implements FrameSchedulerHandle {
       return
     }
 
+    const shouldContinue = keepRunning || this.wokenDuringTick
     if (this.isDocumentHidden()) {
-      this.pendingWakeOnVisible = keepRunning || this.wokenDuringTick
+      this.pendingWakeOnVisible = shouldContinue
       this.lastTime = null
       return
     }
 
-    if (keepRunning || this.wokenDuringTick) {
+    if (shouldContinue) {
       this.scheduleNextFrame()
     } else {
       // Auto-sleep at 0 fps until explicitly woken.

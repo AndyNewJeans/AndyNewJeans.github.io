@@ -42,7 +42,7 @@ export default function App() {
   const compact = useIsCompactViewport()
 
   const stageRef = useRef<WorldStageHandle | null>(null)
-  const mountedMeasureRef = useRef(false)
+  const prevMeasureKeyRef = useRef(`${resolvedTheme}:${lang}`)
 
   // Keep document title synchronized with active room and language
   useEffect(() => {
@@ -56,10 +56,9 @@ export default function App() {
 
   // Coalesced double-rAF Liquid Glass re-measure only after theme/lang changes post-mount
   useEffect(() => {
-    if (!mountedMeasureRef.current) {
-      mountedMeasureRef.current = true
-      return
-    }
+    const nextKey = `${resolvedTheme}:${lang}`
+    if (prevMeasureKeyRef.current === nextKey) return
+    prevMeasureKeyRef.current = nextKey
     return scheduleGlassMeasureAll()
   }, [resolvedTheme, lang])
 
@@ -121,7 +120,9 @@ export default function App() {
         onMeasureGlassHost={measureGlassHost}
         renderGarden={(props) => <WiredGlassGarden {...props} />}
         renderGlassSurface={(props) => <GlassSurface {...props} />}
-        renderSpecimen={(id, className) => <Specimen id={id} className={className} />}
+        renderSpecimen={(id, className) => (
+          <Specimen id={id} {...(className !== undefined ? { className } : {})} />
+        )}
         renderRoom={(props) => (
           <RoomShell
             {...props}

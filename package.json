@@ -8,13 +8,14 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "typecheck": "tsc -b",
-    "lint": "oxlint",
+    "lint": "oxlint --deny-warnings",
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "playwright test",
     "check:privacy": "node scripts/check-privacy.mjs",
-    "check:budget": "node scripts/check-bundle-budget.mjs"
+    "check:budget": "node scripts/check-bundle-budget.mjs",
+    "check": "pnpm lint && pnpm typecheck && pnpm test && pnpm check:privacy && pnpm build && pnpm check:budget"
   },
   "dependencies": {
     "@ui-sdk/core": "0.1.0-beta.13",

@@ -17,8 +17,8 @@ export function GlassSegmented<T extends string>({
       value={value}
       onValueChange={onValueChange}
       size={size}
-      highlightClassName={highlightClassName}
-      className={className}
+      {...(highlightClassName !== undefined ? { highlightClassName } : {})}
+      {...(className !== undefined ? { className } : {})}
     />
   )
 }

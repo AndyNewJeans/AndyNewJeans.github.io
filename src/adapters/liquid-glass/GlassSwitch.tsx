@@ -16,7 +16,7 @@ export function GlassSwitch({
       size={size}
       checked={checked}
       theme={theme}
-      color={color}
+      {...(color !== undefined ? { color } : {})}
       label={label}
       disabled={disabled}
       onChange={onChange}

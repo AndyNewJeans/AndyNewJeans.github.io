@@ -107,6 +107,7 @@ describe('ChromeControls skip-link & injected control slots', () => {
     const renderThemeSwitch = vi.fn((props) => (
       <button
         type="button"
+        role="switch"
         data-testid="injected-switch"
         aria-checked={props.checked}
         onClick={() => props.onChange(!props.checked)}

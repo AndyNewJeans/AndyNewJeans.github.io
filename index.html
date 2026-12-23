@@ -3,50 +3,11 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <!-- @csp-meta -->
     <meta name="color-scheme" content="light dark" />
     <meta name="theme-color" content="#f4f2ee" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#363940" media="(prefers-color-scheme: dark)" />
-    <script>
-      (function () {
-        try {
-          var stored = localStorage.getItem('andy-color-scheme');
-          var isDark =
-            stored === 'dark' ||
-            (stored !== 'light' &&
-              window.matchMedia &&
-              window.matchMedia('(prefers-color-scheme: dark)').matches);
-          var resolved = isDark ? 'dark' : 'light';
-          var csMeta = document.querySelector('meta[name="color-scheme"]');
-          if (csMeta && (stored === 'light' || stored === 'dark')) {
-            csMeta.content = stored;
-          }
-          var bg = isDark ? '#363940' : '#f4f2ee';
-          var tcMetas = document.querySelectorAll('meta[name="theme-color"]');
-          for (var m = 0; m < tcMetas.length; m++) {
-            tcMetas[m].content = bg;
-          }
-          document.documentElement.dataset.theme = resolved;
-        } catch (e) {}
-        try {
-          var q = /[?&]lang=(zh|en)\b/.exec(location.search);
-          var lang = q ? q[1] : localStorage.getItem('andy-lang');
-          if (lang !== 'zh' && lang !== 'en') {
-            var langs = navigator.languages || [navigator.language || ''];
-            lang = 'en';
-            for (var i = 0; i < langs.length; i++) {
-              var s = String(langs[i]).toLowerCase();
-              if (/^zh\b/.test(s)) {
-                lang = 'zh';
-                break;
-              }
-              if (/^en\b/.test(s)) break;
-            }
-          }
-          document.documentElement.lang = lang === 'zh' ? 'zh-Hans' : 'en';
-          document.documentElement.dataset.lang = lang;
-        } catch (e) {}
-      })();
-    </script>
+    <!-- @boot-script -->
     <title>Andy — Full-Stack Developer</title>
     <meta
       name="description"
