@@ -1,6 +1,6 @@
 import { useEffect, useRef, type ReactNode } from 'react'
 import type { GlassCopyActionProps } from '@/adapters/liquid-glass/types'
-import { ROOM_REGISTRY, type Lang, type RoomId } from '@/domain'
+import { ROOM_REGISTRY, type CopyTargetKind, type Lang, type RoomId } from '@/domain'
 import { AboutRoom } from './about/AboutRoom'
 import { CaseStudyRoom } from './case-study/CaseStudyRoom'
 import { StackRoom } from './stack/StackRoom'
@@ -13,8 +13,8 @@ export interface RoomShellProps {
   readonly headingRef?: (el: HTMLHeadingElement | null) => void
   readonly onSelectRoom: (room: RoomId) => void
   readonly renderCopyAction?: (props: GlassCopyActionProps) => ReactNode
-  readonly onCopySuccess?: (url: string) => void
-  readonly onCopyError?: (error: unknown) => void
+  readonly onCopySuccess?: (value: string, kind?: CopyTargetKind) => void
+  readonly onCopyError?: (error: unknown, kind?: CopyTargetKind) => void
 }
 
 export function RoomShell({

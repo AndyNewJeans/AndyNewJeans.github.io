@@ -1,2 +1,2 @@
 export { CornerHardware } from './CornerHardware'
-export { GitHubIcon, Specimen } from './Specimens'
+export { GitHubIcon, MailIcon, Specimen } from './Specimens'

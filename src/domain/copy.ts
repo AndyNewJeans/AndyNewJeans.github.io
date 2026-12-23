@@ -8,6 +8,10 @@ import type {
 export const GITHUB_URL = 'https://github.com/AndyNewJeans'
 export const GITHUB_HANDLE = '@AndyNewJeans'
 export const GITHUB_DISPLAY_URL = 'github.com/AndyNewJeans'
+export const CONTACT_EMAIL = 'andy.chianghotin@gmail.com'
+export const CONTACT_EMAIL_URL = `mailto:${CONTACT_EMAIL}`
+
+export type CopyTargetKind = 'github' | 'email'
 
 export function t(text: BilingualText, lang: Lang): string {
   return text[lang]
@@ -58,6 +62,14 @@ export const UI_COPY = {
     en: 'GitHub',
     zh: 'GitHub',
   },
+  emailCta: {
+    en: 'Email',
+    zh: '邮箱',
+  },
+  emailActionSub: {
+    en: 'Send a message',
+    zh: '发送邮件',
+  },
   copy: {
     en: 'Copy',
     zh: '复制',
@@ -81,6 +93,14 @@ export const UI_COPY = {
   copyErrorToastTitle: {
     en: 'Unable to copy GitHub URL',
     zh: '无法复制 GitHub 链接',
+  },
+  copiedEmailToastTitle: {
+    en: 'Email copied',
+    zh: '已复制邮箱',
+  },
+  copyEmailErrorToastTitle: {
+    en: 'Unable to copy email',
+    zh: '无法复制邮箱',
   },
   nextRoom: {
     en: 'Next',
@@ -117,8 +137,8 @@ export const ABOUT_COPY = {
     zh: '中国香港 · UTC+8',
   },
   linksHeading: {
-    en: 'GitHub & details',
-    zh: '链接与概况',
+    en: 'Contact & details',
+    zh: '联系与概况',
   },
   trilingualLabel: {
     en: 'Trilingual',

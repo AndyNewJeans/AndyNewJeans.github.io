@@ -3,6 +3,8 @@ import {
   ABOUT_COPY,
   CASE_COPY,
   CASE_SECTIONS,
+  CONTACT_EMAIL,
+  CONTACT_EMAIL_URL,
   GITHUB_URL,
   ROOM_IDS,
   ROOM_LIST,
@@ -146,6 +148,8 @@ describe('domain bilingual copy & t() helper', () => {
     expect(t(sample, 'en')).toBe('Hello')
     expect(t(sample, 'zh')).toBe('你好')
     expect(GITHUB_URL).toBe('https://github.com/AndyNewJeans')
+    expect(CONTACT_EMAIL).toBe('andy.chianghotin@gmail.com')
+    expect(CONTACT_EMAIL_URL).toBe('mailto:andy.chianghotin@gmail.com')
   })
 
   it('populates non-empty en and zh strings across all copy dictionaries', () => {

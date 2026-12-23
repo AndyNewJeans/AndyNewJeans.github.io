@@ -325,7 +325,12 @@ describe('RoomShell archetype dispatch & Specimens theme tokenization', () => {
     )
 
     expect(container.querySelector('.room-content.kind-about')).not.toBeNull()
-    expect(screen.getByTestId('custom-copy').textContent).toBe('Copy')
+    const copyButtons = screen.getAllByTestId('custom-copy')
+    expect(copyButtons).toHaveLength(2)
+    expect(copyButtons.map((btn) => btn.textContent)).toEqual(['Copy', 'Copy'])
+    expect(
+      container.querySelector('a[href="mailto:andy.chianghotin@gmail.com"]'),
+    ).not.toBeNull()
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(
       ABOUT_CONTENT.headline.en,
     )

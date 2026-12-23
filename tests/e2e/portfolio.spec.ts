@@ -308,18 +308,40 @@ test('About Copy action transitions GlassCopyAction cleanly and lazily loads toa
 
   await openRoomViaToy(page, 'about')
 
-  const copyBtn = page.locator('.room.active .about-copy-btn')
-  await expect(copyBtn).toBeVisible()
-  await expect(copyBtn).toHaveAttribute('data-state', 'idle')
+  const githubCopyBtn = page.locator(
+    '.room.active [data-copy-target="github"] .about-copy-btn',
+  )
+  await expect(githubCopyBtn).toBeVisible()
+  await expect(githubCopyBtn).toHaveAttribute('data-state', 'idle')
 
-  await copyBtn.click()
-  await expect(copyBtn).toHaveAttribute('data-state', 'success')
+  await githubCopyBtn.click()
+  await expect(githubCopyBtn).toHaveAttribute('data-state', 'success')
 
   // Lazy toast chunk loads and renders the Liquid Glass toast notification cleanly
   await expect.poll(() => toastChunkRequests.length, { timeout: 10_000 }).toBeGreaterThan(0)
   const toastEl = page.locator('[data-glass-toast]').first()
   await expect(toastEl).toBeVisible({ timeout: 10_000 })
   await expect(toastEl).toContainText('https://github.com/AndyNewJeans')
+
+  // Email mailto card + Email Copy action
+  const emailLink = page.locator(
+    '.room.active a[href="mailto:andy.chianghotin@gmail.com"]',
+  )
+  await expect(emailLink).toBeVisible()
+
+  const emailCopyBtn = page.locator(
+    '.room.active [data-copy-target="email"] .about-copy-btn',
+  )
+  await expect(emailCopyBtn).toBeVisible()
+  await expect(emailCopyBtn).toHaveAttribute('data-state', 'idle')
+
+  await emailCopyBtn.click()
+  await expect(emailCopyBtn).toHaveAttribute('data-state', 'success')
+  const emailToastEl = page.locator('[data-glass-toast]', {
+    hasText: 'andy.chianghotin@gmail.com',
+  })
+  await expect(emailToastEl).toBeVisible({ timeout: 10_000 })
+  await expect(emailToastEl).toContainText('Email copied')
 
   await monitor.assertClean()
 })

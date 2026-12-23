@@ -2,21 +2,24 @@ import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 
 import type { GlassCopyActionProps } from '@/adapters/liquid-glass/types'
 import {
   ABOUT_COPY,
+  CONTACT_EMAIL,
+  CONTACT_EMAIL_URL,
   GITHUB_DISPLAY_URL,
   GITHUB_HANDLE,
   GITHUB_URL,
   UI_COPY,
   t,
+  type CopyTargetKind,
   type Lang,
 } from '@/domain'
-import { GitHubIcon } from '@/features/specimens'
+import { GitHubIcon, MailIcon } from '@/features/specimens'
 import { useClipboardCopy } from '../hooks/useClipboardCopy'
 
 export interface GithubCardTrayProps {
   readonly lang: Lang
   readonly renderCopyAction?: (props: GlassCopyActionProps) => ReactNode
-  readonly onCopySuccess?: (url: string) => void
-  readonly onCopyError?: (error: unknown) => void
+  readonly onCopySuccess?: (value: string, kind?: CopyTargetKind) => void
+  readonly onCopyError?: (error: unknown, kind?: CopyTargetKind) => void
 }
 
 function resolveFallbackLabels(
@@ -109,20 +112,46 @@ export function GithubCardTray({
 }: GithubCardTrayProps) {
   const { copyText } = useClipboardCopy()
 
-  const copyActionProps: GlassCopyActionProps = {
+  const githubCopyProps: GlassCopyActionProps = {
     idleLabel: t(UI_COPY.copy, lang),
     pendingLabel: t(UI_COPY.copying, lang),
     successLabel: t(UI_COPY.copied, lang),
     errorLabel: t(UI_COPY.copyFailed, lang),
     resetAfter: 2200,
     size: 'sm',
-    tint: 0.28,
     className: 'about-copy-btn',
     onCopy: async () => {
       await copyText(GITHUB_URL)
-      onCopySuccess?.(GITHUB_URL)
+      onCopySuccess?.(GITHUB_URL, 'github')
     },
-    ...(onCopyError ? { onCopyError } : {}),
+    ...(onCopyError
+      ? {
+          onCopyError: (error: unknown) => {
+            onCopyError(error, 'github')
+          },
+        }
+      : {}),
+  }
+
+  const emailCopyProps: GlassCopyActionProps = {
+    idleLabel: t(UI_COPY.copy, lang),
+    pendingLabel: t(UI_COPY.copying, lang),
+    successLabel: t(UI_COPY.copied, lang),
+    errorLabel: t(UI_COPY.copyFailed, lang),
+    resetAfter: 2200,
+    size: 'sm',
+    className: 'about-copy-btn',
+    onCopy: async () => {
+      await copyText(CONTACT_EMAIL)
+      onCopySuccess?.(CONTACT_EMAIL, 'email')
+    },
+    ...(onCopyError
+      ? {
+          onCopyError: (error: unknown) => {
+            onCopyError(error, 'email')
+          },
+        }
+      : {}),
   }
 
   return (
@@ -154,13 +183,36 @@ export function GithubCardTray({
         </span>
       </a>
 
-      {/* Recessed action tray framing the Copy button */}
-      <div className="about-action-bar">
+      {/* Recessed action tray framing the GitHub Copy button */}
+      <div className="about-action-bar" data-copy-target="github">
         <span className="about-action-url">{GITHUB_DISPLAY_URL}</span>
         {renderCopyAction ? (
-          renderCopyAction(copyActionProps)
+          renderCopyAction(githubCopyProps)
         ) : (
-          <DefaultCopyAction {...copyActionProps} />
+          <DefaultCopyAction {...githubCopyProps} />
+        )}
+      </div>
+
+      <a className="ccard primary-ccard" href={CONTACT_EMAIL_URL}>
+        <span className="cc-icon" aria-hidden="true">
+          <MailIcon className="size-5" />
+        </span>
+        <span className="cc-arrow" aria-hidden="true">
+          ↗
+        </span>
+        <span className="cc-body">
+          <strong>{t(UI_COPY.emailCta, lang)}</strong>
+          <span>{t(UI_COPY.emailActionSub, lang)}</span>
+        </span>
+      </a>
+
+      {/* Recessed action tray framing the Email Copy button */}
+      <div className="about-action-bar" data-copy-target="email">
+        <span className="about-action-url">{CONTACT_EMAIL}</span>
+        {renderCopyAction ? (
+          renderCopyAction(emailCopyProps)
+        ) : (
+          <DefaultCopyAction {...emailCopyProps} />
         )}
       </div>
 

@@ -24,6 +24,7 @@ const TEXT_EXTENSIONS = new Set([
 const MARKUP_EXTENSIONS = new Set(['.tsx', '.jsx', '.html', '.htm'])
 
 const EMAIL_RE = /\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g
+const ALLOWED_PUBLIC_EMAILS = new Set(['andy.chianghotin@gmail.com'])
 const SECRET_PATTERNS = [
   {
     name: 'Private key block',
@@ -112,7 +113,8 @@ function scanEmails(relPath, content, findings) {
   let match = EMAIL_RE.exec(content)
   while (match !== null) {
     const value = match[0]
-    if (!value.toLowerCase().endsWith('@users.noreply.github.com')) {
+    const lower = value.toLowerCase()
+    if (!lower.endsWith('@users.noreply.github.com') && !ALLOWED_PUBLIC_EMAILS.has(lower)) {
       findings.push({
         file: relPath,
         line: lineNumberAt(content, match.index),

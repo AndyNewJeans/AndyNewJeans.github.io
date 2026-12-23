@@ -10,7 +10,7 @@ import {
   notifySuccess,
   scheduleGlassMeasureAll,
 } from '@/adapters/liquid-glass'
-import { ROOM_REGISTRY, UI_COPY, t, type RoomId } from '@/domain'
+import { ROOM_REGISTRY, UI_COPY, t, type CopyTargetKind, type RoomId } from '@/domain'
 import { ChromeControls } from '@/features/chrome'
 import { RoomShell } from '@/features/rooms'
 import { Specimen } from '@/features/specimens'
@@ -71,15 +71,24 @@ export default function App() {
   }, [activeRoom])
 
   const handleCopySuccess = useCallback(
-    (url: string) => {
-      void notifySuccess(t(UI_COPY.copiedToastTitle, lang), url)
+    (value: string, kind: CopyTargetKind = 'github') => {
+      const title =
+        kind === 'email' ? UI_COPY.copiedEmailToastTitle : UI_COPY.copiedToastTitle
+      void notifySuccess(t(title, lang), value)
     },
     [lang],
   )
 
-  const handleCopyError = useCallback(() => {
-    void notifyError(t(UI_COPY.copyErrorToastTitle, lang))
-  }, [lang])
+  const handleCopyError = useCallback(
+    (_error: unknown, kind: CopyTargetKind = 'github') => {
+      const title =
+        kind === 'email'
+          ? UI_COPY.copyEmailErrorToastTitle
+          : UI_COPY.copyErrorToastTitle
+      void notifyError(t(title, lang))
+    },
+    [lang],
+  )
 
   const handleSelectRoom = useCallback(
     (room: RoomId) => {
