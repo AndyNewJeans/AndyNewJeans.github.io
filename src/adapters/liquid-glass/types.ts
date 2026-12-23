@@ -55,3 +55,9 @@ export interface GlassCopyActionProps {
   readonly tint?: number
   readonly className?: string
 }
+
+export interface GlassNotificationsProps {
+  readonly side?: 'top' | 'bottom'
+  readonly align?: 'start' | 'center' | 'end'
+  readonly offset?: number
+}
