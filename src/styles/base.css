@@ -1,0 +1,101 @@
+/* ==========================================================================
+   Base Viewport Reset, Unified Focus Ring, Skip Link & Reduced Motion Guard
+   ========================================================================== */
+
+@layer base {
+  html,
+  body,
+  #root {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background-color: var(--bg);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  ::selection {
+    background-color: color-mix(in srgb, var(--accent) 24%, transparent);
+    color: var(--ink);
+  }
+
+  /* Unified terracotta focus ring across native controls */
+  :where(a:any-link, button, [role='button'], [role='radio'], [role='switch']):focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 3px;
+  }
+
+  /* Suppress duplicate hardcoded Tailwind blue focus rings on read-only vendor controls */
+  :where(
+      .chrome-lang-tabs [role='radio'],
+      .chrome-switch-wrap [role='switch'],
+      .about-copy-btn,
+      [data-glass-host]:not(.glass-block-lens)
+    ):focus-visible {
+    --tw-ring-shadow: 0 0 #0000 !important;
+    --tw-ring-offset-shadow: 0 0 #0000 !important;
+    outline: 2px solid var(--accent) !important;
+    outline-offset: 3px !important;
+  }
+}
+
+@layer components {
+  .visually-hidden:where(:not(:focus-within, :active)) {
+    position: absolute !important;
+    clip-path: inset(50%) !important;
+    overflow: hidden !important;
+    width: 1px !important;
+    height: 1px !important;
+    margin: -1px !important;
+    padding: 0 !important;
+    border: 0 !important;
+    white-space: nowrap !important;
+  }
+
+  .skip-link:focus-visible {
+    position: fixed;
+    top: 14px;
+    left: 14px;
+    z-index: 90;
+    padding: 9px 14px;
+    border-radius: 999px;
+    background: var(--surface);
+    color: var(--ink);
+    border: 1px solid var(--line-strong);
+    box-shadow: var(--shadow-card);
+    text-decoration: none;
+    font-size: 13px;
+    font-weight: 600;
+  }
+
+  /* Global reduced-motion safety overrides keeping final visible state intact */
+  @media (prefers-reduced-motion: reduce) {
+    .room-ambient-wash,
+    .room,
+    .room [data-reveal],
+    .room [data-rise],
+    .case-ol li,
+    .dial-sec-group,
+    .peek,
+    .toy-launch-ripple,
+    .glass-block-item[data-docked='true'] .glass-block-lens,
+    .glass-block-item[data-docked='true'] .glass-block-lens::after,
+    .ccard,
+    .case-next,
+    .next-arrow,
+    .stack-gh-link,
+    .anchor-tile {
+      transition: none !important;
+      animation: none !important;
+    }
+
+    .room [data-reveal],
+    .room [data-rise],
+    .case-ol li {
+      opacity: 1 !important;
+      transform: none !important;
+    }
+  }
+}

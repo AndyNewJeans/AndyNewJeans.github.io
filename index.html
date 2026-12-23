@@ -4,6 +4,8 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#f4f2ee" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#363940" media="(prefers-color-scheme: dark)" />
     <script>
       (function () {
         try {
@@ -13,10 +15,17 @@
             (stored !== 'light' &&
               window.matchMedia &&
               window.matchMedia('(prefers-color-scheme: dark)').matches);
-          if (stored === 'light' || stored === 'dark') {
-            document.querySelector('meta[name="color-scheme"]').content = stored;
+          var resolved = isDark ? 'dark' : 'light';
+          var csMeta = document.querySelector('meta[name="color-scheme"]');
+          if (csMeta && (stored === 'light' || stored === 'dark')) {
+            csMeta.content = stored;
           }
-          document.documentElement.dataset.theme = isDark ? 'dark' : 'light';
+          var bg = isDark ? '#363940' : '#f4f2ee';
+          var tcMetas = document.querySelectorAll('meta[name="theme-color"]');
+          for (var m = 0; m < tcMetas.length; m++) {
+            tcMetas[m].content = bg;
+          }
+          document.documentElement.dataset.theme = resolved;
         } catch (e) {}
         try {
           var q = /[?&]lang=(zh|en)\b/.exec(location.search);
@@ -43,8 +52,6 @@
       name="description"
       content="Andy — Remote Junior Full-Stack Developer based in Hong Kong (UTC+8), building TypeScript, React, Next.js, Node.js, Python, and AI/LLM web applications."
     />
-    <meta name="theme-color" content="#f4f2ee" media="(prefers-color-scheme: light)" />
-    <meta name="theme-color" content="#363940" media="(prefers-color-scheme: dark)" />
     <link rel="canonical" href="https://andynewjeans.github.io/" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta property="og:type" content="website" />
@@ -57,7 +64,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500&family=Noto+Serif+SC:wght@500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500;600;700&family=Noto+Serif+SC:wght@500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
       rel="stylesheet"
     />
   </head>

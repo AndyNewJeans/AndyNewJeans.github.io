@@ -1,0 +1,185 @@
+/* ==========================================================================
+   Fixed Minimal Chrome Header & Liquid Glass Control Adapters
+   ========================================================================== */
+
+@layer components {
+  .studio-app {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    background: var(--bg);
+  }
+
+  .chrome-bar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 45;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: max(14px, env(safe-area-inset-top)) max(30px, env(safe-area-inset-right)) 10px
+      max(30px, env(safe-area-inset-left));
+    pointer-events: none;
+  }
+
+  .chrome-bar > * {
+    pointer-events: auto;
+  }
+
+  .brand-mark {
+    display: inline-flex;
+    align-items: center;
+    height: 36px;
+    padding: 4px 12px;
+    border: 1px solid transparent;
+    border-radius: 999px;
+    background: transparent;
+    color: var(--ink);
+    cursor: pointer;
+    font-family: var(--font-sans);
+    font-size: 15.5px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    transition:
+      background-color var(--dur-med) ease,
+      border-color var(--dur-med) ease,
+      box-shadow var(--dur-med) ease,
+      opacity var(--dur-fast) ease;
+  }
+
+  .brand-mark:hover {
+    opacity: 0.72;
+  }
+
+  /* Semantic backdrop elevation whenever the docked basin strip sits beneath the top chrome */
+  .studio-app[data-chrome-backdrop='basin'] {
+    --chrome-pill-bg: var(--chrome-basin-bg);
+    --chrome-pill-border: var(--chrome-basin-border);
+    --chrome-pill-shadow: var(--chrome-basin-shadow);
+  }
+
+  .studio-app[data-chrome-backdrop='basin'] .brand-mark {
+    background: var(--chrome-basin-bg);
+    border-color: var(--chrome-basin-border);
+    box-shadow: var(--chrome-basin-shadow);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+  }
+
+  .chrome-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  /* Segmented control adapter (cleanly overrides vendored GlassTabs utility fill under native layer order) */
+  .chrome-lang-tabs:not([data-glass-ready]) {
+    height: 36px;
+    border: 1px solid var(--chrome-pill-border);
+    background-color: var(--chrome-pill-bg) !important;
+    box-shadow: var(--chrome-pill-shadow);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    transition:
+      background-color var(--dur-med) ease,
+      border-color var(--dur-med) ease,
+      box-shadow var(--dur-med) ease;
+  }
+
+  .chrome-lang-fallback {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 4px;
+    border-radius: 999px;
+  }
+
+  .chrome-lang-option {
+    height: 28px;
+    padding: 0 12px;
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    color: var(--ink-muted);
+    font-family: var(--font-sans);
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .chrome-lang-option.is-selected {
+    background: var(--surface);
+    color: var(--ink);
+  }
+
+  .chrome-theme-control {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    height: 36px;
+    padding: 0 10px;
+    border-radius: 999px;
+    border: 1px solid var(--chrome-pill-border);
+    background: var(--chrome-pill-bg);
+    box-shadow: var(--chrome-pill-shadow);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    transition:
+      background-color var(--dur-med) ease,
+      border-color var(--dur-med) ease,
+      box-shadow var(--dur-med) ease;
+  }
+
+  .chrome-switch-wrap canvas {
+    filter: var(--chrome-switch-filter);
+  }
+
+  .chrome-theme-icon {
+    width: 14px;
+    height: 14px;
+    color: var(--ink-muted);
+    opacity: 0.55;
+    transition:
+      opacity var(--dur-med) ease,
+      color var(--dur-med) ease;
+    flex-shrink: 0;
+  }
+
+  .chrome-theme-icon.on {
+    color: var(--ink);
+    opacity: 1;
+  }
+
+  .chrome-switch-wrap {
+    display: inline-flex;
+    align-items: center;
+  }
+
+  /* Keep vendored Switch accessible via its native <label htmlFor> without visual text clutter */
+  .chrome-switch-wrap > div {
+    gap: 0 !important;
+  }
+
+  .chrome-switch-wrap label {
+    position: absolute !important;
+    width: 1px !important;
+    height: 1px !important;
+    padding: 0 !important;
+    margin: -1px !important;
+    overflow: hidden !important;
+    clip-path: inset(50%) !important;
+    white-space: nowrap !important;
+    border: 0 !important;
+  }
+
+  .chrome-switch-fallback {
+    width: 44px;
+    height: 22px;
+    border: 1px solid var(--line-strong);
+    border-radius: 999px;
+    background: var(--surface-pill);
+    cursor: pointer;
+  }
+}

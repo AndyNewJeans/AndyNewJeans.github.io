@@ -1,0 +1,673 @@
+/* ==========================================================================
+   5 Physical Industrial Miniatures (Braun Clock, Switch Tester, Loupe,
+   Magnetic Glass Ticket Block, Machined Analog Dial Gauge)
+   ========================================================================== */
+
+@layer components {
+  .toy-vessel-wrap {
+    position: relative;
+    display: grid;
+    place-items: center;
+    pointer-events: none;
+  }
+
+  /* Two-stage directional studio shadow (upper-left key light -> lower-right cast + AO ring) */
+  .toy-floor-shadow {
+    position: absolute;
+    inset: 4px 2px -4px;
+    border-radius: 34px;
+    background: var(--toy-shadow-bg);
+    filter: blur(var(--toy-shadow-blur));
+    transform: translate(5px, 11px) scale(0.95);
+    pointer-events: none;
+    transition:
+      transform var(--dur-med) cubic-bezier(0.22, 1, 0.36, 1),
+      opacity var(--dur-med) ease;
+  }
+
+  .toy-floor-shadow::before {
+    content: '';
+    position: absolute;
+    inset: 6px 4px 0;
+    border-radius: inherit;
+    background: var(--toy-shadow-ao-bg);
+    filter: blur(var(--toy-shadow-ao-blur));
+    transform: translate(-3px, -7px) scale(0.96);
+  }
+
+  /* Transmitted mineral-glass caustic bounce onto dark floor */
+  .toy-floor-shadow::after {
+    content: '';
+    position: absolute;
+    inset: 2px;
+    border-radius: inherit;
+    background: color-mix(in srgb, var(--block-accent, var(--accent)) 18%, transparent);
+    filter: blur(18px);
+    transform: translate(4px, 6px) scale(1.04);
+    opacity: var(--toy-caustic-opacity);
+  }
+
+  .glass-block-item.toy-about .toy-floor-shadow,
+  .glass-block-item.toy-ai-rag .toy-floor-shadow {
+    border-radius: 9999px;
+  }
+
+  .glass-block-item.is-dragging .toy-floor-shadow {
+    transform: translate(8px, 20px) scale(1.06);
+    opacity: 0.78;
+  }
+
+  .glass-block-item[data-docked='true'] .toy-floor-shadow {
+    inset: 4px 4px -3px;
+    filter: blur(8px);
+    transform: translate(1px, 4px) scale(0.9);
+    opacity: 0.52;
+  }
+
+  .glass-block-item[data-docked='true'] .toy-floor-shadow::before,
+  .glass-block-item[data-docked='true'] .toy-floor-shadow::after {
+    display: none;
+  }
+
+  /* Jeweler's Loupe machined anodized swing-out handle lug */
+  .loupe-handle-lug {
+    position: absolute;
+    right: -13px;
+    bottom: 8px;
+    z-index: 0;
+    width: 34px;
+    height: 24px;
+    border-radius: 6px 14px 14px 6px;
+    background: linear-gradient(160deg, #4a525d 0%, #232830 58%, #12151a 100%);
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    box-shadow:
+      0 8px 18px rgba(0, 0, 0, 0.38),
+      inset 0 1px 0 rgba(255, 255, 255, 0.3);
+    transform: rotate(34deg);
+    display: grid;
+    place-items: center;
+    padding-left: 10px;
+    pointer-events: none;
+    transition:
+      transform var(--dur-med) cubic-bezier(0.22, 1, 0.36, 1),
+      opacity var(--dur-med) ease;
+  }
+
+  .loupe-handle-lug i {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 35%, #f0d79a, #9a7432);
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.55);
+  }
+
+  .glass-block-item.toy-ai-rag:hover .loupe-handle-lug {
+    transform: rotate(42deg) translateX(2px);
+  }
+
+  .glass-block-item.toy-ai-rag[data-docked='true'] .loupe-handle-lug {
+    right: -5px;
+    bottom: 3px;
+    width: 15px;
+    height: 11px;
+    padding-left: 4px;
+  }
+
+  .glass-block-item.toy-ai-rag[data-docked='true'] .loupe-handle-lug i {
+    width: 4px;
+    height: 4px;
+  }
+
+  /* Base physical object host */
+  .glass-block-lens {
+    position: relative;
+    z-index: 2;
+    width: 120px;
+    height: 110px;
+    display: grid;
+    place-items: center;
+    padding: 0;
+    border: 1px solid rgba(255, 255, 255, 0.56);
+    background: rgba(255, 255, 255, 0.18);
+    box-shadow:
+      0 18px 36px rgba(6, 16, 10, 0.3),
+      0 3px 8px rgba(6, 16, 10, 0.16),
+      inset 1px 1px 0 rgba(255, 255, 255, 0.72),
+      inset -1px -2px 0 rgba(0, 0, 0, 0.14);
+    color: var(--ink);
+    cursor: grab;
+    touch-action: none;
+    pointer-events: auto;
+    outline: none;
+    transition: box-shadow var(--dur-med) ease;
+  }
+
+  /* 1. Braun Mini Clock casing */
+  .glass-block-item.toy-about .glass-block-lens {
+    background: var(--mat-clock-casing-bg);
+    border: 1.5px solid var(--mat-clock-casing-border);
+    box-shadow: var(--mat-clock-casing-shadow);
+  }
+
+  /* 2. 4-Key Mechanical Switch Tester clear acrylic plate */
+  .glass-block-item.toy-stack .glass-block-lens {
+    background: var(--mat-acrylic-toy-bg);
+    border: 1.5px solid var(--mat-acrylic-toy-border);
+    backdrop-filter: blur(4px) saturate(1.25);
+    -webkit-backdrop-filter: blur(4px) saturate(1.25);
+  }
+
+  /* 3. Jeweler's 10x Optical Loupe unobstructed magnifying core */
+  .glass-block-item.toy-ai-rag .glass-block-lens {
+    background: transparent;
+    border: 0;
+    box-shadow:
+      0 22px 42px rgba(6, 18, 10, 0.42),
+      0 4px 10px rgba(6, 18, 10, 0.22);
+  }
+
+  /* 4. Thick Magnetic Glass Ticket Block paperweight */
+  .glass-block-item.toy-order-flow .glass-block-lens {
+    background: var(--mat-ticket-lens-bg);
+    border: 1.5px solid var(--mat-ticket-lens-border);
+    box-shadow: var(--mat-ticket-lens-shadow);
+    backdrop-filter: blur(3px) saturate(1.25);
+    -webkit-backdrop-filter: blur(3px) saturate(1.25);
+  }
+
+  /* 5. Machined Analog Dial Gauge brushed satin alloy casing */
+  .glass-block-item.toy-analytics .glass-block-lens {
+    background: var(--mat-gauge-casing-bg);
+    border: 1.5px solid var(--mat-gauge-casing-border);
+    box-shadow: var(--mat-gauge-casing-shadow);
+  }
+
+  .glass-block-item[data-docked='true'] .glass-block-lens {
+    cursor: pointer;
+    transition:
+      box-shadow var(--dur-med) ease,
+      scale var(--dur-med) cubic-bezier(0.25, 1, 0.5, 1);
+  }
+
+  .glass-block-item[data-docked='true']:hover .glass-block-lens {
+    scale: 1.07;
+  }
+
+  .glass-block-item[data-docked='true']:active .glass-block-lens {
+    scale: 0.95;
+  }
+
+  .glass-block-item.is-dragging .glass-block-lens {
+    cursor: grabbing;
+  }
+
+  /* Luminous active room halo inside the exposed docked basin strip */
+  .glass-block-item[data-docked='true'] .glass-block-lens::after {
+    content: '';
+    position: absolute;
+    inset: -5px;
+    border-radius: inherit;
+    border: 1.5px solid color-mix(in srgb, var(--block-accent, var(--accent)) 84%, #ffffff);
+    box-shadow:
+      0 0 18px color-mix(in srgb, var(--block-accent, var(--accent)) 46%, transparent),
+      inset 0 0 10px color-mix(in srgb, var(--block-accent, var(--accent)) 16%, transparent);
+    pointer-events: none;
+    opacity: 0;
+    transform: scale(0.92);
+    transition:
+      opacity var(--dur-med) ease,
+      transform var(--dur-med) cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .glass-block-item[data-docked='true'].is-selected .glass-block-lens::after {
+    opacity: 1;
+    transform: scale(1);
+  }
+
+  .glass-block-lens:focus-visible {
+    outline: 2.5px solid var(--accent);
+    outline-offset: 5px;
+  }
+
+  .toy-inner-stage {
+    position: absolute;
+    inset: 3px;
+    z-index: 2;
+    border-radius: inherit;
+    overflow: hidden;
+    transition: opacity var(--dur-med) ease;
+  }
+
+  .glass-block-item[data-over-center='true'] .toy-inner-stage {
+    opacity: 0.44;
+  }
+
+  .toy-surface {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+  }
+
+  .toy-svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+    pointer-events: none;
+  }
+
+  /* ---- 1. BRAUN MINI CLOCK DIAL ---- */
+  .bc-dial-face {
+    fill: var(--mat-clock-face);
+    stroke: var(--mat-clock-face-stroke);
+    stroke-width: 1.2;
+  }
+
+  .bc-dial-rim {
+    fill: none;
+    stroke: var(--mat-clock-rim);
+    stroke-width: 2;
+  }
+
+  .bc-tick.min {
+    stroke: var(--mat-clock-tick-min);
+    stroke-width: 0.9;
+  }
+
+  .bc-tick.hour {
+    stroke: var(--mat-clock-tick-hour);
+    stroke-width: 1.7;
+    stroke-linecap: round;
+  }
+
+  .bc-tick.quarter {
+    stroke: var(--mat-clock-tick-quarter);
+    stroke-width: 2.4;
+    stroke-linecap: round;
+  }
+
+  .bc-brand {
+    fill: var(--mat-clock-brand);
+    font-family: var(--font-mono);
+    font-size: 7.5px;
+    font-weight: 700;
+    letter-spacing: 0.18em;
+  }
+
+  .bc-sub {
+    fill: var(--mat-clock-sub);
+    font-family: var(--font-mono);
+    font-size: 6.5px;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+  }
+
+  .bc-hand-hr {
+    stroke: var(--mat-clock-hand);
+    stroke-width: 4.2;
+    stroke-linecap: round;
+  }
+
+  .bc-hand-min {
+    stroke: var(--mat-clock-hand);
+    stroke-width: 2.8;
+    stroke-linecap: round;
+  }
+
+  .bc-hand-sec {
+    stroke: var(--mat-clock-toy-sec);
+    stroke-width: 1.5;
+    stroke-linecap: round;
+  }
+
+  .bc-pin {
+    fill: var(--mat-clock-toy-sec);
+  }
+
+  .bc-pin-dot {
+    fill: var(--mat-clock-pin-dot);
+  }
+
+  /* ---- 2. 4-KEY MECHANICAL SWITCH TESTER ---- */
+  .toy-switch-tester {
+    --hw-size: 5px;
+    --hw-x: 7px;
+    --hw-y: 6px;
+    display: grid;
+    place-items: center;
+    padding: 13px 15px;
+  }
+
+  .toy-switch-tester.is-docked {
+    padding: 8px;
+  }
+
+  .keycap-grid {
+    width: 100%;
+    height: 100%;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .toy-switch-tester.is-docked .keycap-grid {
+    gap: 4px;
+  }
+
+  .pbt-keycap {
+    position: relative;
+    display: flex;
+    padding: 3px 3px 6px;
+    border-radius: 9px;
+    pointer-events: auto;
+    box-shadow:
+      0 5px 10px rgba(0, 0, 0, 0.28),
+      inset 0 1px 0 rgba(255, 255, 255, 0.42);
+    transition:
+      transform 110ms cubic-bezier(0.22, 1, 0.36, 1),
+      box-shadow 110ms ease;
+  }
+
+  .toy-switch-tester.is-docked .pbt-keycap {
+    padding: 1.5px 1.5px 3px;
+    border-radius: 5px;
+    pointer-events: none;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.25);
+  }
+
+  .pbt-keycap.is-pressed {
+    transform: translateY(3.5px) scale(0.97);
+    box-shadow:
+      0 1px 3px rgba(0, 0, 0, 0.34),
+      inset 0 1px 0 rgba(255, 255, 255, 0.3);
+  }
+
+  .pbt-cap-top {
+    flex: 1;
+    border-radius: 6px;
+    display: grid;
+    place-items: center;
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    box-shadow:
+      inset 0 2px 5px rgba(0, 0, 0, 0.1),
+      inset 0 -1px 0 rgba(255, 255, 255, 0.45);
+  }
+
+  .toy-switch-tester.is-docked .pbt-cap-top {
+    border-radius: 3.5px;
+  }
+
+  .pbt-keycap.tone-ivory {
+    background: linear-gradient(180deg, #dcd7cc 0%, #c6c0b3 100%);
+  }
+  .pbt-keycap.tone-ivory .pbt-cap-top {
+    background: linear-gradient(155deg, #fdfcf9 0%, #ede9e0 100%);
+    color: #171614;
+  }
+
+  .pbt-keycap.tone-sage {
+    background: linear-gradient(180deg, #3f7261 0%, #2a5244 100%);
+  }
+  .pbt-keycap.tone-sage .pbt-cap-top {
+    background: linear-gradient(155deg, #69a38f 0%, #467e6b 100%);
+    color: #f6faf8;
+  }
+
+  .pbt-keycap.tone-slate {
+    background: linear-gradient(180deg, #354f63 0%, #243848 100%);
+  }
+  .pbt-keycap.tone-slate .pbt-cap-top {
+    background: linear-gradient(155deg, #5d7c94 0%, #3d5970 100%);
+    color: #f4f8fb;
+  }
+
+  .pbt-keycap.tone-terracotta {
+    background: linear-gradient(180deg, #a63d26 0%, #7d2917 100%);
+  }
+  .pbt-keycap.tone-terracotta .pbt-cap-top {
+    background: linear-gradient(155deg, #e07257 0%, #c24d34 100%);
+    color: #fff7f4;
+  }
+
+  /* ---- 3. JEWELER'S 10X OPTICAL LOUPE ---- */
+  .glass-block-item.toy-ai-rag .toy-inner-stage {
+    inset: 0;
+  }
+
+  .loupe-collar {
+    fill: none;
+    stroke: #242931;
+    stroke-width: 11;
+  }
+
+  .loupe-chamfer {
+    fill: none;
+    stroke: rgba(235, 240, 246, 0.72);
+    stroke-width: 2;
+  }
+
+  .loupe-scale-ring {
+    fill: none;
+    stroke: rgba(255, 255, 255, 0.28);
+    stroke-width: 0.9;
+    stroke-dasharray: 2.5 4.5;
+  }
+
+  .loupe-cross {
+    stroke: rgba(255, 255, 255, 0.78);
+    stroke-width: 1.25;
+    stroke-linecap: round;
+  }
+
+  .loupe-center-pip {
+    fill: none;
+    stroke: #f08269;
+    stroke-width: 1.4;
+  }
+
+  .loupe-spec {
+    fill: rgba(255, 255, 255, 0.85);
+    font-family: var(--font-mono);
+    font-size: 6.8px;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+  }
+
+  /* ---- 4. THICK MAGNETIC GLASS BLOCK / LUCITE TICKET FRAME ---- */
+  .toy-paper-ticket {
+    padding: 15px 13px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .toy-paper-ticket.is-docked {
+    padding: 6px;
+  }
+
+  .paper-slip-sheet {
+    position: relative;
+    z-index: 2;
+    width: 100%;
+    height: 100%;
+    padding: 11px 10px 10px;
+    border-radius: 6px;
+    background: linear-gradient(168deg, #fffdf8 0%, #f5f1e6 72%, #ece6d8 100%);
+    color: var(--mat-ticket-ink);
+    border: 1px solid rgba(36, 33, 29, 0.14);
+    box-shadow:
+      0 6px 14px rgba(6, 18, 10, 0.2),
+      0 1px 3px rgba(6, 18, 10, 0.12);
+    display: flex;
+    flex-direction: column;
+    gap: 6.5px;
+    will-change: transform;
+  }
+
+  .toy-paper-ticket.is-docked .paper-slip-sheet {
+    padding: 6px 5px 5px;
+    gap: 3.5px;
+    border-radius: 4px;
+    box-shadow: 0 3px 8px rgba(0, 0, 0, 0.22);
+  }
+
+  .paper-slip-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-family: var(--font-mono);
+    font-size: 7.5px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    color: rgba(36, 33, 29, 0.72);
+  }
+
+  .toy-paper-ticket.is-docked .paper-slip-head span {
+    display: none;
+  }
+
+  .paper-dot {
+    width: 5.5px;
+    height: 5.5px;
+    border-radius: 50%;
+    background: var(--mat-ticket-jade);
+  }
+
+  .paper-slip-rule {
+    border-top: 1px dashed rgba(36, 33, 29, 0.24);
+  }
+
+  .paper-slip-rows {
+    display: flex;
+    flex-direction: column;
+    gap: 5.5px;
+  }
+
+  .toy-paper-ticket.is-docked .paper-slip-rows {
+    gap: 3.5px;
+  }
+
+  .paper-row {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    font-family: var(--font-mono);
+    font-size: 7.8px;
+    color: var(--mat-ticket-ink);
+  }
+
+  .pr-check {
+    color: var(--mat-ticket-jade);
+    font-weight: 800;
+    font-size: 8.5px;
+  }
+
+  .toy-paper-ticket.is-docked .pr-check,
+  .toy-paper-ticket.is-docked .paper-row b {
+    display: none;
+  }
+
+  .pr-line {
+    display: block;
+    height: 3.5px;
+    border-radius: 999px;
+    background: rgba(36, 33, 29, 0.22);
+    flex: 1;
+  }
+
+  .pr-line.w-a {
+    max-width: 78%;
+  }
+
+  .pr-line.w-b {
+    max-width: 62%;
+  }
+
+  .pr-line.w-c {
+    max-width: 70%;
+  }
+
+  .paper-stamp {
+    margin-top: auto;
+    align-self: flex-end;
+    padding: 1.5px 5px;
+    border: 1.3px solid rgba(45, 106, 88, 0.74);
+    border-radius: 3.5px;
+    color: var(--mat-ticket-jade);
+    font-family: var(--font-mono);
+    font-size: 7.2px;
+    font-weight: 800;
+    letter-spacing: 0.09em;
+    transform: rotate(-4deg);
+  }
+
+  .ticket-glass-glaze {
+    position: absolute;
+    inset: 0;
+    z-index: 4;
+    border-radius: inherit;
+    background: var(--mat-ticket-glaze-bg);
+    box-shadow: inset 0 1px 0 var(--mat-ticket-glaze-inset);
+    pointer-events: none;
+  }
+
+  /* ---- 5. MACHINED ANALOG DIAL GAUGE ---- */
+  .gauge-face {
+    fill: var(--mat-gauge-face);
+    stroke: var(--mat-gauge-face-stroke);
+    stroke-width: 1.5;
+  }
+
+  .gauge-arc-jade {
+    stroke: var(--mat-gauge-arc-jade);
+  }
+
+  .gauge-arc-brass {
+    stroke: var(--mat-gauge-arc-brass);
+  }
+
+  .gauge-arc-red {
+    stroke: var(--mat-gauge-arc-red);
+  }
+
+  .gauge-tick {
+    stroke: var(--mat-gauge-tick);
+    stroke-width: 1.1;
+    stroke-linecap: round;
+  }
+
+  .gauge-tick.major {
+    stroke: var(--mat-gauge-tick-major);
+    stroke-width: 1.8;
+  }
+
+  .gauge-unit {
+    fill: var(--mat-gauge-unit);
+    font-family: var(--font-mono);
+    font-size: 7.5px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+  }
+
+  .gauge-needle {
+    stroke: var(--mat-gauge-needle);
+    stroke-width: 2.4;
+    stroke-linecap: round;
+  }
+
+  .gauge-hub {
+    fill: var(--mat-gauge-hub);
+    stroke: rgba(255, 255, 255, 0.35);
+    stroke-width: 1.2;
+  }
+
+  .gauge-hub-core {
+    fill: var(--mat-gauge-hub-core);
+  }
+}

@@ -2,77 +2,189 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#f4f2ee" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#363940" media="(prefers-color-scheme: dark)" />
+    <script>
+      (function () {
+        try {
+          var stored = localStorage.getItem('andy-color-scheme');
+          var isDark =
+            stored === 'dark' ||
+            (stored !== 'light' &&
+              window.matchMedia &&
+              window.matchMedia('(prefers-color-scheme: dark)').matches);
+          var resolved = isDark ? 'dark' : 'light';
+          var csMeta = document.querySelector('meta[name="color-scheme"]');
+          if (csMeta && (stored === 'light' || stored === 'dark')) {
+            csMeta.content = stored;
+          }
+          var bg = isDark ? '#363940' : '#f4f2ee';
+          var tcMetas = document.querySelectorAll('meta[name="theme-color"]');
+          for (var m = 0; m < tcMetas.length; m++) {
+            tcMetas[m].content = bg;
+          }
+          document.documentElement.dataset.theme = resolved;
+        } catch (e) {}
+        try {
+          var q = /[?&]lang=(zh|en)\b/.exec(location.search);
+          var lang = q ? q[1] : localStorage.getItem('andy-lang');
+          if (lang !== 'zh' && lang !== 'en') {
+            var langs = navigator.languages || [navigator.language || ''];
+            lang = 'en';
+            for (var i = 0; i < langs.length; i++) {
+              var s = String(langs[i]).toLowerCase();
+              if (/^zh\b/.test(s)) {
+                lang = 'zh';
+                break;
+              }
+              if (/^en\b/.test(s)) break;
+            }
+          }
+          document.documentElement.lang = lang === 'zh' ? 'zh-Hans' : 'en';
+          document.documentElement.dataset.lang = lang;
+          if (lang === 'zh') {
+            document.title = '404 — 页面未找到 · Andy';
+          }
+        } catch (e) {}
+      })();
+    </script>
     <title>404 — Andy</title>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <style>
       :root {
-        color-scheme: light dark;
+        color-scheme: light;
         --bg: #f4f2ee;
         --ink: #171614;
-        --muted: #5f5b54;
+        --ink-muted: rgba(23, 22, 20, 0.58);
         --accent: #c24d34;
-        --border: rgba(23, 22, 20, 0.12);
+        --nd: rgba(146, 140, 128, 0.32);
+        --nl: rgba(255, 255, 255, 0.94);
+        --neu-raised: 0 12px 24px var(--nd), 0 -6px 14px var(--nl);
+        --neu-raised-sm: 0 8px 16px var(--nd), 0 -4px 10px var(--nl);
+        --neu-inset: inset 0 8px 18px var(--nd), inset 0 -5px 12px var(--nl);
       }
+
+      :root[data-theme='dark'] {
+        color-scheme: dark;
+        --bg: #363940;
+        --ink: #ffffff;
+        --ink-muted: rgba(244, 246, 250, 0.66);
+        --accent: #f08269;
+        --nd: rgba(0, 0, 0, 0.44);
+        --nl: rgba(255, 255, 255, 0.085);
+      }
+
       @media (prefers-color-scheme: dark) {
-        :root {
+        :root:not([data-theme]) {
+          color-scheme: dark;
           --bg: #363940;
           --ink: #ffffff;
-          --muted: rgba(244, 246, 250, 0.66);
+          --ink-muted: rgba(244, 246, 250, 0.66);
           --accent: #f08269;
-          --border: rgba(255, 255, 255, 0.14);
+          --nd: rgba(0, 0, 0, 0.44);
+          --nl: rgba(255, 255, 255, 0.085);
         }
       }
-      * { box-sizing: border-box; }
+
+      :root[data-lang='zh'] [data-i18n='en'],
+      :root:not([data-lang='zh']) [data-i18n='zh'] {
+        display: none;
+      }
+
+      html,
       body {
         margin: 0;
         min-height: 100svh;
-        display: grid;
-        place-items: center;
-        padding: 24px;
         background: var(--bg);
         color: var(--ink);
-        font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+        font-family:
+          'Plus Jakarta Sans', 'PingFang SC', 'Noto Sans SC', -apple-system, BlinkMacSystemFont,
+          sans-serif;
+        -webkit-font-smoothing: antialiased;
       }
+
+      body {
+        display: grid;
+        place-items: center;
+        padding: max(24px, env(safe-area-inset-top)) max(24px, env(safe-area-inset-right))
+          max(24px, env(safe-area-inset-bottom)) max(24px, env(safe-area-inset-left));
+        box-sizing: border-box;
+      }
+
       main {
         max-width: 440px;
+        width: 100%;
         text-align: center;
-        padding: 36px 32px;
-        border: 1px solid var(--border);
+        padding: 40px 32px;
         border-radius: 28px;
+        background: var(--bg);
+        box-shadow: var(--neu-raised);
+        box-sizing: border-box;
       }
+
       h1 {
-        margin: 0 0 10px;
-        font-size: 44px;
+        margin: 0 0 12px;
+        font-size: 48px;
+        font-weight: 700;
+        line-height: 1;
         letter-spacing: -0.03em;
       }
+
       p {
-        margin: 0 0 24px;
-        color: var(--muted);
-        line-height: 1.6;
+        margin: 0 0 28px;
+        color: var(--ink-muted);
+        font-size: 15.5px;
+        line-height: 1.65;
+        text-wrap: balance;
       }
+
       a {
-        display: inline-block;
-        padding: 10px 22px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        padding: 11px 24px;
         border-radius: 999px;
-        background: var(--ink);
-        color: var(--bg);
+        background: var(--bg);
+        color: var(--ink);
+        box-shadow: var(--neu-raised-sm);
         text-decoration: none;
         font-weight: 600;
         font-size: 14px;
+        transition:
+          box-shadow 220ms ease,
+          color 180ms ease;
       }
+
       a:hover {
-        background: var(--accent);
-        color: #ffffff;
+        box-shadow: var(--neu-inset);
+        color: var(--accent);
+      }
+
+      a:focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: 3px;
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        a {
+          transition: none;
+        }
       }
     </style>
   </head>
   <body>
     <main>
       <h1>404</h1>
-      <p>This path refracted away. Return to Andy’s portfolio.</p>
-      <a href="/">Return Home</a>
+      <p>
+        <span data-i18n="en">This path refracted away. Return to Andy’s portfolio.</span>
+        <span data-i18n="zh">该路径已折射消散，欢迎返回 Andy 的作品集首页。</span>
+      </p>
+      <a href="/">
+        <span data-i18n="en">Return Home</span>
+        <span data-i18n="zh">返回首页</span>
+      </a>
     </main>
   </body>
 </html>
