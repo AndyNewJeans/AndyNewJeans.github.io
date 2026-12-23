@@ -2,9 +2,64 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <script>
+      (function () {
+        try {
+          var stored = localStorage.getItem('andy-color-scheme');
+          var isDark =
+            stored === 'dark' ||
+            (stored !== 'light' &&
+              window.matchMedia &&
+              window.matchMedia('(prefers-color-scheme: dark)').matches);
+          if (stored === 'light' || stored === 'dark') {
+            document.querySelector('meta[name="color-scheme"]').content = stored;
+          }
+          document.documentElement.dataset.theme = isDark ? 'dark' : 'light';
+        } catch (e) {}
+        try {
+          var q = /[?&]lang=(zh|en)\b/.exec(location.search);
+          var lang = q ? q[1] : localStorage.getItem('andy-lang');
+          if (lang !== 'zh' && lang !== 'en') {
+            var langs = navigator.languages || [navigator.language || ''];
+            lang = 'en';
+            for (var i = 0; i < langs.length; i++) {
+              var s = String(langs[i]).toLowerCase();
+              if (/^zh\b/.test(s)) {
+                lang = 'zh';
+                break;
+              }
+              if (/^en\b/.test(s)) break;
+            }
+          }
+          document.documentElement.lang = lang === 'zh' ? 'zh-Hans' : 'en';
+          document.documentElement.dataset.lang = lang;
+        } catch (e) {}
+      })();
+    </script>
     <title>Andy — Full-Stack Developer</title>
+    <meta
+      name="description"
+      content="Andy — Remote Junior Full-Stack Developer based in Hong Kong (UTC+8), building TypeScript, React, Next.js, Node.js, Python, and AI/LLM web applications."
+    />
+    <meta name="theme-color" content="#f4f2ee" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#363940" media="(prefers-color-scheme: dark)" />
+    <link rel="canonical" href="https://andynewjeans.github.io/" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://andynewjeans.github.io/" />
+    <meta property="og:title" content="Andy — Full-Stack Developer" />
+    <meta
+      property="og:description"
+      content="Interactive Liquid Glass spatial portfolio of Andy, a remote Junior Full-Stack Developer in Hong Kong (UTC+8) building web apps and AI tools."
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500&family=Noto+Serif+SC:wght@500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
   </head>
   <body>
     <div id="root"></div>
