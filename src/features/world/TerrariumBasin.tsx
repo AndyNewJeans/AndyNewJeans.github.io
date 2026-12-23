@@ -1,5 +1,6 @@
 import {
   useEffect,
+  useMemo,
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
   type RefObject,
@@ -117,14 +118,14 @@ export function TerrariumBasin({
   const previewRoom =
     !isDocked && !draggingId && hoveredRoom ? ROOM_REGISTRY[hoveredRoom] : null
 
-  const previewEyebrow = t(
-    previewRoom ? previewRoom.previewEyebrow : UI_COPY.heroEyebrow,
-    lang,
-  )
   const centerTitle = t(previewRoom ? previewRoom.label : UI_COPY.heroTitle, lang)
   const centerSub = t(
     previewRoom ? previewRoom.previewSub : UI_COPY.heroSubtitle,
     lang,
+  )
+  const headlineSpec = useMemo(
+    () => ({ title: centerTitle, subtitle: centerSub, lang }),
+    [centerTitle, centerSub, lang],
   )
 
   return (
@@ -140,6 +141,7 @@ export function TerrariumBasin({
           theme: resolvedTheme,
           docked: isDocked,
           reducedMotion,
+          headline: headlineSpec,
           inputRef: gardenInputRef,
           scheduler,
         })}
@@ -159,7 +161,6 @@ export function TerrariumBasin({
           aria-hidden={isDocked}
           inert={isDocked}
         >
-          <p className="stage-eyebrow">{previewEyebrow}</p>
           <h1 className="stage-title">{centerTitle}</h1>
           <p className="stage-sub">{centerSub}</p>
         </div>

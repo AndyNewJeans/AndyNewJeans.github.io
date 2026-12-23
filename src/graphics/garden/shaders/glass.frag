@@ -7,10 +7,12 @@ uniform sampler2D uBlur2;
 uniform sampler2D uBlur3;
 uniform sampler2D uNormal;
 uniform sampler2D uClarity;
+uniform sampler2D uText;
 uniform vec2 uResolution;
 uniform vec2 uView;
 uniform float uDark;
 uniform float uDocked;
+uniform float uTextAlpha;
 out vec4 fragColor;
 
 const float PI = 3.14159265359;
@@ -27,6 +29,19 @@ float distributionGGX(float ndh, float roughness) {
   float a2 = a * a;
   float denom = ndh * ndh * (a2 - 1.0) + 1.0;
   return a2 / max(PI * denom * denom, 0.00001);
+}
+
+// Samples the embedded conservatory glass lettering with subtle frost scatter that
+// clears to razor-sharp optics whenever the cursor or Loupe wipes condensation away.
+vec4 sampleFrostedText(vec2 uv, float frostPx) {
+  vec2 texel = frostPx / max(uResolution, vec2(1.0));
+  vec4 c = texture(uText, clamp(uv, vec2(0.001), vec2(0.999)));
+  if (frostPx <= 0.15) return c;
+  vec4 s1 = texture(uText, clamp(uv + vec2(texel.x, texel.y * 0.5), vec2(0.001), vec2(0.999)));
+  vec4 s2 = texture(uText, clamp(uv + vec2(-texel.x, -texel.y * 0.5), vec2(0.001), vec2(0.999)));
+  vec4 s3 = texture(uText, clamp(uv + vec2(-texel.x * 0.5, texel.y), vec2(0.001), vec2(0.999)));
+  vec4 s4 = texture(uText, clamp(uv + vec2(texel.x * 0.5, -texel.y), vec2(0.001), vec2(0.999)));
+  return c * 0.44 + (s1 + s2 + s3 + s4) * 0.14;
 }
 
 void main() {
@@ -59,17 +74,48 @@ void main() {
     sampleGlass(uv + offset * (1.0 - disp), level).b
   );
 
-  // Fine architectural embedded wire mesh (*106 scale, sealed behind the front pebble bumps)
+  // Physically embedded glass lettering (shallow optical plane right behind the hammered surface):
+  // gently refracted by the micro-pebble normals, casts a soft sunlit shadow behind the pane,
+  // and snaps from soft acid-etched frost into crystal sharpness when wiped clear.
+  float textMask = 0.0;
+  if (uTextAlpha > 0.002) {
+    vec2 textRefract = N.xy * (0.0046 * effRefract) / metric;
+    vec2 textParallax = uView * vec2(0.0032, 0.0024);
+    vec2 textUv = uv + textRefract + textParallax;
+
+    // Soft transmitted shadow cast slightly down-right by the upper-left conservatory light
+    vec2 shadowUv = textUv + vec2(-0.0026 / aspect, 0.0038);
+    float shadowMask = sampleFrostedText(shadowUv, mix(3.4, 1.4, claritySmooth)).a * uTextAlpha;
+    vec3 shadowTint = mix(vec3(0.03, 0.09, 0.05), vec3(0.02, 0.04, 0.08), uDark);
+    transmitted = mix(transmitted, shadowTint, shadowMask * mix(0.32, 0.40, uDark));
+
+    // Main frosted / etched lettering sample (soft frost at rest -> crisp crystal under clarity lens)
+    vec4 textSample = sampleFrostedText(textUv, mix(1.45, 0.0, claritySmooth));
+    textMask = textSample.a * uTextAlpha;
+
+    // Title (R ~ 1.0) shines slightly brighter than subtitle (R ~ 0.83)
+    float isTitle = smoothstep(0.86, 0.96, textSample.r);
+    float paneLight = clamp(1.08 - (uv.x * 0.16 + (1.0 - uv.y) * 0.08), 0.86, 1.08);
+    vec3 etchedDay = vec3(0.99, 0.99, 0.96) * paneLight;
+    vec3 etchedNight = vec3(0.93, 0.97, 1.00) * paneLight;
+    vec3 etchedColor = mix(etchedDay, etchedNight, uDark);
+
+    // Subtle frosted translucency (lets a hint of conservatory color breathe through the etch)
+    float etchOpacity = mix(0.76, 0.90, isTitle) + claritySmooth * 0.07;
+    transmitted = mix(transmitted, etchedColor, clamp(textMask * etchOpacity, 0.0, 0.96));
+  }
+
+  // Fine architectural embedded wire mesh (*106 scale) crosses organically across both foliage & lettering
   vec2 wirePosition = (p + N.xy * 0.006 * effRefract + uView * 0.0015) * 106.0;
   vec2 cell = abs(fract(wirePosition - 0.5) - 0.5);
   vec2 aa = max(fwidth(wirePosition), vec2(0.001));
   vec2 wire = 1.0 - smoothstep(vec2(0.025) - aa * 0.5, vec2(0.025) + aa * 0.5, cell);
   float mesh = max(wire.x, wire.y);
   vec3 wireColor = mix(vec3(0.12, 0.17, 0.11), vec3(0.54, 0.68, 0.80), uDark);
-  float wireAlpha = mix(0.27, 0.16, uDark);
+  float wireAlpha = mix(0.27, 0.16, uDark) * mix(1.0, 0.52, textMask);
   transmitted = mix(transmitted, wireColor, mesh * wireAlpha);
 
-  // Authentic Glass Garden GGX microfacet specular + Schlick Fresnel lighting
+  // Authentic Glass Garden GGX microfacet specular + Schlick Fresnel lighting over the whole pane
   vec3 V = normalize(vec3(uView * 0.45, 1.5));
   vec3 L = normalize(vec3(vec2(-0.46, 0.39) + uView * vec2(0.30, 0.16) - p, 0.85));
   vec3 H = normalize(L + V);

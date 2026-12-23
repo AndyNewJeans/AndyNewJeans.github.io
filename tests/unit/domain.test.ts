@@ -41,8 +41,6 @@ describe('domain room registry & invariants', () => {
       expect(room.id).toBe(id)
       expect(room.label.en.length).toBeGreaterThan(0)
       expect(room.label.zh.length).toBeGreaterThan(0)
-      expect(room.previewEyebrow.en.length).toBeGreaterThan(0)
-      expect(room.previewEyebrow.zh.length).toBeGreaterThan(0)
       expect(room.previewSub.en.length).toBeGreaterThan(0)
       expect(room.previewSub.zh.length).toBeGreaterThan(0)
       expect(room.accentHex).toMatch(/^#[0-9A-Fa-f]{6}$/)

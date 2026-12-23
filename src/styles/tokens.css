@@ -71,7 +71,6 @@
     --basin-dock-scrim: rgba(214, 209, 200, 0.24);
     --garden-fallback-bg: linear-gradient(125deg, #c7cfaf 0%, #5b6e58 55%, #17271c 100%);
 
-    --stage-eyebrow-shadow: 0 1px 12px rgba(10, 24, 14, 0.45);
     --stage-title-shadow: 0 4px 26px rgba(10, 24, 14, 0.38);
     --stage-sub-color: rgba(255, 255, 255, 0.86);
     --stage-sub-shadow: 0 2px 14px rgba(10, 24, 14, 0.45);
@@ -308,7 +307,6 @@
     --basin-dock-scrim: rgba(16, 22, 30, 0.14);
     --garden-fallback-bg: linear-gradient(125deg, #435f78 0%, #203244 55%, #0c1722 100%);
 
-    --stage-eyebrow-shadow: 0 3px 22px rgba(6, 12, 20, 0.58);
     --stage-title-shadow: 0 3px 22px rgba(6, 12, 20, 0.58);
     --stage-sub-color: rgba(244, 248, 255, 0.84);
     --stage-sub-shadow: 0 3px 22px rgba(6, 12, 20, 0.58);

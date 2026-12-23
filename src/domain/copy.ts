@@ -18,10 +18,6 @@ export const UI_COPY = {
     en: 'Andy — Full-Stack Developer',
     zh: 'Andy — 全栈开发工程师',
   },
-  heroEyebrow: {
-    en: 'Hong Kong · Remote',
-    zh: '香港 · 远程办公',
-  },
   heroTitle: {
     en: "Hi, I'm Andy.",
     zh: '你好，我是 Andy。',

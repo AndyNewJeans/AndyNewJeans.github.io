@@ -19,6 +19,11 @@ export interface WorldGardenRenderProps {
   readonly theme: ResolvedTheme
   readonly docked: boolean
   readonly reducedMotion: boolean
+  readonly headline: {
+    readonly title: string
+    readonly subtitle: string
+    readonly lang: Lang
+  }
   readonly inputRef: RefObject<GardenFrameInput>
   readonly scheduler: FrameSchedulerHandle
 }

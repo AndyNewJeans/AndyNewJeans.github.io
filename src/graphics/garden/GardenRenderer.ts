@@ -6,6 +6,10 @@ import {
   type CompiledProgram,
   type ManagedGLContext,
 } from '@/graphics/gl'
+import {
+  paintBasinHeadlineCanvas,
+  type BasinHeadlineSpec,
+} from './basinTextTexture'
 import { ClarityPass } from './clarityPass'
 import {
   acquireFoliageAtlas,
@@ -27,7 +31,9 @@ export interface GardenRenderMode {
 
 export interface GardenRendererOptions {
   readonly initialMode?: GardenRenderMode
+  readonly initialHeadline?: BasinHeadlineSpec
   readonly onNeedsFrame?: () => void
+  readonly onWebGLStateChange?: (active: boolean) => void
 }
 
 const NORMAL_UNIFORMS = ['uAspect'] as const
@@ -47,10 +53,12 @@ const GLASS_UNIFORMS = [
   'uBlur3',
   'uNormal',
   'uClarity',
+  'uText',
   'uResolution',
   'uView',
   'uDark',
   'uDocked',
+  'uTextAlpha',
 ] as const
 
 interface BlurTier {
@@ -69,6 +77,7 @@ interface GPUResources {
   readonly blurTiers: readonly [BlurTier, BlurTier, BlurTier]
   readonly farTex: WebGLTexture
   readonly nearTex: WebGLTexture
+  readonly textTex: WebGLTexture
   readonly clarityPass: ClarityPass
 }
 
@@ -120,7 +129,9 @@ export class GardenRenderer {
   private readonly presentCanvas: HTMLCanvasElement
   private readonly presentCtx: CanvasRenderingContext2D | null
   private readonly offscreenCanvas: HTMLCanvasElement
+  private readonly textCanvas: HTMLCanvasElement
   private readonly onNeedsFrame: (() => void) | undefined
+  private readonly onWebGLStateChange: ((active: boolean) => void) | undefined
 
   private glContext: ManagedGLContext | null = null
   private gpu: GPUResources | null = null
@@ -128,12 +139,14 @@ export class GardenRenderer {
   private foliageGeneration = 0
 
   private mode: GardenRenderMode
+  private headline: BasinHeadlineSpec
   private cssW = 0
   private cssH = 0
   private pixelW = 0
   private pixelH = 0
 
   private needsNormalBake = true
+  private needsTextUpload = true
   private dirty = true
   private hasRenderedFrame = false
   private disposed = false
@@ -143,6 +156,7 @@ export class GardenRenderer {
   private viewY = 0
   private darkBlend: number
   private dockedBlend: number
+  private textBlend = 1
   private lastReducedPointerSeq = -1
   private lastReducedPointerInside = false
 
@@ -152,15 +166,22 @@ export class GardenRenderer {
   ) {
     this.presentCanvas = presentCanvas
     this.onNeedsFrame = options.onNeedsFrame
+    this.onWebGLStateChange = options.onWebGLStateChange
     this.mode = options.initialMode ?? {
       isDark: false,
       docked: false,
       reducedMotion: false,
     }
+    this.headline = options.initialHeadline ?? {
+      title: '',
+      subtitle: '',
+      lang: 'en',
+    }
     this.darkBlend = this.mode.isDark ? 1 : 0
     this.dockedBlend = this.mode.docked ? 1 : 0
 
     this.offscreenCanvas = document.createElement('canvas')
+    this.textCanvas = document.createElement('canvas')
     this.glContext = createWebGL2Context(this.offscreenCanvas, {
       onContextLost: () => this.handleContextLost(),
       onContextRestored: () => this.handleContextRestored(),
@@ -172,9 +193,11 @@ export class GardenRenderer {
 
     if (this.glContext && this.presentCtx) {
       this.initGPUResources()
+      this.onWebGLStateChange?.(this.gpu !== null)
     } else {
       this.glContext?.dispose()
       this.glContext = null
+      this.onWebGLStateChange?.(false)
     }
   }
 
@@ -196,6 +219,29 @@ export class GardenRenderer {
       docked: nextMode.docked,
       reducedMotion: nextMode.reducedMotion,
     }
+    this.dirty = true
+  }
+
+  // fallow-ignore-next-line unused-class-member -- invoked via rendererRef.current in WiredGlassGarden.tsx
+  setHeadline(next: BasinHeadlineSpec): void {
+    if (
+      this.headline.title === next.title &&
+      this.headline.subtitle === next.subtitle &&
+      this.headline.lang === next.lang
+    ) {
+      return
+    }
+    this.headline = next
+    this.needsTextUpload = true
+    if (!this.mode.reducedMotion) {
+      this.textBlend = 0.25
+    }
+    this.dirty = true
+  }
+
+  markFontsReady(): void {
+    if (this.disposed) return
+    this.needsTextUpload = true
     this.dirty = true
   }
 
@@ -228,6 +274,7 @@ export class GardenRenderer {
     this.presentCanvas.height = ph
 
     this.syncRenderTargetSizes()
+    this.needsTextUpload = true
     this.dirty = true
   }
 
@@ -236,6 +283,7 @@ export class GardenRenderer {
     this.releaseFoliageLease()
     this.gpu = null
     this.hasRenderedFrame = false
+    this.onWebGLStateChange?.(false)
     if (this.presentCtx && this.presentCanvas.width > 0 && this.presentCanvas.height > 0) {
       this.presentCtx.clearRect(0, 0, this.presentCanvas.width, this.presentCanvas.height)
     }
@@ -248,8 +296,10 @@ export class GardenRenderer {
       this.syncRenderTargetSizes()
     }
     this.needsNormalBake = true
+    this.needsTextUpload = true
     this.dirty = true
     this.hasRenderedFrame = false
+    this.onWebGLStateChange?.(this.gpu !== null)
     this.onNeedsFrame?.()
   }
 
@@ -279,10 +329,16 @@ export class GardenRenderer {
     const lerpAmt = reduced ? 1 : 1 - Math.exp(-8 * dt)
     this.darkBlend += (targetDark - this.darkBlend) * lerpAmt
     this.dockedBlend += (targetDocked - this.dockedBlend) * lerpAmt
+    this.textBlend += (1 - this.textBlend) * (reduced ? 1 : 1 - Math.exp(-10 * dt))
     if (Math.abs(targetDark - this.darkBlend) < 0.001) this.darkBlend = targetDark
     if (Math.abs(targetDocked - this.dockedBlend) < 0.001) this.dockedBlend = targetDocked
+    if (Math.abs(1 - this.textBlend) < 0.002) this.textBlend = 1
 
-    return this.darkBlend === targetDark && this.dockedBlend === targetDocked
+    return (
+      this.darkBlend === targetDark &&
+      this.dockedBlend === targetDocked &&
+      this.textBlend === 1
+    )
   }
 
   private advanceViewParallax(
@@ -389,6 +445,7 @@ export class GardenRenderer {
       }
       gl.deleteTexture(gpu.farTex)
       gl.deleteTexture(gpu.nearTex)
+      gl.deleteTexture(gpu.textTex)
       gl.deleteVertexArray(gpu.vao)
     }
 
@@ -397,6 +454,8 @@ export class GardenRenderer {
     this.glContext = null
     this.offscreenCanvas.width = 0
     this.offscreenCanvas.height = 0
+    this.textCanvas.width = 0
+    this.textCanvas.height = 0
   }
 
   private initGPUResources(): void {
@@ -411,6 +470,7 @@ export class GardenRenderer {
     let vao: WebGLVertexArrayObject | null = null
     let farTex: WebGLTexture | null = null
     let nearTex: WebGLTexture | null = null
+    let textTex: WebGLTexture | null = null
 
     try {
       normalProg = createProgram(gl, fullscreenVert, normalFrag, NORMAL_UNIFORMS)
@@ -428,6 +488,7 @@ export class GardenRenderer {
         uBlur3: 3,
         uNormal: 4,
         uClarity: 5,
+        uText: 6,
       })
       clarityPass = new ClarityPass(gl, this.glContext.capabilities.r16fRenderable)
 
@@ -438,6 +499,7 @@ export class GardenRenderer {
 
       farTex = createPlaceholderTexture(gl)
       nearTex = createPlaceholderTexture(gl)
+      textTex = createPlaceholderTexture(gl)
 
       // Lazy FBO wrappers: zero GPU memory allocated until first real resize()
       const normalRT = new RenderTarget(gl, { format: 'rgba8' })
@@ -459,6 +521,7 @@ export class GardenRenderer {
         blurTiers,
         farTex,
         nearTex,
+        textTex,
         clarityPass,
       }
 
@@ -471,6 +534,7 @@ export class GardenRenderer {
       glassProg?.dispose()
       if (farTex) gl.deleteTexture(farTex)
       if (nearTex) gl.deleteTexture(nearTex)
+      if (textTex) gl.deleteTexture(textTex)
       if (vao) gl.deleteVertexArray(vao)
       this.gpu = null
     }
@@ -561,6 +625,20 @@ export class GardenRenderer {
       gl.drawArrays(gl.TRIANGLES, 0, 3)
     }
 
+    // Re-rasterize & upload embedded conservatory glass typography only on text/size/font changes
+    if (this.needsTextUpload && this.pixelW > 0 && this.pixelH > 0) {
+      this.needsTextUpload = false
+      paintBasinHeadlineCanvas(
+        this.textCanvas,
+        this.pixelW,
+        this.pixelH,
+        this.cssW,
+        this.cssH,
+        this.headline,
+      )
+      uploadLayerTexture(gl, gpu.textTex, this.textCanvas, false)
+    }
+
     // Pass 2: Sunlit / moonlit conservatory lighting + swaying foliage + optical depth
     gpu.sceneRT.bind()
     gpu.sceneProg.use()
@@ -613,11 +691,15 @@ export class GardenRenderer {
     gl.bindTexture(gl.TEXTURE_2D, gpu.normalRT.texture)
     gl.activeTexture(gl.TEXTURE5)
     gl.bindTexture(gl.TEXTURE_2D, gpu.clarityPass.texture)
+    gl.activeTexture(gl.TEXTURE6)
+    gl.bindTexture(gl.TEXTURE_2D, gpu.textTex)
 
+    const headlineFade = Math.max(0, 1 - this.dockedBlend * 2.2) * this.textBlend
     gl.uniform2f(gpu.glassProg.uniforms.uResolution, this.pixelW, this.pixelH)
     gl.uniform2f(gpu.glassProg.uniforms.uView, this.viewX, this.viewY)
     gl.uniform1f(gpu.glassProg.uniforms.uDark, this.darkBlend)
     gl.uniform1f(gpu.glassProg.uniforms.uDocked, this.dockedBlend)
+    gl.uniform1f(gpu.glassProg.uniforms.uTextAlpha, headlineFade)
     gl.drawArrays(gl.TRIANGLES, 0, 3)
 
     // Single blit from preserveDrawingBuffer:false offscreen GL canvas to persistent 2D canvas

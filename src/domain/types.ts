@@ -112,7 +112,6 @@ interface RoomDefBase<
   readonly kind: Kind
   readonly side: Side
   readonly label: BilingualText
-  readonly previewEyebrow: BilingualText
   readonly previewSub: BilingualText
   readonly accentHex: string
   readonly toy: ToySpec

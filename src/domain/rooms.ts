@@ -11,7 +11,6 @@ export const ROOM_REGISTRY: Record<RoomId, RoomDef> = {
     kind: 'about',
     side: 'top',
     label: { en: 'About', zh: '关于' },
-    previewEyebrow: { en: 'Profile', zh: '个人简介' },
     previewSub: {
       en: 'Hong Kong (UTC+8) · Remote Full-Stack',
       zh: '香港 (UTC+8) · 远程全栈开发',
@@ -37,7 +36,6 @@ export const ROOM_REGISTRY: Record<RoomId, RoomDef> = {
     kind: 'project',
     side: 'left',
     label: { en: 'AI & RAG', zh: 'AI & RAG' },
-    previewEyebrow: { en: 'Selected Work', zh: '代表项目' },
     previewSub: {
       en: 'Streaming chat apps with tool use, MCP, and grounded retrieval.',
       zh: '集成工具调用、MCP 与知识检索的多模型流式对话应用。',
@@ -133,7 +131,6 @@ export const ROOM_REGISTRY: Record<RoomId, RoomDef> = {
     kind: 'project',
     side: 'left',
     label: { en: 'Order Flow', zh: '订单流程' },
-    previewEyebrow: { en: 'Selected Work', zh: '代表项目' },
     previewSub: {
       en: 'Text, voice notes, and PDFs turned into structured orders.',
       zh: '文本、语音与图片/PDF 自动转化为结构化审核订单。',
@@ -227,7 +224,6 @@ export const ROOM_REGISTRY: Record<RoomId, RoomDef> = {
     kind: 'project',
     side: 'right',
     label: { en: 'Analytics', zh: '数据分析' },
-    previewEyebrow: { en: 'Selected Work', zh: '代表项目' },
     previewSub: {
       en: 'React dashboards powered by FastAPI, SQL pipelines, and CI.',
       zh: 'React 前端搭配 FastAPI、SQL 定时管道与全链路测试。',
@@ -322,7 +318,6 @@ export const ROOM_REGISTRY: Record<RoomId, RoomDef> = {
     kind: 'stack',
     side: 'bottom',
     label: { en: 'Tech Stack', zh: '技术栈' },
-    previewEyebrow: { en: 'Capabilities', zh: '工程能力' },
     previewSub: {
       en: 'TS · React · Next.js · Node · FastAPI · AI',
       zh: 'TS · React · Next.js · Node · FastAPI · AI',
