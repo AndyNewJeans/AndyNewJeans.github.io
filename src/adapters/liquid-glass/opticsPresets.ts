@@ -1,0 +1,73 @@
+import type { GlassOptics } from '@/components/liquid-glass/glass-layer'
+import type { ToyOpticsPresetId } from '@/domain'
+
+export const GLASS_OPTICS_PRESETS: Readonly<Record<ToyOpticsPresetId, GlassOptics>> = {
+  loupe: {
+    bendMode: 'bezel',
+    bendDepth: 0.62,
+    refraction: 2.55,
+    dispersion: 0.68,
+    zoom: 1.32,
+    rimShine: 0.96,
+    saturation: 1.28,
+    light: 0.94,
+    cursorLight: true,
+    dark: {
+      tintColor: '#1a2734',
+      tint: 0.08,
+      borderColor: '#ffffff',
+      borderAlpha: 0.42,
+    },
+  },
+  dome: {
+    bendMode: 'bezel',
+    bendDepth: 0.52,
+    refraction: 2.05,
+    dispersion: 0.5,
+    zoom: 1.1,
+    rimShine: 0.9,
+    saturation: 1.18,
+    light: 0.9,
+    cursorLight: true,
+    dark: {
+      tintColor: '#1e2c3a',
+      tint: 0.14,
+      borderColor: '#ffffff',
+      borderAlpha: 0.36,
+    },
+  },
+  paperweight: {
+    bendMode: 'bezel',
+    bendDepth: 0.46,
+    refraction: 2.18,
+    dispersion: 0.56,
+    zoom: 1.12,
+    rimShine: 0.9,
+    saturation: 1.22,
+    light: 0.88,
+    cursorLight: true,
+    dark: {
+      tintColor: '#1d2b38',
+      tint: 0.14,
+      borderColor: '#ffffff',
+      borderAlpha: 0.4,
+    },
+  },
+  block: {
+    bendMode: 'bezel',
+    bendDepth: 0.36,
+    refraction: 1.98,
+    dispersion: 0.48,
+    zoom: 1.09,
+    rimShine: 0.82,
+    saturation: 1.2,
+    light: 0.84,
+    cursorLight: true,
+    dark: {
+      tintColor: '#1e2c3a',
+      tint: 0.16,
+      borderColor: '#ffffff',
+      borderAlpha: 0.38,
+    },
+  },
+}

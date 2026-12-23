@@ -1,0 +1,103 @@
+export interface CompiledProgram<U extends string = string> {
+  readonly program: WebGLProgram
+  readonly uniforms: Readonly<Record<U, WebGLUniformLocation | null>>
+  use(): void
+  dispose(): void
+}
+
+export function compileShader(
+  gl: WebGL2RenderingContext,
+  type: number,
+  source: string,
+): WebGLShader {
+  const shader = gl.createShader(type)
+  if (!shader) {
+    throw new Error('Failed to allocate WebGLShader')
+  }
+  gl.shaderSource(shader, source)
+  gl.compileShader(shader)
+  if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
+    const log = gl.getShaderInfoLog(shader) ?? 'Unknown shader compile error'
+    gl.deleteShader(shader)
+    throw new Error(`Shader compile error: ${log}`)
+  }
+  return shader
+}
+
+export function createProgram<U extends string>(
+  gl: WebGL2RenderingContext,
+  vsSource: string,
+  fsSource: string,
+  uniformNames: readonly U[],
+  staticSamplers?: Partial<Record<U, number>>,
+): CompiledProgram<U> {
+  let vs: WebGLShader | null = null
+  let fs: WebGLShader | null = null
+  let program: WebGLProgram | null = null
+
+  try {
+    vs = compileShader(gl, gl.VERTEX_SHADER, vsSource)
+    fs = compileShader(gl, gl.FRAGMENT_SHADER, fsSource)
+
+    program = gl.createProgram()
+    if (!program) {
+      throw new Error('Failed to allocate WebGLProgram')
+    }
+
+    gl.attachShader(program, vs)
+    gl.attachShader(program, fs)
+    gl.linkProgram(program)
+
+    gl.deleteShader(vs)
+    gl.deleteShader(fs)
+    vs = null
+    fs = null
+
+    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+      const log = gl.getProgramInfoLog(program) ?? 'Unknown program link error'
+      gl.deleteProgram(program)
+      program = null
+      throw new Error(`Program link error: ${log}`)
+    }
+  } catch (error) {
+    if (vs) gl.deleteShader(vs)
+    if (fs) gl.deleteShader(fs)
+    if (program) gl.deleteProgram(program)
+    throw error
+  }
+
+  const uniforms = {} as Record<U, WebGLUniformLocation | null>
+  for (const name of uniformNames) {
+    uniforms[name] = gl.getUniformLocation(program, name)
+  }
+
+  if (staticSamplers) {
+    gl.useProgram(program)
+    for (const [name, unit] of Object.entries(staticSamplers) as Array<[U, number | undefined]>) {
+      if (unit === undefined) continue
+      const loc = uniforms[name]
+      if (loc !== null) {
+        gl.uniform1i(loc, unit)
+      }
+    }
+    gl.useProgram(null)
+  }
+
+  const compiledProgram = program
+  let disposed = false
+
+  return {
+    program: compiledProgram,
+    uniforms,
+    use() {
+      if (!disposed) {
+        gl.useProgram(compiledProgram)
+      }
+    },
+    dispose() {
+      if (disposed) return
+      disposed = true
+      gl.deleteProgram(compiledProgram)
+    },
+  }
+}
