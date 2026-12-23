@@ -1,154 +1,138 @@
-import { useCallback, useEffect, useState } from 'react'
-import { ChromeControls } from '@/components/ChromeControls'
-import { OpticalWorld } from '@/components/OpticalWorld'
-import { GlassToaster } from '@/components/liquid-glass/glass-toast'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import {
-  ROOM_ORDER,
-  UI_COPY,
-  getRoomById,
-  t,
-  type RoomId,
-} from '@/content/portfolio'
-import { applyLang, detectInitialLang, type Lang } from '@/lib/i18n'
-import {
-  applyThemeMeta,
-  getStoredThemePreference,
-  subscribeThemeChanges,
-  toggleThemePreference,
-  type ResolvedTheme,
-  type ThemePreference,
-} from '@/lib/theme'
+  GlassCopyAction,
+  GlassNotifications,
+  GlassSegmented,
+  GlassSurface,
+  GlassSwitch,
+  measureGlassHost,
+  notifyError,
+  notifySuccess,
+  scheduleGlassMeasureAll,
+} from '@/adapters/liquid-glass'
+import { ROOM_REGISTRY, UI_COPY, t, type RoomId } from '@/domain'
+import { ChromeControls } from '@/features/chrome'
+import { RoomShell } from '@/features/rooms'
+import { Specimen } from '@/features/specimens'
+import { WorldStage, type WorldStageHandle } from '@/features/world'
+import { WiredGlassGarden } from '@/graphics/garden'
+import { useLang, useRoomRouter, useTheme } from '@/platform'
 
-function parseHashRoom(): RoomId | null {
-  const hash = window.location.hash.replace(/^#/, '')
-  return ROOM_ORDER.includes(hash as RoomId) ? (hash as RoomId) : null
+function useIsCompactViewport(): boolean {
+  const [compact, setCompact] = useState(() =>
+    typeof window !== 'undefined' ? window.innerWidth < 860 : false,
+  )
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return
+    const media = window.matchMedia('(max-width: 859px)')
+    const sync = () => setCompact(media.matches)
+    sync()
+    media.addEventListener('change', sync)
+    return () => media.removeEventListener('change', sync)
+  }, [])
+
+  return compact
 }
 
 export default function App() {
-  const [lang, setLang] = useState<Lang>(() => detectInitialLang())
-  const [themePref, setThemePref] = useState<ThemePreference>(() =>
-    getStoredThemePreference(),
-  )
-  const [resolvedTheme, setResolvedTheme] = useState<ResolvedTheme>(() =>
-    applyThemeMeta(getStoredThemePreference()),
-  )
-  const [activeRoom, setActiveRoom] = useState<RoomId | null>(() => parseHashRoom())
+  const { lang, setLang } = useLang()
+  const { resolvedTheme, toggleTheme } = useTheme()
+  const { activeRoom, selectRoom, goHome } = useRoomRouter()
+  const compact = useIsCompactViewport()
 
-  const navigateRoom = useCallback((next: RoomId | null, pushHash = true) => {
-    setActiveRoom(next)
-    if (pushHash) {
-      const targetHash = next ? `#${next}` : ''
-      if (window.location.hash !== targetHash) {
-        if (next) {
-          window.location.hash = targetHash
-        } else {
-          try {
-            window.history.replaceState(
-              null,
-              '',
-              window.location.pathname + window.location.search,
-            )
-          } catch {
-            window.location.hash = ''
-          }
-        }
-      }
-    }
-  }, [])
+  const stageRef = useRef<WorldStageHandle | null>(null)
+  const mountedMeasureRef = useRef(false)
 
-  // Sync theme with OS changes and cross-tab storage
-  useEffect(() => {
-    applyThemeMeta(themePref)
-    return subscribeThemeChanges((pref, nextResolved) => {
-      setThemePref(pref)
-      setResolvedTheme(nextResolved)
-    })
-  }, [themePref])
-
-  // Sync language attribute
-  useEffect(() => {
-    applyLang(lang)
-  }, [lang])
-
-  // Update document title per room
+  // Keep document title synchronized with active room and language
   useEffect(() => {
     if (!activeRoom) {
       document.title = t(UI_COPY.siteTitle, lang)
-    } else {
-      const roomMeta = getRoomById(activeRoom)
-      document.title = `${t(roomMeta.label, lang)} · ${t(UI_COPY.siteTitle, lang)}`
+      return
     }
+    const roomDef = ROOM_REGISTRY[activeRoom]
+    document.title = `${t(roomDef.label, lang)} · ${t(UI_COPY.siteTitle, lang)}`
   }, [activeRoom, lang])
 
-  // Re-measure Liquid Glass lenses after theme or language changes
+  // Coalesced double-rAF Liquid Glass re-measure only after theme/lang changes post-mount
   useEffect(() => {
-    const timer = window.setTimeout(() => {
-      document.querySelectorAll<HTMLElement>('[data-glass-host]').forEach((el) => {
-        el.dispatchEvent(new Event('glass-measure'))
-      })
-    }, 120)
-    return () => window.clearTimeout(timer)
+    if (!mountedMeasureRef.current) {
+      mountedMeasureRef.current = true
+      return
+    }
+    return scheduleGlassMeasureAll()
   }, [resolvedTheme, lang])
 
-  useEffect(() => {
-    const handleHashChange = () => {
-      navigateRoom(parseHashRoom(), false)
+  const handleSkipToContent = useCallback(() => {
+    if (activeRoom) {
+      stageRef.current?.focusActiveRoomHeading()
+    } else {
+      stageRef.current?.focusStageNav()
     }
-    window.addEventListener('hashchange', handleHashChange)
-    return () => window.removeEventListener('hashchange', handleHashChange)
-  }, [navigateRoom])
+  }, [activeRoom])
 
-  const handleToggleTheme = useCallback(() => {
-    const next = toggleThemePreference(themePref)
-    setThemePref(next.preference)
-    setResolvedTheme(next.resolved)
-  }, [themePref])
+  const handleCopySuccess = useCallback(
+    (url: string) => {
+      void notifySuccess(t(UI_COPY.copiedToastTitle, lang), url)
+    },
+    [lang],
+  )
 
-  const handleChangeLang = useCallback((nextLang: Lang) => {
-    setLang(nextLang)
-  }, [])
+  const handleCopyError = useCallback(() => {
+    void notifyError(t(UI_COPY.copyErrorToastTitle, lang))
+  }, [lang])
 
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (
-        event.target instanceof HTMLInputElement ||
-        event.target instanceof HTMLTextAreaElement ||
-        event.metaKey ||
-        event.ctrlKey ||
-        event.altKey
-      ) {
-        return
-      }
-      if (event.key === 'Escape' && activeRoom) {
-        navigateRoom(null, true)
-      }
-    }
-    window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
-  }, [activeRoom, navigateRoom])
+  const handleSelectRoom = useCallback(
+    (room: RoomId) => {
+      selectRoom(room)
+    },
+    [selectRoom],
+  )
+
+  const chromeBackdrop =
+    activeRoom !== null && ROOM_REGISTRY[activeRoom].side === 'bottom' && !compact
+      ? 'basin'
+      : 'canvas'
 
   return (
     <div
-      className={`studio-app ${activeRoom ? 'in-room' : 'at-home'}`}
+      className={`studio-app ${activeRoom ? 'in-room' : ''}`.trim()}
       data-room={activeRoom ?? 'home'}
+      data-chrome-backdrop={chromeBackdrop}
     >
       <ChromeControls
         lang={lang}
         resolvedTheme={resolvedTheme}
-        onGoHome={() => navigateRoom(null, true)}
-        onToggleTheme={handleToggleTheme}
-        onChangeLang={handleChangeLang}
+        onGoHome={goHome}
+        onToggleTheme={toggleTheme}
+        onChangeLang={setLang}
+        onSkipToContent={handleSkipToContent}
+        renderLangControl={(props) => <GlassSegmented {...props} />}
+        renderThemeSwitch={(props) => <GlassSwitch {...props} />}
       />
 
-      <OpticalWorld
+      <WorldStage
+        stageRef={stageRef}
         lang={lang}
         resolvedTheme={resolvedTheme}
         activeRoom={activeRoom}
-        onSelectRoom={(next) => navigateRoom(next, true)}
-        onGoHome={() => navigateRoom(null, true)}
+        onSelectRoom={handleSelectRoom}
+        onGoHome={goHome}
+        onMeasureGlassHost={measureGlassHost}
+        renderGarden={(props) => <WiredGlassGarden {...props} />}
+        renderGlassSurface={(props) => <GlassSurface {...props} />}
+        renderSpecimen={(id, className) => <Specimen id={id} className={className} />}
+        renderRoom={(props) => (
+          <RoomShell
+            {...props}
+            renderCopyAction={(copyProps) => <GlassCopyAction {...copyProps} />}
+            onCopySuccess={handleCopySuccess}
+            onCopyError={handleCopyError}
+          />
+        )}
       />
 
-      <GlassToaster side="top" align="end" offset={62} />
+      <GlassNotifications side="top" align="end" offset={62} />
     </div>
   )
 }
