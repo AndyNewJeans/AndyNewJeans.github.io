@@ -49,6 +49,23 @@
     touch-action: pinch-zoom;
   }
 
+  /* Only the first style calculation gets an entrance. Sliding back from
+     a room keeps the same shell, so it never replays. */
+  @media (prefers-reduced-motion: no-preference) {
+    .optical-basin-shell.is-home {
+      transition: opacity 680ms ease-out, box-shadow var(--dur-slow) ease;
+    }
+
+    .is-home .stage-center {
+      transition: filter 480ms ease-out 220ms;
+    }
+
+    @starting-style {
+      .optical-basin-shell.is-home { opacity: 0; }
+      .is-home .stage-center { filter: opacity(0); }
+    }
+  }
+
   .optical-basin-shell.is-docked {
     cursor: pointer;
   }

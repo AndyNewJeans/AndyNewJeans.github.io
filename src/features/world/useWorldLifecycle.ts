@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import { ROOM_REGISTRY, type RoomId, type RoomSide } from '@/domain'
 import {
   BASIN_RADIUS_PX,
@@ -157,7 +157,7 @@ export function useWorldLifecycle({
     return () => media.removeEventListener('change', sync)
   }, [sim, scheduler, commitTransition])
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const syncLayout = () => {
       const el = viewportRef.current
       const w = el && el.clientWidth > 0 ? el.clientWidth : window.innerWidth

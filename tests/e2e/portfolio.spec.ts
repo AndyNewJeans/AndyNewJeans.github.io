@@ -198,6 +198,8 @@ async function runPortfolioSmoke(page: Page, viewport: { width: number; height: 
   // 5. Return Home via brand logo
   await page.locator('#logo').click()
   await expect(page.locator('.studio-app')).toHaveAttribute('data-room', 'home')
+  // Sliding back to the existing basin must not replay its first-load fade.
+  expect(await shell.evaluate(el => getComputedStyle(el).opacity)).toBe('1')
 
   await monitor.assertClean()
 }
@@ -208,6 +210,31 @@ test('desktop 1280x800 smoke: canvas, CSP, theme, lang, and all 5 rooms', async 
 
 test('mobile 390x844 smoke: canvas, CSP, theme, lang, and all 5 rooms', async ({ page }) => {
   await runPortfolioSmoke(page, { width: 390, height: 844 })
+})
+
+test('a dark mobile refresh paints the basin while external room fonts are pending', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' })
+  const fonts = Promise.withResolvers<void>()
+  await page.route('https://fonts.googleapis.com/**', async route => {
+    await fonts.promise
+    await route.fulfill({ contentType: 'text/css', body: '' })
+  })
+  try {
+    await page.goto('/?lang=zh', { waitUntil: 'commit' })
+    await expect(page.locator('.glass-pane-canvas')).toHaveAttribute('data-webgl-active', 'true')
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
+    await expect(page.locator('.stage-title')).toContainText('你好')
+    const basin = page.locator('.optical-basin-shell')
+    expect(await basin.evaluate(el => getComputedStyle(el).opacity)).toBe('1')
+    expect(await basin.locator('.creature').evaluateAll(toys =>
+      toys.map(toy => getComputedStyle(toy).opacity),
+    )).toEqual(ROOM_IDS.map(() => '1'))
+    await verifyWiredGlassCanvasNonBlank(page)
+  } finally {
+    fonts.resolve()
+  }
+  await page.waitForLoadState('load')
 })
 
 test('Toolkit shows tools on hover, switches previews, and dismisses in place', async ({ page }) => {

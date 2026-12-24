@@ -178,6 +178,7 @@ function computeBasinTextLayout(
 /**
  * Rasterizes the basin center headline + subtitle into a crisp high-DPI alpha mask
  * (R = 255 for headline, R = 218 for subtitle, A = coverage) for WebGL2 glass refraction.
+ * Return the three possible line breaks in bottom-up texture coordinates.
  */
 export function paintBasinHeadlineCanvas(
   canvas: HTMLCanvasElement,
@@ -187,16 +188,17 @@ export function paintBasinHeadlineCanvas(
   cssH: number,
   spec: BasinHeadlineSpec,
   compact = false,
-): void {
+): [number, number, number] {
+  const breaks: [number, number, number] = [-1, -1, -1]
   if (canvas.width !== pixelW) canvas.width = pixelW
   if (canvas.height !== pixelH) canvas.height = pixelH
 
   const ctx = canvas.getContext('2d')
-  if (!ctx) return
+  if (!ctx) return breaks
 
   ctx.setTransform(1, 0, 0, 1, 0, 0)
   ctx.clearRect(0, 0, pixelW, pixelH)
-  if (!spec.title && !spec.subtitle) return
+  if (!spec.title && !spec.subtitle) return breaks
 
   const scaleX = pixelW / Math.max(1, cssW)
   const scaleY = pixelH / Math.max(1, cssH)
@@ -209,7 +211,14 @@ export function paintBasinHeadlineCanvas(
   const topY = cssH * 0.5 + layout.centerYOffset - layout.blockHeight * 0.5
   const centerX = cssW * 0.5
 
-  for (const line of layout.lines) {
+  for (const [i, line] of layout.lines.entries()) {
+    const next = layout.lines[i + 1]
+    if (next) {
+      // Put the split in the whitespace below each baseline, allowing
+      // extra room for the larger descenders in the title.
+      const gap = (next.base - line.base) * (line.isTitle ? 0.42 : 0.27)
+      breaks[i] = 1 - (topY + line.base + gap) / cssH
+    }
     ctx.font = line.font
     ctx.letterSpacing = line.tracking
     ctx.fillStyle = line.isTitle ? 'rgb(255, 255, 255)' : 'rgb(218, 255, 218)'
@@ -217,4 +226,5 @@ export function paintBasinHeadlineCanvas(
   }
 
   ctx.restore()
+  return breaks
 }

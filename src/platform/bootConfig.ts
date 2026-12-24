@@ -26,6 +26,7 @@ export function buildBootInlineScript(options: BootInlineScriptOptions = {}): st
       csMeta.content = stored;
     }
     var bg = isDark ? ${JSON.stringify(THEME_BG_DARK)} : ${JSON.stringify(THEME_BG_LIGHT)};
+    document.documentElement.style.backgroundColor = 'var(--bg, ' + bg + ')';
     var tcMetas = document.querySelectorAll('meta[name="theme-color"]');
     for (var m = 0; m < tcMetas.length; m++) {
       tcMetas[m].content = bg;

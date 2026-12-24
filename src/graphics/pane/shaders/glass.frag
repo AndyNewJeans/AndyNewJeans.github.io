@@ -14,6 +14,7 @@ uniform float uRadius;
 uniform float uDark;
 uniform vec2 uSize;
 uniform float uTextAlpha;
+uniform vec4 uTextEntry; // xyz = line breaks, w = first-load progress
 out vec4 fragColor;
 
 const float PI = 3.14159265359;
@@ -67,8 +68,17 @@ void main() {
   vec2 edgeBend = inward * (3.5 * bevel * bevel);
 
   vec4 rain = texture(uRain, vUv);
+  // Resolve the greeting out of the frost one line at a time using the
+  // existing ink texture. Resizing and switching fonts keep the same clock.
+  float reveal = 1.0;
+  if (uTextEntry.w < 1.0) {
+    float line = dot(step(vec3(uv.y), uTextEntry.xyz), vec3(1.0));
+    float start = 0.14 + 0.15 * line;
+    reveal = smoothstep(start, start + 0.41, uTextEntry.w);
+  }
+  float inkAlpha = uTextAlpha * reveal;
   // Ease the distortion over the etched lettering without leaving a dry patch.
-  float ink = texture(uText, uv).a * uTextAlpha;
+  float ink = texture(uText, uv).a * inkAlpha;
   rain *= 1.0 - 0.72 * ink;
   float drop = rain.r;
   float wet = max(0.95 * drop, 0.84 * rain.a);
@@ -128,12 +138,13 @@ void main() {
 
     // Soft transmitted shadow cast slightly down-right by the upper-left conservatory light
     vec2 shadowUv = textUv + vec2(-0.0026 / aspect, 0.0038);
-    float shadowMask = sampleFrostedText(shadowUv, 3.4).a * uTextAlpha;
+    float shadowMask = sampleFrostedText(shadowUv, 3.4).a * inkAlpha;
     vec3 shadowTint = mix(vec3(0.03, 0.09, 0.05), vec3(0.02, 0.04, 0.08), uDark);
     transmitted = mix(transmitted, shadowTint, shadowMask * mix(0.32, 0.40, uDark));
 
-    vec4 textSample = sampleFrostedText(textUv, 0.58 * (1.0 - wet * 0.85));
-    textMask = textSample.a * uTextAlpha;
+    float frostPx = 0.58 * (1.0 - wet * 0.85) + 3.5 * (1.0 - reveal);
+    vec4 textSample = sampleFrostedText(textUv, frostPx);
+    textMask = textSample.a * inkAlpha;
 
     // Title (R ~ 1.0) shines slightly brighter than subtitle (R ~ 0.83)
     float isTitle = smoothstep(0.86, 0.96, textSample.r);

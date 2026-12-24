@@ -6,6 +6,15 @@
    - Semantic --type-* bilingual tokens overridden ONCE on :root[lang='zh-Hans']
    ========================================================================== */
 
+/* Share the preload URL with the basin's canvas and HTML typography.
+   Chinese glyphs continue to use the system CJK stack. */
+@font-face {
+  font-family: 'Plus Jakarta Sans';
+  font-weight: 200 800;
+  font-display: swap;
+  src: url('/fonts/plus-jakarta-sans-latin.woff2') format('woff2');
+}
+
 @layer base {
   :root {
     color-scheme: light;

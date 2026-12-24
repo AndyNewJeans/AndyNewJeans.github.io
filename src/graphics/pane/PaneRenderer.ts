@@ -20,6 +20,7 @@ import normalFrag from './shaders/normal.frag?raw'
 import sceneFrag from './shaders/scene.frag?raw'
 
 const DEFAULT_BASIN_RADIUS_PX = 26
+const GREETING_ENTRY_MS = 1400
 
 export interface PaneRenderMode {
   readonly isDark: boolean
@@ -53,6 +54,7 @@ const GLASS_UNIFORMS = [
   'uDark',
   'uSize',
   'uTextAlpha',
+  'uTextEntry',
 ] as const
 
 interface BlurTier {
@@ -143,6 +145,9 @@ export class PaneRenderer {
   private darkBlend: number
   private dockedBlend: number
   private textBlend = 1
+  private lineBreaks: [number, number, number] = [-1, -1, -1]
+  private entryStart: number | null = null
+  private entryProgress: number
 
   constructor(
     presentCanvas: HTMLCanvasElement,
@@ -166,6 +171,7 @@ export class PaneRenderer {
     }
     this.darkBlend = this.mode.isDark ? 1 : 0
     this.dockedBlend = this.mode.docked ? 1 : 0
+    this.entryProgress = this.mode.docked || this.mode.reducedMotion ? 1 : 0
 
     this.offscreenCanvas = document.createElement('canvas')
     this.textCanvas = document.createElement('canvas')
@@ -241,6 +247,7 @@ export class PaneRenderer {
       return
     }
     this.headline = next
+    this.entryProgress = 1
     this.needsTextUpload = true
     if (!this.mode.reducedMotion) {
       this.textBlend = 0.25
@@ -298,6 +305,7 @@ export class PaneRenderer {
 
   handleContextLost(): void {
     if (this.disposed || this.degraded) return
+    this.entryProgress = 1
     this.releaseGPUResources({ skipGLDelete: true })
     this.hasRenderedFrame = false
     this.clearPresentCanvas()
@@ -454,6 +462,12 @@ export class PaneRenderer {
     const dt = Math.min(0.04, Math.max(0.001, ctx.dt))
     const isDocked = this.mode.docked
     const reduced = this.mode.reducedMotion || ctx.reducedMotion
+    if (this.entryProgress < 1) {
+      this.entryStart ??= ctx.now
+      this.entryProgress = isDocked || reduced
+        ? 1
+        : Math.min(1, (ctx.now - this.entryStart) / GREETING_ENTRY_MS)
+    }
     const blendsSettled = this.advanceTransitions(dt, isDocked, reduced)
 
     const gpu = this.gpu
@@ -631,7 +645,7 @@ export class PaneRenderer {
     // Re-rasterize & upload embedded conservatory glass typography only on text/size/font changes
     if (this.needsTextUpload && this.pixelW > 0 && this.pixelH > 0) {
       this.needsTextUpload = false
-      paintBasinHeadlineCanvas(
+      this.lineBreaks = paintBasinHeadlineCanvas(
         this.textCanvas,
         this.pixelW,
         this.pixelH,
@@ -704,6 +718,7 @@ export class PaneRenderer {
     gl.uniform1f(gpu.glassProg.uniforms.uDark, this.darkBlend)
     gl.uniform2f(gpu.glassProg.uniforms.uSize, this.cssW, this.cssH)
     gl.uniform1f(gpu.glassProg.uniforms.uTextAlpha, headlineFade)
+    gl.uniform4f(gpu.glassProg.uniforms.uTextEntry, ...this.lineBreaks, this.entryProgress)
     gl.drawArrays(gl.TRIANGLES, 0, 3)
 
     if (this.glContext?.isLost() || !this.presentCtx) {
