@@ -807,6 +807,23 @@ describe('A2 · Single cancellable room transition and non-stealing focus', () =
     expect(aboutSection.classList.contains('settled')).toBe(false)
   })
 
+  it('finishes a running slide exactly once when reduced motion is enabled mid-flight', () => {
+    vi.useFakeTimers()
+    const media = createMatchMediaController(false)
+    const harness = createStageHarness()
+    const { container, rerender } = harness.renderStage(null)
+    harness.rerenderStage(rerender, 'stack')
+    expect(container.querySelector('.room.settled')).toBeNull()
+
+    act(() => media.setReducedMotion(true))
+    expect(container.querySelector('.room.settled')?.getAttribute('data-room-id')).toBe('stack')
+    expect(harness.getHeadingFocusCount('stack')).toBe(1)
+
+    act(() => media.setReducedMotion(false))
+    act(() => { vi.advanceTimersByTime(600) })
+    expect(harness.getHeadingFocusCount('stack')).toBe(1)
+  })
+
   it('ignores stale camera onSettle callbacks and commits only the latest cross-side transition', () => {
     vi.useFakeTimers()
     createMatchMediaController(false)

@@ -20,6 +20,7 @@ try {
     const { ROOM_IDS } = await import('/src/domain/rooms.ts')
     const studio = acquireStudio()
     if (!studio) throw new Error('Cannot render creatures without WebGL2')
+    if (!(await studio.ready)) throw new Error('Failed to prepare creature meshes')
     const canvas = document.createElement('canvas')
     canvas.width = canvas.height = SIZE
     const ctx = canvas.getContext('2d')

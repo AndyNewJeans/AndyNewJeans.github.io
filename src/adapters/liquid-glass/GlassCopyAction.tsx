@@ -1,4 +1,6 @@
 import {
+  lazy,
+  Suspense,
   useEffect,
   useRef,
   useState,
@@ -6,10 +8,16 @@ import {
   type ReactNode,
   type RefObject,
 } from 'react'
-import { GlassLayer, type GlassOptics } from '@/components/liquid-glass/glass-layer'
+import type { GlassOptics } from '@/components/liquid-glass/glass-layer'
 import { useCopyAction, type CopyActionStatus } from '@/platform'
 import { measureGlassHost } from './measureBridge'
 import type { GlassCopyActionProps } from './types'
+
+const GlassLayer = lazy(() =>
+  import('@/components/liquid-glass/glass-layer')
+    .then((m) => ({ default: m.GlassLayer }))
+    .catch(() => ({ default: () => <></> })),
+)
 
 const SIZES = {
   sm: {
@@ -234,15 +242,17 @@ export function GlassCopyAction({
       onClick={trigger}
       className={`inline-flex shrink-0 cursor-pointer items-center justify-center rounded-full font-semibold whitespace-nowrap text-[var(--ink)] outline-none select-none focus-visible:ring-2 focus-visible:ring-[#3291FF] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-40 aria-disabled:cursor-default ${s.host} ${FALLBACK_SURFACE_CLASS} ${className}`}
     >
-      <GlassLayer
-        material="clear"
-        tint={tint}
-        blur={4}
-        droplet="none"
-        swell={false}
-        pull={false}
-        optics={COPY_PILL_OPTICS}
-      />
+      <Suspense fallback={null}>
+        <GlassLayer
+          material="clear"
+          tint={tint}
+          blur={4}
+          droplet="none"
+          swell={false}
+          pull={false}
+          optics={COPY_PILL_OPTICS}
+        />
+      </Suspense>
       <style href="liquid-glass-letters" precedence="default">
         {LETTERS_CSS}
       </style>

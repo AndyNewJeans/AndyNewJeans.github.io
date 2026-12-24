@@ -21,6 +21,8 @@ import sceneFrag from './shaders/scene.frag?raw'
 
 const DEFAULT_BASIN_RADIUS_PX = 26
 const GREETING_ENTRY_MS = 1400
+const CANOPY_SPEED = 0.72
+const CANOPY_INTERVAL = CANOPY_SPEED / 20
 
 export interface PaneRenderMode {
   readonly isDark: boolean
@@ -141,6 +143,10 @@ export class PaneRenderer {
   private disposed = false
   private lastReportedWebGLActive: boolean | null = null
 
+  // The canopy moves much more slowly than the rain. Its textures and
+  // blur pyramid are reusable between updates, including on fast displays.
+  private lastCanopyFrame = -1
+  private lastCanopyDark = -1
   private elapsed = 0
   private darkBlend: number
   private dockedBlend: number
@@ -429,7 +435,7 @@ export class PaneRenderer {
   private advanceTransitions(dt: number, isDocked: boolean, reduced: boolean): boolean {
     if (!reduced) {
       if (!isDocked) {
-        this.elapsed += dt * 0.72
+        this.elapsed += dt * CANOPY_SPEED
       } else if (this.dockedBlend < 0.998) {
         this.elapsed += dt * 0.35 * (1 - this.dockedBlend)
       }
@@ -630,33 +636,7 @@ export class PaneRenderer {
     this.needsNormalBake = true
   }
 
-  private renderFrame(gl: WebGL2RenderingContext, gpu: GPUResources): boolean {
-    const aspect = this.cssW / Math.max(1, this.cssH)
-
-    // Bake slopes, height, and curvature once per size.
-    if (this.needsNormalBake) {
-      this.needsNormalBake = false
-      gpu.normalRT.bind()
-      gpu.normalProg.use()
-      gl.uniform1f(gpu.normalProg.uniforms.uAspect, aspect)
-      gl.drawArrays(gl.TRIANGLES, 0, 3)
-    }
-
-    // Re-rasterize & upload embedded conservatory glass typography only on text/size/font changes
-    if (this.needsTextUpload && this.pixelW > 0 && this.pixelH > 0) {
-      this.needsTextUpload = false
-      this.lineBreaks = paintBasinHeadlineCanvas(
-        this.textCanvas,
-        this.pixelW,
-        this.pixelH,
-        this.cssW,
-        this.cssH,
-        this.headline,
-        this.mode.compact,
-      )
-      uploadTextTexture(gl, gpu.textTex, this.textCanvas)
-    }
-
+  private renderCanopy(gl: WebGL2RenderingContext, gpu: GPUResources, aspect: number) {
     // The forest sits behind the leaves at the maximum optical depth.
     gpu.sceneRT.bind()
     gpu.sceneProg.use()
@@ -687,6 +667,42 @@ export class PaneRenderer {
 
       srcTex = tier.v.texture
       srcW = tier.v.width
+    }
+  }
+
+  private renderFrame(gl: WebGL2RenderingContext, gpu: GPUResources): boolean {
+    const aspect = this.cssW / Math.max(1, this.cssH)
+
+    // Bake slopes, height, and curvature once per size.
+    const resized = this.needsNormalBake
+    if (resized) {
+      this.needsNormalBake = false
+      gpu.normalRT.bind()
+      gpu.normalProg.use()
+      gl.uniform1f(gpu.normalProg.uniforms.uAspect, aspect)
+      gl.drawArrays(gl.TRIANGLES, 0, 3)
+    }
+
+    // Re-rasterize & upload embedded conservatory glass typography only on text/size/font changes
+    if (this.needsTextUpload && this.pixelW > 0 && this.pixelH > 0) {
+      this.needsTextUpload = false
+      this.lineBreaks = paintBasinHeadlineCanvas(
+        this.textCanvas,
+        this.pixelW,
+        this.pixelH,
+        this.cssW,
+        this.cssH,
+        this.headline,
+        this.mode.compact,
+      )
+      uploadTextTexture(gl, gpu.textTex, this.textCanvas)
+    }
+
+    const canopyFrame = Math.floor(this.elapsed / CANOPY_INTERVAL)
+    if (resized || this.lastCanopyDark !== this.darkBlend || canopyFrame !== this.lastCanopyFrame) {
+      this.renderCanopy(gl, gpu, aspect)
+      this.lastCanopyFrame = canopyFrame
+      this.lastCanopyDark = this.darkBlend
     }
 
     // Build the rain surface before lighting and refracting the pane.

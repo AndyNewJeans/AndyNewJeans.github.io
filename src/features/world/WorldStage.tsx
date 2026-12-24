@@ -1,3 +1,4 @@
+import { prefersReducedMotion } from '@/platform'
 import { useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react'
 import type { RoomId } from '@/domain'
 import {
@@ -12,7 +13,6 @@ import { GlassBasin } from './GlassBasin'
 import type { WorldStageProps } from './types'
 import { useWorldInteractions } from './useWorldInteractions'
 import {
-  readInitialReducedMotion,
   readInitialViewport,
   useWorldLifecycle,
 } from './useWorldLifecycle'
@@ -32,7 +32,7 @@ export function WorldStage({
 }: WorldStageProps) {
   const [engine] = useState(() => {
     const initial = readInitialViewport()
-    const initialReducedMotion = readInitialReducedMotion()
+    const initialReducedMotion = prefersReducedMotion()
     return {
       sim: new WorldSimulation(initial.w, initial.h, {
         initialRoom: activeRoom,

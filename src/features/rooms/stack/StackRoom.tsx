@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useReducer, useRef } from 'react'
+import { useMediaQuery } from '@/platform'
 import {
   GITHUB_HANDLE,
   GITHUB_URL,
@@ -21,249 +22,99 @@ export interface StackRoomProps {
   readonly headingRef?: (el: HTMLHeadingElement | null) => void
 }
 
-function isWidePreviewViewport(): boolean {
-  return (
-    typeof window !== 'undefined' &&
-    typeof window.matchMedia === 'function' &&
-    window.matchMedia(PREVIEW_MEDIA_QUERY).matches
-  )
-}
+type Interaction =
+  | { mode: 'idle' }
+  | { mode: 'hover' | 'focus' | 'modal'; id: StackCategoryId }
 
-function isFocusVisible(element: HTMLElement): boolean {
-  try {
-    return element.matches(':focus-visible')
-  } catch {
-    return false
+type Action =
+  | { type: 'hover'; id: StackCategoryId | null }
+  | { type: 'focus' | 'blur' | 'open'; id: StackCategoryId }
+  | { type: 'dismiss' }
+
+const idle: Interaction = { mode: 'idle' }
+
+function interact(state: Interaction, action: Action): Interaction {
+  if (action.type === 'dismiss') return idle
+  if (state.mode === 'modal') return state
+
+  switch (action.type) {
+    case 'open':
+      return { mode: 'modal', id: action.id }
+    case 'focus':
+      return { mode: 'focus', id: action.id }
+    case 'blur':
+      return state.mode === 'focus' && state.id === action.id ? idle : state
+    case 'hover':
+      if (state.mode === 'focus') return state
+      return action.id ? { mode: 'hover', id: action.id } : idle
   }
 }
 
 export function StackRoom({ active, lang, content, headingRef }: StackRoomProps) {
-  const [prevActive, setPrevActive] = useState(active)
-  const [modalCategoryId, setModalCategoryId] = useState<StackCategoryId | null>(null)
-  const [focusCategoryId, setFocusCategoryId] = useState<StackCategoryId | null>(null)
-  const [hoverCategoryId, setHoverCategoryId] = useState<StackCategoryId | null>(null)
+  const wide = useMediaQuery(active ? PREVIEW_MEDIA_QUERY : null)
+  const [state, dispatch] = useReducer(interact, idle)
+  const timer = useRef<number | undefined>(undefined)
+  const dialogRef = useRef<HTMLDialogElement>(null)
+  const trigger = useRef<HTMLButtonElement | null>(null)
+  const restoringFocus = useRef(false)
+  const preview = state.mode === 'focus' || state.mode === 'hover'
+  const activePreviewId = preview ? state.id : null
+  const modalCategory = state.mode === 'modal'
+    ? content.categories.find(cat => cat.id === state.id)
+    : null
 
-  if (prevActive !== active) {
-    setPrevActive(active)
-    if (!active) {
-      setModalCategoryId(null)
-      setFocusCategoryId(null)
-      setHoverCategoryId(null)
-    }
+  if ((!active && state.mode !== 'idle') || (!wide && preview)) {
+    dispatch({ type: 'dismiss' })
   }
 
-  const hoverOpenTimerRef = useRef<number | null>(null)
-  const hoverCloseTimerRef = useRef<number | null>(null)
-  const activeRef = useRef(active)
-  const modalOpenRef = useRef(false)
-  const focusCategoryRef = useRef<StackCategoryId | null>(null)
-  const restoringFocusRef = useRef(false)
-  const triggerButtonRef = useRef<HTMLButtonElement | null>(null)
-  const dialogRef = useRef<HTMLDialogElement>(null)
+  function scheduleHover(id: StackCategoryId | null) {
+    if (!active || !wide || state.mode === 'modal' || state.mode === 'focus') return
+    window.clearTimeout(timer.current)
+    timer.current = window.setTimeout(
+      () => dispatch({ type: 'hover', id }),
+      id === null ? HOVER_CLOSE_DELAY_MS : HOVER_OPEN_DELAY_MS,
+    )
+  }
 
-  const cancelHoverOpen = useCallback(() => {
-    if (hoverOpenTimerRef.current !== null) {
-      window.clearTimeout(hoverOpenTimerRef.current)
-      hoverOpenTimerRef.current = null
-    }
-  }, [])
+  useLayoutEffect(() => {
+    if (!active || !wide) return
+    return () => window.clearTimeout(timer.current)
+  }, [active, wide])
 
-  const cancelHoverClose = useCallback(() => {
-    if (hoverCloseTimerRef.current !== null) {
-      window.clearTimeout(hoverCloseTimerRef.current)
-      hoverCloseTimerRef.current = null
-    }
-  }, [])
-
-  const cancelHoverTimers = useCallback(() => {
-    cancelHoverOpen()
-    cancelHoverClose()
-  }, [cancelHoverClose, cancelHoverOpen])
-
-  const dismissPreview = useCallback(() => {
-    cancelHoverTimers()
-    focusCategoryRef.current = null
-    setFocusCategoryId(null)
-    setHoverCategoryId(null)
-  }, [cancelHoverTimers])
-
-  const restoreTriggerFocus = useCallback(() => {
-    const trigger = triggerButtonRef.current
-    triggerButtonRef.current = null
-    if (
-      activeRef.current &&
-      trigger &&
-      trigger.isConnected &&
-      document.activeElement !== trigger
-    ) {
-      restoringFocusRef.current = true
-      try {
-        trigger.focus({ preventScroll: true })
-      } finally {
-        restoringFocusRef.current = false
-      }
-    }
-  }, [])
-
-  const finalizeModalClose = useCallback(() => {
-    restoreTriggerFocus()
-    modalOpenRef.current = false
-    setModalCategoryId(null)
-  }, [restoreTriggerFocus])
-
-  const closeModal = useCallback(() => {
-    const el = dialogRef.current
-    if (el?.open) {
-      el.close()
-    }
-    finalizeModalClose()
-  }, [finalizeModalClose])
-
-  const openModal = useCallback(
-    (categoryId: StackCategoryId, trigger: HTMLButtonElement) => {
-      if (!activeRef.current) return
-      cancelHoverTimers()
-      focusCategoryRef.current = null
-      setFocusCategoryId(null)
-      setHoverCategoryId(null)
-      triggerButtonRef.current = trigger
-      modalOpenRef.current = true
-      setModalCategoryId(categoryId)
-    },
-    [cancelHoverTimers],
-  )
-
-  const handleMouseEnter = useCallback(
-    (categoryId: StackCategoryId) => {
-      if (!activeRef.current || modalOpenRef.current || !isWidePreviewViewport()) return
-      cancelHoverClose()
-      cancelHoverOpen()
-      hoverOpenTimerRef.current = window.setTimeout(() => {
-        hoverOpenTimerRef.current = null
-        if (!activeRef.current || modalOpenRef.current || !isWidePreviewViewport()) return
-        setHoverCategoryId(categoryId)
-      }, HOVER_OPEN_DELAY_MS)
-    },
-    [cancelHoverClose, cancelHoverOpen],
-  )
-
-  const handleMouseLeave = useCallback(() => {
-    cancelHoverOpen()
-    if (!activeRef.current || modalOpenRef.current) return
-    if (focusCategoryRef.current !== null) {
-      cancelHoverClose()
-      setHoverCategoryId(null)
+  useLayoutEffect(() => {
+    const dialog = dialogRef.current
+    if (!dialog) return
+    if (modalCategory) {
+      if (!dialog.open) dialog.showModal()
       return
     }
-    cancelHoverClose()
-    // Keep the row stable while crossing the gap to a neighboring tile.
-    hoverCloseTimerRef.current = window.setTimeout(() => {
-      hoverCloseTimerRef.current = null
-      setHoverCategoryId(null)
-    }, HOVER_CLOSE_DELAY_MS)
-  }, [cancelHoverClose, cancelHoverOpen])
 
-  const handleKeyboardFocus = useCallback(
-    (categoryId: StackCategoryId) => {
-      if (
-        restoringFocusRef.current ||
-        !activeRef.current ||
-        modalOpenRef.current ||
-        !isWidePreviewViewport()
-      ) {
-        return
+    // Native dismissal and the close button share the same focus restoration.
+    const button = trigger.current
+    trigger.current = null
+    restoringFocus.current = true
+    try {
+      if (dialog.open) dialog.close()
+      if (active && button?.isConnected && document.activeElement !== button) {
+        button.focus({ preventScroll: true })
       }
-      cancelHoverTimers()
-      setHoverCategoryId(null)
-      focusCategoryRef.current = categoryId
-      setFocusCategoryId(categoryId)
-    },
-    [cancelHoverTimers],
-  )
-
-  const handleKeyboardBlur = useCallback((categoryId: StackCategoryId) => {
-    if (focusCategoryRef.current === categoryId) {
-      focusCategoryRef.current = null
-      setFocusCategoryId(null)
+    } finally {
+      restoringFocus.current = false
     }
-  }, [])
-
-  // Sync external refs, timers, and dialog state when leaving the room.
-  useEffect(() => {
-    activeRef.current = active
-    if (!active) {
-      cancelHoverTimers()
-      focusCategoryRef.current = null
-      triggerButtonRef.current = null
-      modalOpenRef.current = false
-      if (dialogRef.current?.open) {
-        dialogRef.current.close()
-      }
-    }
-  }, [active, cancelHoverTimers])
+  }, [active, modalCategory])
 
   useEffect(() => {
-    return () => {
-      cancelHoverTimers()
-    }
-  }, [cancelHoverTimers])
-
-  // Clear preview whenever viewport drops below the desktop preview breakpoint.
-  useEffect(() => {
-    if (!active) return
-    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return
-    const wide = window.matchMedia(PREVIEW_MEDIA_QUERY)
-    const handleViewportChange = (event: MediaQueryListEvent) => {
-      const matches = typeof event.matches === 'boolean' ? event.matches : wide.matches
-      if (!matches) {
-        dismissPreview()
-      }
-    }
-    wide.addEventListener('change', handleViewportChange)
-    return () => {
-      wide.removeEventListener('change', handleViewportChange)
-    }
-  }, [active, dismissPreview])
-
-  const modalCategory =
-    modalCategoryId === null
-      ? null
-      : (content.categories.find((cat) => cat.id === modalCategoryId) ?? null)
-
-  const activePreviewId: StackCategoryId | null = modalCategory
-    ? null
-    : (focusCategoryId ?? hoverCategoryId)
-
-  // Dismiss modal or active preview on Escape without triggering the page-level Home shortcut.
-  useEffect(() => {
-    if (!active || (!modalCategory && !activePreviewId)) return
+    if (!active || state.mode === 'idle') return
     function handleEscape(event: KeyboardEvent) {
-      if (event.key !== 'Escape' || event.metaKey || event.ctrlKey || event.altKey) {
-        return
-      }
+      if (event.key !== 'Escape' || event.metaKey || event.ctrlKey || event.altKey) return
       event.preventDefault()
       event.stopPropagation()
-      if (modalOpenRef.current) {
-        closeModal()
-      } else {
-        dismissPreview()
-      }
+      window.clearTimeout(timer.current)
+      dispatch({ type: 'dismiss' })
     }
     document.addEventListener('keydown', handleEscape)
     return () => document.removeEventListener('keydown', handleEscape)
-  }, [active, modalCategory, activePreviewId, closeModal, dismissPreview])
-
-  useEffect(() => {
-    const el = dialogRef.current
-    if (!el) return
-    if (active && modalCategory) {
-      if (!el.open) {
-        el.showModal()
-      }
-    } else if (el.open) {
-      el.close()
-    }
-  }, [active, modalCategory])
+  }, [active, state.mode])
 
   const cards = content.categories.map((cat) => (
     <button
@@ -274,19 +125,23 @@ export function StackRoom({ active, lang, content, headingRef }: StackRoomProps)
       aria-label={t(cat.title, lang)}
       aria-haspopup="dialog"
       onPointerEnter={(event) => {
-        if (event.pointerType === 'mouse') handleMouseEnter(cat.id)
+        if (event.pointerType === 'mouse') scheduleHover(cat.id)
       }}
       onPointerLeave={(event) => {
-        if (event.pointerType === 'mouse') handleMouseLeave()
+        if (event.pointerType === 'mouse') scheduleHover(null)
       }}
       onFocus={(event) => {
-        if (isFocusVisible(event.currentTarget)) {
-          handleKeyboardFocus(cat.id)
-        }
+        if (!active || !wide || restoringFocus.current) return
+        if (!event.currentTarget.matches(':focus-visible')) return
+        window.clearTimeout(timer.current)
+        dispatch({ type: 'focus', id: cat.id })
       }}
-      onBlur={() => handleKeyboardBlur(cat.id)}
-      onClick={(event) => {
-        openModal(cat.id, event.currentTarget)
+      onBlur={() => dispatch({ type: 'blur', id: cat.id })}
+      onClick={event => {
+        if (!active) return
+        window.clearTimeout(timer.current)
+        trigger.current = event.currentTarget
+        dispatch({ type: 'open', id: cat.id })
       }}
     >
       <img
@@ -340,15 +195,8 @@ export function StackRoom({ active, lang, content, headingRef }: StackRoomProps)
         className="stack-details"
         aria-labelledby="tool-title"
         closedby="any"
-        onClose={finalizeModalClose}
-        onKeyDown={(event) => {
-          // Escape dismisses this detail view before the page-level Home shortcut.
-          if (event.key !== 'Escape' || event.metaKey || event.ctrlKey || event.altKey) {
-            return
-          }
-          event.preventDefault()
-          event.stopPropagation()
-          closeModal()
+        onClose={event => {
+          if (state.mode === 'modal' && !event.currentTarget.open) dispatch({ type: 'dismiss' })
         }}
       >
         {modalCategory && (
@@ -357,7 +205,7 @@ export function StackRoom({ active, lang, content, headingRef }: StackRoomProps)
               className="stack-close"
               type="button"
               aria-label={t(STACK_COPY.close, lang)}
-              onClick={closeModal}
+              onClick={() => dispatch({ type: 'dismiss' })}
             >
               <svg
                 viewBox="0 0 20 20"

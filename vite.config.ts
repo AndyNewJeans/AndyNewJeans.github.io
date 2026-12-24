@@ -7,14 +7,6 @@ import { fileURLToPath, URL } from 'node:url'
 import { defineConfig, type Plugin } from 'vite'
 import { buildBootInlineScript } from './src/platform/bootConfig.ts'
 
-const GLASS_CORE_FILES = [
-  'src/components/liquid-glass/engine.ts',
-  'src/components/liquid-glass/dom-snapshot.ts',
-  'src/components/liquid-glass/glass-layer.tsx',
-  'src/components/liquid-glass/glass-lens.tsx',
-  'src/components/liquid-glass/glass-tabs.tsx',
-] as const
-
 const CSP_PLACEHOLDER = '<!-- @csp-meta -->'
 const BOOT_PLACEHOLDER = '<!-- @boot-script -->'
 const NOT_FOUND_ZH_TITLE = '404 — 页面未找到 · Andy'
@@ -117,9 +109,6 @@ function resolveManualChunk(id: string): string | undefined {
   }
   if (normalized.includes('/node_modules/@ui-sdk/') && !normalized.includes('/toast')) {
     return 'vendor-ui-sdk'
-  }
-  if (GLASS_CORE_FILES.some((file) => normalized.endsWith(file))) {
-    return 'glass-core'
   }
   return undefined
 }

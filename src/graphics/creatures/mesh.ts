@@ -49,10 +49,20 @@ function spline(path: Knot[], t: number): Knot {
 const EYE = 5
 export const FACE = 6
 
+interface SurfaceSpec {
+  color: number
+  glass: number
+  rows: number
+  sides: number
+  sample: Surface
+  pattern: number
+}
+
 export class Sculpture {
-  readonly vertices: number[] = []
-  readonly indices: number[] = []
-  readonly parts: { joint: Joint; start: number; count: number }[] = []
+  private readonly surfaces: SurfaceSpec[] = []
+  private readonly parts: { joint: Joint; start: number; count: number }[] = []
+  private vertexCount = 0
+  private indexCount = 0
   joint: Joint = 'body'
 
   private surface(
@@ -63,39 +73,56 @@ export class Sculpture {
     sample: Surface,
     pattern = 0,
   ) {
-    const start = this.indices.length
-    const rgb = [color >> 16, (color >> 8) & 255, color & 255].map((n) => n / 255)
+    this.surfaces.push({ color, glass, rows, sides, sample, pattern })
+    this.vertexCount += (rows + 1) * (sides + 1)
+    const count = 6 * rows * sides
+    const last = this.parts.at(-1)
+    if (last && last.joint === this.joint) last.count += count
+    else this.parts.push({ joint: this.joint, start: this.indexCount, count })
+    this.indexCount += count
+  }
+
+  // Count the rings first so each mesh uses exactly two transferable buffers.
+  bake() {
+    const vertices = new Float32Array(this.vertexCount * 13)
+    const indices = new Uint32Array(this.indexCount)
+    let vertex = 0
+    let cell = 0
     const eps = 0.0001
-    for (let y = 0; y <= rows; y++) {
-      const v = Math.max(eps, Math.min(1 - eps, y / rows))
-      for (let x = 0; x <= sides; x++) {
-        const u = x / sides
-        const a = subtract(sample(u + eps, v), sample(u - eps, v))
-        const b = subtract(sample(u, v + eps), sample(u, v - eps))
-        const index = this.vertices.length / 13
-        this.vertices.push(
-          ...sample(u, v),
-          ...normal(a, b),
-          ...rgb,
-          glass,
-          cos(2 * PI * u) * sin(PI * v),
-          -cos(PI * v),
-          pattern,
-        )
-        if (x && y) {
-          const prev = index - sides - 1
-          this.indices.push(prev - 1, prev, index, prev - 1, index, index - 1)
+    for (const { color, glass, rows, sides, sample, pattern } of this.surfaces) {
+      const red = (color >> 16) / 255
+      const green = ((color >> 8) & 255) / 255
+      const blue = (color & 255) / 255
+      for (let y = 0; y <= rows; y++) {
+        const v = Math.max(eps, Math.min(1 - eps, y / rows))
+        const latitude = sin(PI * v)
+        const height = -cos(PI * v)
+        for (let x = 0; x <= sides; x++, vertex++) {
+          const u = x / sides
+          const a = subtract(sample(u + eps, v), sample(u - eps, v))
+          const b = subtract(sample(u, v + eps), sample(u, v - eps))
+          const [px, py, pz] = sample(u, v)
+          const [nx, ny, nz] = normal(a, b)
+          vertices.set([
+            px, py, pz, nx, ny, nz, red, green, blue, glass,
+            cos(2 * PI * u) * latitude, height, pattern,
+          ], vertex * 13)
+          if (x && y) {
+            const prev = vertex - sides - 1
+            indices.set([prev - 1, prev, vertex, prev - 1, vertex, vertex - 1], cell)
+            cell += 6
+          }
         }
       }
     }
-    const last = this.parts.at(-1)
-    if (last && last.joint === this.joint) last.count = this.indices.length - last.start
-    else this.parts.push({ joint: this.joint, start, count: this.indices.length - start })
+    return { vertices, indices, parts: this.parts }
   }
 
   bead(color: number, center: Point, radii: Point, angle = 0, glass = 0.4, pattern = 0, power = 1) {
     const [rx, ry, rz] = radii
     const [x, y, z] = center
+    const ca = cos(angle)
+    const sa = sin(angle)
     const shape = (s: number) => (power === 1 ? s : Math.sign(s) * Math.abs(s) ** power)
     const detail = Math.max(...radii) > 10 ? 32 : 12
     this.surface(
@@ -107,8 +134,8 @@ export class Sculpture {
         const dx = rx * shape(cos(2 * PI * u) * sin(PI * v))
         const dy = -ry * shape(cos(PI * v))
         return [
-          x + dx * cos(angle) - dy * sin(angle),
-          y + dy * cos(angle) + dx * sin(angle),
+          x + dx * ca - dy * sa,
+          y + dy * ca + dx * sa,
           z - rz * shape(sin(2 * PI * u) * sin(PI * v)),
         ]
       },
@@ -119,6 +146,8 @@ export class Sculpture {
   // A shallow glass cap follows the slope of the face. Its local XY coordinates
   // also anchor the iris and eyelids as the head turns.
   eye(center: Point, size: [number, number], slope: [number, number], angle = 0) {
+    const ca = cos(angle)
+    const sa = sin(angle)
     this.surface(
       0x160f0c,
       0,
@@ -127,8 +156,8 @@ export class Sculpture {
       (u, v) => {
         const x = size[0] * cos(2 * PI * u) * sin(PI * v)
         const y = -size[1] * cos(PI * v)
-        const dx = x * cos(angle) - y * sin(angle)
-        const dy = x * sin(angle) + y * cos(angle)
+        const dx = x * ca - y * sa
+        const dy = x * sa + y * ca
         const depth = -size[0] * 0.5 * sin(2 * PI * u) * sin(PI * v)
         return [center[0] + dx, center[1] + dy, center[2] + dx * slope[0] + dy * slope[1] + depth]
       },

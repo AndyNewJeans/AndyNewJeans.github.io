@@ -271,6 +271,50 @@ describe('platform preferences (useTheme & useLang)', () => {
     expect(mql.removeEventListener).toHaveBeenCalledTimes(1)
   })
 
+  it('syncs cross-tab preferences independently and resets both when storage is cleared', () => {
+    installMatchMediaMock(false)
+    vi.stubGlobal('navigator', { languages: ['en'] })
+    window.history.replaceState(null, '', '/?lang=zh')
+    const { result, unmount } = renderHook(() => ({ theme: useTheme(), lang: useLang() }))
+
+    localStorage.setItem(THEME_STORAGE_KEY, 'dark')
+    act(() => { window.dispatchEvent(new StorageEvent('storage', { key: THEME_STORAGE_KEY })) })
+    expect(result.current.theme.resolvedTheme).toBe('dark')
+    expect(result.current.lang.lang).toBe('zh')
+
+    localStorage.setItem(LANG_STORAGE_KEY, 'en')
+    act(() => { window.dispatchEvent(new StorageEvent('storage', { key: LANG_STORAGE_KEY })) })
+    expect(result.current.lang.lang).toBe('en')
+    expect(result.current.theme.resolvedTheme).toBe('dark')
+
+    localStorage.clear()
+    act(() => { window.dispatchEvent(new StorageEvent('storage', { key: null })) })
+    expect(result.current.theme.preference).toBe('system')
+    expect(result.current.theme.resolvedTheme).toBe('light')
+    expect(result.current.lang.preference).toBe('system')
+    expect(result.current.lang.lang).toBe('en')
+    unmount()
+  })
+
+  it('keeps explicit choices in memory when browser storage is unavailable', () => {
+    installMatchMediaMock(false)
+    vi.stubGlobal('localStorage', {
+      getItem() { throw new Error('unavailable') },
+      setItem() { throw new Error('unavailable') },
+      removeItem() { throw new Error('unavailable') },
+    })
+    const { result, unmount } = renderHook(() => ({ theme: useTheme(), lang: useLang() }))
+    act(() => {
+      result.current.theme.toggleTheme()
+      result.current.lang.setLang('zh')
+    })
+    expect(document.documentElement.dataset.theme).toBe('dark')
+    expect(document.documentElement.dataset.lang).toBe('zh')
+    act(() => result.current.theme.toggleTheme())
+    expect(result.current.theme.preference).toBe('system')
+    unmount()
+  })
+
   it('does not clobber localStorage on first visit or ?lang= query override, only on explicit setLang', () => {
     vi.stubGlobal('navigator', { languages: ['en-US'], language: 'en-US' })
     window.history.replaceState(null, '', '/?lang=zh')

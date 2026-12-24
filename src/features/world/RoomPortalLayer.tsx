@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, type ReactNode } from 'react'
+import { memo, useCallback, useState, type ReactNode } from 'react'
 import { ROOM_IDS, ROOM_REGISTRY, t, type Lang, type RoomId } from '@/domain'
 import type { RoomRenderProps } from './types'
 
@@ -12,63 +12,48 @@ export interface RoomPortalLayerProps {
   readonly renderRoom: (props: RoomRenderProps) => ReactNode
 }
 
-export function RoomPortalLayer({
-  activeRoom,
-  settledRoom,
+interface RoomSlotProps extends Omit<RoomPortalLayerProps, 'activeRoom' | 'settledRoom'> {
+  id: RoomId
+  active: boolean
+  settled: boolean
+}
+
+// The camera needs all five anchors at startup. Mount the room contents on
+// first visit and keep them through outgoing slides and subsequent visits.
+const RoomSlot = memo(function RoomSlot({
+  id,
+  active,
+  settled,
   lang,
   onSelectRoom,
   setRoomRef,
   setHeadingRef,
   renderRoom,
-}: RoomPortalLayerProps) {
-  const sectionRefs = useRef<Map<RoomId, HTMLElement | null>>(new Map())
-
-  const headingCallbacks = useMemo(() => {
-    const map = {} as Record<RoomId, (el: HTMLHeadingElement | null) => void>
-    for (const id of ROOM_IDS) {
-      map[id] = (el) => setHeadingRef(id, el)
-    }
-    return map
-  }, [setHeadingRef])
-
-  useEffect(() => {
-    for (const id of ROOM_IDS) {
-      const el = sectionRefs.current.get(id)
-      if (el) {
-        el.inert = activeRoom !== id
-      }
-    }
-  }, [activeRoom])
-
-  return (
-    <>
-      {ROOM_IDS.map((id) => {
-        const roomMeta = ROOM_REGISTRY[id]
-        const isActive = activeRoom === id
-        const isSettled = settledRoom === id
-        return (
-          <section
-            key={id}
-            ref={(el) => {
-              sectionRefs.current.set(id, el)
-              setRoomRef(id, el)
-            }}
-            className={`room side-${roomMeta.side} ${isActive ? 'active' : ''} ${isSettled ? 'settled' : ''}`}
-            data-room-id={id}
-            aria-hidden={!isActive}
-            aria-label={t(roomMeta.label, lang)}
-          >
-            {renderRoom({
-              room: id,
-              active: isActive,
-              settled: isSettled,
-              lang,
-              headingRef: headingCallbacks[id],
-              onSelectRoom,
-            })}
-          </section>
-        )
-      })}
-    </>
+}: RoomSlotProps) {
+  const [visited, setVisited] = useState(active)
+  if (active && !visited) setVisited(true)
+  const roomRef = useCallback((el: HTMLElement | null) => setRoomRef(id, el), [id, setRoomRef])
+  const headingRef = useCallback(
+    (el: HTMLHeadingElement | null) => setHeadingRef(id, el),
+    [id, setHeadingRef],
   )
+  const room = ROOM_REGISTRY[id]
+  return (
+    <section
+      ref={roomRef}
+      inert={!active}
+      className={`room side-${room.side} ${active ? 'active' : ''} ${settled ? 'settled' : ''}`}
+      data-room-id={id}
+      aria-hidden={!active}
+      aria-label={t(room.label, lang)}
+    >
+      {visited && renderRoom({ room: id, active, settled, lang, headingRef, onSelectRoom })}
+    </section>
+  )
+})
+
+export function RoomPortalLayer({ activeRoom, settledRoom, ...props }: RoomPortalLayerProps) {
+  return ROOM_IDS.map((id) => (
+    <RoomSlot key={id} id={id} active={activeRoom === id} settled={settledRoom === id} {...props} />
+  ))
 }

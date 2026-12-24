@@ -76,8 +76,8 @@ export function GlassCreature({
     let opening = eyeOpening(id, settings.current.night, settings.current.engaged)
     let angularSpeed = 0
     let lastPaint = -1
-    let lastX = 0
-    let lastY = 0
+    let ready = false
+    let wasMoving = false
     const unregister = scheduler.register({
       id: 'creature:' + id,
       phase: 'toys',
@@ -88,9 +88,10 @@ export function GlassCreature({
         const active = over || dragging
         const ease = 1 - Math.exp(-response[id] * dt)
         const pointer = pointerRef.current
-        const tracking = pointer.inside && emitter
+        const tracking = id === 'about' && pointer.inside && emitter
         const x = tracking ? pointer.nx - emitter.nx : 0
         const y = tracking ? pointer.ny - emitter.ny : 0
+        const look = tracking ? Math.tanh((y + 0.57 * x) * 4) : 0
         const target = eyeOpening(id, dark, active)
         const changingEyes = Math.abs(target - opening) > 0.002
         opening = changingEyes ? opening + (target - opening) * (1 - Math.exp(-15 * dt)) : target
@@ -100,21 +101,29 @@ export function GlassCreature({
           pose.active > 0.002 ||
           Math.abs(vx) + Math.abs(vy) > 1 ||
           Math.abs(angularSpeed) > 0.03 ||
-          Math.abs(x - lastX) + Math.abs(y - lastY) > 0.002
+          Math.abs(pose.pitch) + Math.abs(pose.roll) > 0.002 ||
+          Math.abs(look - pose.look) > 0.002
         pose.active += ((active ? 1 : 0) - pose.active) * ease
-        pose.look += (Math.tanh((y + 0.57 * x) * 4) - pose.look) * ease
+        pose.look += (look - pose.look) * ease
         pose.roll += (0.24 * Math.tanh(vx / 720) - pose.roll) * ease
         pose.pitch += (-0.18 * Math.tanh(vy / 720) - pose.pitch) * ease
         angularSpeed += (110 * (pose.roll * 1.6 - pose.swing) - 9 * angularSpeed) * dt
         pose.swing += angularSpeed * dt
         pose.time += dt * (dark && !active ? 0.38 : 1)
+        // Resting bee and ladybird poses have no time-dependent joints.
         const idleInterval = dark ? 0.15 : 0.08
-        if (!moving && pose.night === dark && elapsed - lastPaint < idleInterval) return false
+        const resting = ready && !moving && !wasMoving && pose.night === dark
+        wasMoving = moving
+        if (resting) {
+          if (id === 'ai-rag' || id === 'analytics' || elapsed - lastPaint < idleInterval) return false
+        }
         pose.night = dark
         lastPaint = elapsed
-        lastX = x
-        lastY = y
-        canvas.dataset.ready = String(studio.draw(ctx, pose, opening))
+        const painted = studio.draw(ctx, pose, opening)
+        if (painted !== ready) {
+          ready = painted
+          canvas.dataset.ready = String(ready)
+        }
         return moving
       },
     })

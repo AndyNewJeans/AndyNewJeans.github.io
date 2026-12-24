@@ -87,6 +87,7 @@ function computeBasinTextLayout(
   compact: boolean,
 ): {
   readonly lines: readonly TextLineLayout[]
+  readonly blockWidth: number
   readonly blockHeight: number
   readonly centerYOffset: number
 } {
@@ -169,6 +170,7 @@ function computeBasinTextLayout(
 
   return {
     lines,
+    blockWidth: refBlockW * scale,
     blockHeight: refBlockH * scale,
     // Centered on desktop; lifted slightly on compact mobile above the lower items
     centerYOffset: compactLayout ? -Math.min(62, cssH * 0.075) : landscape ? -16 : -6,
@@ -178,7 +180,7 @@ function computeBasinTextLayout(
 /**
  * Rasterizes the basin center headline + subtitle into a crisp high-DPI alpha mask
  * (R = 255 for headline, R = 218 for subtitle, A = coverage) for WebGL2 glass refraction.
- * Return the three possible line breaks in bottom-up texture coordinates.
+ * Line breaks are normalized to the full pane so the entry timing stays the same.
  */
 export function paintBasinHeadlineCanvas(
   canvas: HTMLCanvasElement,
@@ -188,26 +190,36 @@ export function paintBasinHeadlineCanvas(
   cssH: number,
   spec: BasinHeadlineSpec,
   compact = false,
-): [number, number, number] {
+) {
   const breaks: [number, number, number] = [-1, -1, -1]
-  if (canvas.width !== pixelW) canvas.width = pixelW
-  if (canvas.height !== pixelH) canvas.height = pixelH
-
   const ctx = canvas.getContext('2d')
   if (!ctx) return breaks
-
-  ctx.setTransform(1, 0, 0, 1, 0, 0)
-  ctx.clearRect(0, 0, pixelW, pixelH)
-  if (!spec.title && !spec.subtitle) return breaks
+  if (!spec.title && !spec.subtitle) {
+    canvas.width = canvas.height = 1
+    return breaks
+  }
 
   const scaleX = pixelW / Math.max(1, cssW)
   const scaleY = pixelH / Math.max(1, cssH)
+  const layout = computeBasinTextLayout(ctx, cssW, cssH, spec, compact)
+
+  // Crop identical whole-pixel margins on opposite sides. This keeps the
+  // original sampling grid even for odd pane sizes and fractional DPRs.
+  // Leave space for glyph overhang, refraction, shadow and four filter pixels.
+  const margin = 12 + cssH * 0.008 + 4 / Math.min(scaleX, scaleY)
+  const insetX = Math.max(0, Math.floor((cssW / 2 - layout.blockWidth / 2 - margin) * scaleX))
+  const insetY = Math.max(0, Math.floor(
+    (cssH / 2 - layout.blockHeight / 2 - Math.abs(layout.centerYOffset) - margin) * scaleY,
+  ))
+  const width = pixelW - 2 * insetX
+  const height = pixelH - 2 * insetY
+  if (canvas.width !== width) canvas.width = width
+  if (canvas.height !== height) canvas.height = height
+  ctx.clearRect(0, 0, width, height)
   ctx.save()
-  ctx.scale(scaleX, scaleY)
+  ctx.setTransform(scaleX, 0, 0, scaleY, -insetX, -insetY)
   ctx.textAlign = 'center'
   ctx.textBaseline = 'alphabetic'
-
-  const layout = computeBasinTextLayout(ctx, cssW, cssH, spec, compact)
   const topY = cssH * 0.5 + layout.centerYOffset - layout.blockHeight * 0.5
   const centerX = cssW * 0.5
 

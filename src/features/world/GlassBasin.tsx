@@ -1,5 +1,4 @@
 import {
-  useEffect,
   useMemo,
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
@@ -105,33 +104,6 @@ export function GlassBasin({
 }: GlassBasinProps) {
   const isDocked = activeRoom !== null
 
-  useEffect(() => {
-    if (headlineRef.current) {
-      headlineRef.current.inert = isDocked
-    }
-  }, [headlineRef, isDocked])
-
-  useEffect(() => {
-    const shell = basinWrapRef.current
-    if (!shell) return
-
-    const onClick = (event: MouseEvent) => {
-      if ((event.target as Element).closest('.glass-block-item, button')) return
-      if (isDocked) onGoHome()
-    }
-    const onDblClick = (event: MouseEvent) => {
-      if ((event.target as Element).closest('.glass-block-item, button')) return
-      if (!isDocked) onDoubleClickBasin()
-    }
-
-    shell.addEventListener('click', onClick)
-    shell.addEventListener('dblclick', onDblClick)
-    return () => {
-      shell.removeEventListener('click', onClick)
-      shell.removeEventListener('dblclick', onDblClick)
-    }
-  }, [basinWrapRef, isDocked, onGoHome, onDoubleClickBasin])
-
   const previewRoom =
     !isDocked && !draggingId && hoveredRoom ? ROOM_REGISTRY[hoveredRoom] : null
 
@@ -149,6 +121,11 @@ export function GlassBasin({
     <div
       ref={basinWrapRef}
       className={`optical-basin-shell ${isDocked ? 'is-docked' : 'is-home'}`}
+      onDoubleClick={event => {
+        if (!isDocked && !(event.target as Element).closest('.glass-block-item, button')) {
+          onDoubleClickBasin()
+        }
+      }}
       onPointerEnter={onBasinPointerEnter}
       onPointerMove={onBasinPointerMove}
       onPointerLeave={onBasinPointerLeave}

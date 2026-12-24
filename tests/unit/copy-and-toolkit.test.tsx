@@ -766,6 +766,19 @@ describe('D2 · StackRoom explicit toolkit interaction model', () => {
     expect(frontend.classList.contains('is-preview')).toBe(false)
   })
 
+  it('discards pending hover when the room is closed and quickly reopened', () => {
+    vi.useFakeTimers()
+    stubMatchMedia(true)
+    const content = ROOM_REGISTRY.stack.content
+    const { rerender } = render(<StackRoom active lang="en" content={content} />)
+    const frontend = screen.getByRole('button', { name: 'Frontend' })
+    dispatchPointerEvent(frontend, 'pointerenter', 'mouse')
+    rerender(<StackRoom active={false} lang="en" content={content} />)
+    rerender(<StackRoom active lang="en" content={content} />)
+    act(() => { vi.advanceTimersByTime(200) })
+    expect(frontend.classList.contains('is-preview')).toBe(false)
+  })
+
   it('clears preview and cancels pending hover when viewport drops below 701px', () => {
     vi.useFakeTimers()
     const media = stubMatchMedia(true)

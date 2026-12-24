@@ -8,7 +8,7 @@ import {
   type ProjectRoomId,
 } from '@/domain'
 import { Specimen } from '@/features/specimens'
-import type { RailGeometry } from '../hooks/useCaseStudyRail'
+import type { RailGeometry } from '../hooks/railGeometry'
 
 export interface CaseStudyRailProps {
   readonly projectId: ProjectRoomId

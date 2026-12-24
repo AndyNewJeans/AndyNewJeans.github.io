@@ -42,7 +42,7 @@ float highlight(float ndh, float ndv, float ndl, float roughness) {
 }
 
 vec4 sampleFrostedText(vec2 uv, float frostPx) {
-  vec2 texel = frostPx / max(uResolution, vec2(1.0));
+  vec2 texel = frostPx / vec2(textureSize(uText, 0));
   vec4 c = texture(uText, clamp(uv, vec2(0.001), vec2(0.999)));
   vec4 s1 = texture(uText, clamp(uv + vec2(texel.x, texel.y * 0.5), vec2(0.001), vec2(0.999)));
   vec4 s2 = texture(uText, clamp(uv + vec2(-texel.x, -texel.y * 0.5), vec2(0.001), vec2(0.999)));
@@ -77,8 +77,11 @@ void main() {
     reveal = smoothstep(start, start + 0.41, uTextEntry.w);
   }
   float inkAlpha = uTextAlpha * reveal;
-  // Ease the distortion over the etched lettering without leaving a dry patch.
-  float ink = texture(uText, uv).a * inkAlpha;
+  // Skip the eleven lettering and shadow samples outside the measured mask.
+  vec2 maskScale = uResolution / vec2(textureSize(uText, 0));
+  vec2 maskPos = (uv - 0.5) * maskScale;
+  bool nearText = inkAlpha > 0.0 && all(lessThanEqual(abs(maskPos), vec2(0.5)));
+  float ink = nearText ? texture(uText, maskPos + 0.5).a * inkAlpha : 0.0;
   rain *= 1.0 - 0.72 * ink;
   float drop = rain.r;
   float wet = max(0.95 * drop, 0.84 * rain.a);
@@ -132,12 +135,12 @@ void main() {
 
   // Etched lettering sits just behind the hammered surface.
   float textMask = 0.0;
-  if (uTextAlpha > 0.002) {
+  if (nearText && uTextAlpha > 0.002) {
     vec2 textRefract = grain * (0.0031 * effRefract) / metric + deflection * drop * 1.15 / uSize;
-    vec2 textUv = uv + textRefract;
+    vec2 textUv = maskPos + 0.5 + textRefract * maskScale;
 
     // Soft transmitted shadow cast slightly down-right by the upper-left conservatory light
-    vec2 shadowUv = textUv + vec2(-0.0026 / aspect, 0.0038);
+    vec2 shadowUv = textUv + vec2(-0.0026 / aspect, 0.0038) * maskScale;
     float shadowMask = sampleFrostedText(shadowUv, 3.4).a * inkAlpha;
     vec3 shadowTint = mix(vec3(0.03, 0.09, 0.05), vec3(0.02, 0.04, 0.08), uDark);
     transmitted = mix(transmitted, shadowTint, shadowMask * mix(0.32, 0.40, uDark));

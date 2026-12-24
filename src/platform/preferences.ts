@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useState } from 'react'
+import { useMediaQuery } from './media'
 import type { Lang } from '@/domain'
 import {
   LANG_STORAGE_KEY,
@@ -11,27 +12,50 @@ export type ThemePreference = 'system' | 'light' | 'dark'
 export type ResolvedTheme = 'light' | 'dark'
 export type LangPreference = 'system' | Lang
 
-function getSystemTheme(): ResolvedTheme {
-  if (typeof window === 'undefined' || !window.matchMedia) return 'light'
-  return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
-}
-
-function readStoredThemePreference(): ThemePreference {
-  if (typeof window === 'undefined') return 'system'
+function readPreference<T extends string>(key: string, choices: readonly T[]): T | 'system' {
   try {
-    const raw = window.localStorage.getItem(THEME_STORAGE_KEY)
-    if (raw === 'light' || raw === 'dark') return raw
+    const stored = window.localStorage.getItem(key)
+    return choices.find(value => value === stored) ?? 'system'
   } catch {
-    // Ignore storage failures in restricted environments.
+    return 'system'
   }
-  return 'system'
 }
 
-function resolveTheme(
-  preference: ThemePreference,
-  systemTheme: ResolvedTheme = getSystemTheme(),
-): ResolvedTheme {
-  return preference === 'system' ? systemTheme : preference
+const THEMES = ['light', 'dark'] as const
+const LANGUAGES = ['en', 'zh'] as const
+
+// A tab keeps its local choice even if the browser refuses storage access.
+// A query override applies only until the next local or cross-tab choice.
+function usePreference<T extends string>(
+  key: string,
+  choices: readonly T[],
+  initialOverride?: () => T | null,
+) {
+  const [preference, setPreference] = useState(() => readPreference(key, choices))
+  const [override, setOverride] = useState<T | null>(initialOverride ?? null)
+
+  useEffect(() => {
+    function sync(event: StorageEvent) {
+      if (event.key !== key && event.key !== null) return
+      setOverride(null)
+      setPreference(readPreference(key, choices))
+    }
+    window.addEventListener('storage', sync)
+    return () => window.removeEventListener('storage', sync)
+  }, [key, choices])
+
+  const select = useCallback((value: T | 'system') => {
+    try {
+      if (value === 'system') window.localStorage.removeItem(key)
+      else window.localStorage.setItem(key, value)
+    } catch {
+      // The in-memory preference remains usable in restricted browsers.
+    }
+    setOverride(null)
+    setPreference(value)
+  }, [key])
+
+  return { preference, override, select }
 }
 
 function applyThemeToDocument(
@@ -66,80 +90,20 @@ export interface ThemeState {
 }
 
 export function useTheme(): ThemeState {
-  const [preference, setPreference] = useState<ThemePreference>(() =>
-    readStoredThemePreference(),
-  )
-  const [systemTheme, setSystemTheme] = useState<ResolvedTheme>(() =>
-    getSystemTheme(),
-  )
+  const { preference, select } = usePreference(THEME_STORAGE_KEY, THEMES)
+  const systemTheme = useMediaQuery('(prefers-color-scheme: dark)') ? 'dark' : 'light'
+  const resolvedTheme = preference === 'system' ? systemTheme : preference
 
-  const resolvedTheme = resolveTheme(preference, systemTheme)
-
-  const prefRef = useRef(preference)
-  const systemRef = useRef(systemTheme)
-
-  useEffect(() => {
-    prefRef.current = preference
-    systemRef.current = systemTheme
+  useLayoutEffect(() => {
     applyThemeToDocument(preference, resolvedTheme)
-  }, [preference, systemTheme, resolvedTheme])
-
-  // Single mount subscription for OS color-scheme changes & cross-tab storage sync
-  useEffect(() => {
-    const media = window.matchMedia('(prefers-color-scheme: dark)')
-
-    const handleMediaChange = (event: MediaQueryListEvent) => {
-      const nextSystem: ResolvedTheme = event.matches ? 'dark' : 'light'
-      systemRef.current = nextSystem
-      setSystemTheme(nextSystem)
-      applyThemeToDocument(prefRef.current, resolveTheme(prefRef.current, nextSystem))
-    }
-
-    const handleStorage = (event: StorageEvent) => {
-      if (event.key !== THEME_STORAGE_KEY && event.key !== null) return
-      const nextPref = readStoredThemePreference()
-      prefRef.current = nextPref
-      setPreference(nextPref)
-      applyThemeToDocument(nextPref, resolveTheme(nextPref, systemRef.current))
-    }
-
-    media.addEventListener('change', handleMediaChange)
-    window.addEventListener('storage', handleStorage)
-
-    return () => {
-      media.removeEventListener('change', handleMediaChange)
-      window.removeEventListener('storage', handleStorage)
-    }
-  }, [])
-
-  const setThemePreference = useCallback((next: ThemePreference) => {
-    try {
-      if (next === 'system') {
-        window.localStorage.removeItem(THEME_STORAGE_KEY)
-      } else {
-        window.localStorage.setItem(THEME_STORAGE_KEY, next)
-      }
-    } catch {
-      // Theme still applies in-memory if storage is blocked.
-    }
-    prefRef.current = next
-    setPreference(next)
-    applyThemeToDocument(next, resolveTheme(next, systemRef.current))
-  }, [])
+  }, [preference, resolvedTheme])
 
   const toggleTheme = useCallback(() => {
-    const currentResolved = resolveTheme(prefRef.current, systemRef.current)
-    const target: ResolvedTheme = currentResolved === 'dark' ? 'light' : 'dark'
-    const nextPref: ThemePreference = target === systemRef.current ? 'system' : target
-    setThemePreference(nextPref)
-  }, [setThemePreference])
+    const target = resolvedTheme === 'dark' ? 'light' : 'dark'
+    select(target === systemTheme ? 'system' : target)
+  }, [resolvedTheme, systemTheme, select])
 
-  return {
-    preference,
-    resolvedTheme,
-    setThemePreference,
-    toggleTheme,
-  }
+  return { preference, resolvedTheme, setThemePreference: select, toggleTheme }
 }
 
 function readQueryLang(search?: string): Lang | null {
@@ -147,17 +111,6 @@ function readQueryLang(search?: string): Lang | null {
     search ?? (typeof window !== 'undefined' ? window.location.search : '')
   const match = /[?&]lang=(zh|en)\b/.exec(target)
   return match ? (match[1] as Lang) : null
-}
-
-function readStoredLangPreference(): LangPreference {
-  if (typeof window === 'undefined') return 'system'
-  try {
-    const raw = window.localStorage.getItem(LANG_STORAGE_KEY)
-    if (raw === 'en' || raw === 'zh') return raw
-  } catch {
-    // Ignore storage failures in restricted environments.
-  }
-  return 'system'
 }
 
 function detectBrowserLang(): Lang {
@@ -169,15 +122,6 @@ function detectBrowserLang(): Lang {
     if (/^en\b/.test(lower)) return 'en'
   }
   return 'en'
-}
-
-function resolveLang(
-  preference: LangPreference,
-  queryOverride: Lang | null,
-  browserLang: Lang = detectBrowserLang(),
-): Lang {
-  if (queryOverride !== null) return queryOverride
-  return preference === 'system' ? browserLang : preference
 }
 
 function applyLangToDocument(lang: Lang): void {
@@ -194,58 +138,14 @@ export interface LangState {
 }
 
 export function useLang(): LangState {
-  const [preference, setPreference] = useState<LangPreference>(() =>
-    readStoredLangPreference(),
-  )
-  const [queryOverride, setQueryOverride] = useState<Lang | null>(() =>
-    readQueryLang(),
-  )
-  const [browserLang] = useState<Lang>(() => detectBrowserLang())
+  const { preference, override, select } = usePreference(LANG_STORAGE_KEY, LANGUAGES, readQueryLang)
+  const [browserLang] = useState(detectBrowserLang)
+  const lang = override ?? (preference === 'system' ? browserLang : preference)
 
-  const lang = resolveLang(preference, queryOverride, browserLang)
-
-  // Sync DOM attributes only — never clobber localStorage on mount or ?lang= override.
-  useEffect(() => {
+  useLayoutEffect(() => {
     applyLangToDocument(lang)
   }, [lang])
 
-  useEffect(() => {
-    const handleStorage = (event: StorageEvent) => {
-      if (event.key !== LANG_STORAGE_KEY && event.key !== null) return
-      const nextPref = readStoredLangPreference()
-      setPreference(nextPref)
-      setQueryOverride(null)
-    }
-
-    window.addEventListener('storage', handleStorage)
-    return () => window.removeEventListener('storage', handleStorage)
-  }, [])
-
-  const setLang = useCallback((next: Lang) => {
-    try {
-      window.localStorage.setItem(LANG_STORAGE_KEY, next)
-    } catch {
-      // Language still applies in-memory if storage is blocked.
-    }
-    setQueryOverride(null)
-    setPreference(next)
-    applyLangToDocument(next)
-  }, [])
-
-  const resetLangPreference = useCallback(() => {
-    try {
-      window.localStorage.removeItem(LANG_STORAGE_KEY)
-    } catch {
-      // Ignore storage failures.
-    }
-    setQueryOverride(null)
-    setPreference('system')
-  }, [])
-
-  return {
-    preference,
-    lang,
-    setLang,
-    resetLangPreference,
-  }
+  const resetLangPreference = useCallback(() => select('system'), [select])
+  return { preference, lang, setLang: select, resetLangPreference }
 }

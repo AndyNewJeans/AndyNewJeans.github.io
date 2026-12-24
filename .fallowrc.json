@@ -2,7 +2,7 @@
   "$schema": "https://raw.githubusercontent.com/fallow-rs/fallow/main/schema.json",
   "minimumVersion": "3.54.0",
   "ignorePatterns": ["src/components/liquid-glass/**"],
-  "ignoreDependencies": ["@ui-sdk/core", "@ui-sdk/react"],
+  "ignoreDependencies": ["@ui-sdk/core"],
   "ignoreExportsUsedInFile": true,
   "rules": {
     "unused-files": "error",

@@ -68,8 +68,11 @@ export function applyWorldFrame(
     const item = refs.items[rs.id]
     if (item) {
       item.style.transform = `translate3d(${rs.renderX.toFixed(2)}px, ${rs.renderY.toFixed(2)}px, 0) translate(-50%, -50%)`
-      item.dataset.overCenter = rs.overCenter ? 'true' : 'false'
-      item.dataset.docked = rs.docked ? 'true' : 'false'
+      // Dataset assignments notify observers even if the value hasn't changed.
+      const overCenter = String(rs.overCenter)
+      const docked = String(rs.docked)
+      if (item.dataset.overCenter !== overCenter) item.dataset.overCenter = overCenter
+      if (item.dataset.docked !== docked) item.dataset.docked = docked
     }
 
     const lens = refs.lenses[rs.id]

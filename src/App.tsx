@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef } from 'react'
 import {
   GlassCopyAction,
   GlassNotifications,
@@ -14,39 +14,22 @@ import {
   UI_COPY,
   t,
   type CopyTargetKind,
-  type RoomId,
 } from '@/domain'
-import { COMPACT_MEDIA_QUERY, isCompactViewport } from '@/engine'
+import { COMPACT_MEDIA_QUERY } from '@/engine'
 import { ChromeControls } from '@/features/chrome'
 import { RoomShell } from '@/features/rooms'
 import { Specimen } from '@/features/specimens'
 import { WorldStage, type WorldStageHandle } from '@/features/world'
+import type { RoomRenderProps } from '@/features/world/types'
 import { GlassCreature } from '@/adapters/GlassCreature'
 import { GlassPane } from '@/graphics/pane'
-import { useLang, useRoomRouter, useTheme } from '@/platform'
-
-function useIsCompactViewport(): boolean {
-  const [compact, setCompact] = useState(() =>
-    typeof window !== 'undefined' ? isCompactViewport(window.innerWidth) : false,
-  )
-
-  useEffect(() => {
-    if (typeof window === 'undefined' || !window.matchMedia) return
-    const media = window.matchMedia(COMPACT_MEDIA_QUERY)
-    const sync = () => setCompact(media.matches)
-    sync()
-    media.addEventListener('change', sync)
-    return () => media.removeEventListener('change', sync)
-  }, [])
-
-  return compact
-}
+import { useLang, useRoomRouter, useTheme, useMediaQuery } from '@/platform'
 
 export default function App() {
   const { lang, setLang } = useLang()
   const { resolvedTheme, toggleTheme } = useTheme()
   const { activeRoom, selectRoom, goHome } = useRoomRouter()
-  const compact = useIsCompactViewport()
+  const compact = useMediaQuery(COMPACT_MEDIA_QUERY)
 
   const stageRef = useRef<WorldStageHandle | null>(null)
   const prevMeasureKeyRef = useRef(`${resolvedTheme}:${lang}`)
@@ -57,6 +40,8 @@ export default function App() {
       document.title = t(UI_COPY.siteTitle, lang)
       return
     }
+    const fonts = document.getElementById('room-fonts')
+    if (fonts && !fonts.hasAttribute('href')) fonts.setAttribute('href', fonts.dataset.href!)
     const roomDef = ROOM_REGISTRY[activeRoom]
     document.title = `${t(roomDef.label, lang)} · ${t(UI_COPY.siteTitle, lang)}`
   }, [activeRoom, lang])
@@ -91,11 +76,16 @@ export default function App() {
     [lang],
   )
 
-  const handleSelectRoom = useCallback(
-    (room: RoomId) => {
-      selectRoom(room)
-    },
-    [selectRoom],
+  const renderRoom = useCallback(
+    (props: RoomRenderProps) => (
+      <RoomShell
+        {...props}
+        renderCopyAction={(copyProps) => <GlassCopyAction {...copyProps} />}
+        onCopySuccess={handleCopySuccess}
+        onCopyError={handleCopyError}
+      />
+    ),
+    [handleCopySuccess, handleCopyError],
   )
 
   const chromeBackdrop =
@@ -125,21 +115,14 @@ export default function App() {
         lang={lang}
         resolvedTheme={resolvedTheme}
         activeRoom={activeRoom}
-        onSelectRoom={handleSelectRoom}
+        onSelectRoom={selectRoom}
         onGoHome={goHome}
         renderPane={(props) => <GlassPane {...props} />}
         renderCreature={(props) => <GlassCreature {...props} />}
         renderSpecimen={(id, className) => (
           <Specimen id={id} {...(className !== undefined ? { className } : {})} />
         )}
-        renderRoom={(props) => (
-          <RoomShell
-            {...props}
-            renderCopyAction={(copyProps) => <GlassCopyAction {...copyProps} />}
-            onCopySuccess={handleCopySuccess}
-            onCopyError={handleCopyError}
-          />
-        )}
+        renderRoom={renderRoom}
       />
 
       <GlassNotifications side="top" align={compact ? 'center' : 'end'} offset={62} />

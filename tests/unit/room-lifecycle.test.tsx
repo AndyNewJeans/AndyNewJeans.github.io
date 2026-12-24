@@ -11,7 +11,8 @@ import {
   type RoomId,
 } from '@/domain'
 import { CaseStudyRoom, RoomShell, useCaseStudyRail } from '@/features/rooms'
-import { ROOM_EXIT_HOLD_MS, useScrollReveal } from '@/features/rooms/hooks/useScrollReveal'
+import { ROOM_EXIT_HOLD_MS } from '@/features/roomMotion'
+import { useScrollReveal } from '@/features/rooms/hooks/useScrollReveal'
 
 class FakeResizeObserver {
   static instances: FakeResizeObserver[] = []

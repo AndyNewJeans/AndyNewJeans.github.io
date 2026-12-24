@@ -7,8 +7,8 @@ const DIST_INDEX_HTML = join(DIST_DIR, 'index.html')
 const DIST_ASSETS_DIR = join(DIST_DIR, 'assets')
 
 const BUDGETS = {
-  entryJsRawKb: Number(process.env.BUDGET_ENTRY_JS_RAW_KB ?? 580),
-  entryJsGzipKb: Number(process.env.BUDGET_ENTRY_JS_GZIP_KB ?? 195),
+  entryJsRawKb: Number(process.env.BUDGET_ENTRY_JS_RAW_KB ?? 485),
+  entryJsGzipKb: Number(process.env.BUDGET_ENTRY_JS_GZIP_KB ?? 165),
   cssRawKb: Number(process.env.BUDGET_CSS_RAW_KB ?? 110),
   maxJsChunkRawKb: Number(process.env.BUDGET_MAX_JS_CHUNK_RAW_KB ?? 300),
   totalRawKb: Number(process.env.BUDGET_TOTAL_RAW_KB ?? 760),

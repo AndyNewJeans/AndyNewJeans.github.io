@@ -487,6 +487,34 @@ describe('WebGL2 context & RenderTarget safety', () => {
 })
 
 describe('PaneRenderer unified GPU lifetime & fallback', () => {
+  it('reuses the canopy between rain frames and refreshes immediately on resize and theme changes', () => {
+    const harness = createFakeGL()
+    const { gl } = harness
+    const canvas = document.createElement('canvas')
+    const { presentCtx } = installCanvasMocks(canvas, harness)
+    const renderer = new PaneRenderer(canvas)
+    renderer.resize(800, 600, 1)
+    const step = (frame: number) => renderer.stepAndRender(
+      { ...SAMPLE_FRAME, now: frame * 1000 / 60, elapsed: frame / 60 },
+      SAMPLE_INPUT,
+    )
+    for (let i = 1; i <= 60; i++) step(i)
+    expect(presentCtx.drawImage).toHaveBeenCalledTimes(60)
+    const canopyDraws = vi.mocked(gl.drawElementsInstanced).mock.calls.length
+    expect(canopyDraws).toBeGreaterThanOrEqual(20)
+    expect(canopyDraws).toBeLessThanOrEqual(21)
+
+    renderer.resize(900, 600, 1)
+    step(61)
+    expect(gl.drawElementsInstanced).toHaveBeenCalledTimes(canopyDraws + 1)
+    renderer.setMode({
+      isDark: true, compact: false, docked: false, reducedMotion: false, basinRadius: 26,
+    })
+    step(62)
+    expect(gl.drawElementsInstanced).toHaveBeenCalledTimes(canopyDraws + 2)
+    renderer.dispose()
+  })
+
   it('enables WebGL presentation only after the first valid frame blits and passes basinRadius/compact', () => {
     const harness = createFakeGL()
     const presentCanvas = document.createElement('canvas')
@@ -1010,6 +1038,19 @@ describe('basinTextTexture compact layout policy', () => {
     paintBasinHeadlineCanvas(canvas, cssW, cssH, cssW, cssH, headline, compact)
     return ctx.filledLines
   }
+
+  it('uploads only the central text region without shifting an odd-sized pane', () => {
+    const canvas = document.createElement('canvas')
+    const ctx = createFake2DContext()
+    vi.spyOn(canvas, 'getContext').mockReturnValue(ctx as unknown as RenderingContext)
+    paintBasinHeadlineCanvas(canvas, 2161, 1351, 1441, 901, headline)
+    expect(canvas.width * canvas.height).toBeLessThan(2161 * 1351 / 5)
+    expect(canvas.width % 2).toBe(1)
+    expect(canvas.height % 2).toBe(1)
+    expect(ctx.setTransform).toHaveBeenCalledWith(
+      2161 / 1441, 0, 0, 1351 / 901, (canvas.width - 2161) / 2, (canvas.height - 1351) / 2,
+    )
+  })
 
   it('keeps desktop layout at inner cssW = 828 (860px window) when compact is false vs compact layout at 859px', () => {
     const desktopAt860 = renderHeadline(828, 800, false)

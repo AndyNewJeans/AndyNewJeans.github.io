@@ -151,6 +151,9 @@ async function runPortfolioSmoke(page: Page, viewport: { width: number; height: 
   await verifyWiredGlassCanvasNonBlank(page)
   await expect(page.locator('.creature canvas[data-ready="true"]')).toHaveCount(5)
 
+  await expect(page.locator('.room .room-content')).toHaveCount(0)
+  await expect(page.locator('#room-fonts')).not.toHaveAttribute('href')
+
   // The visible glass, pointer area and toy coordinates share the full opening.
   const glass = page.locator('.glass-pane-canvas')
   const shell = page.locator('.optical-basin-shell')
@@ -180,8 +183,10 @@ async function runPortfolioSmoke(page: Page, viewport: { width: number; height: 
   await expect(page.locator('.stage-title')).toContainText("Hi, I'm Andy.")
 
   // 4. Open each of the 5 rooms and verify active room state
-  for (const roomId of ROOM_IDS) {
+  for (const [index, roomId] of ROOM_IDS.entries()) {
     await openRoomViaToy(page, roomId)
+    await expect(page.locator('.room .room-content')).toHaveCount(index + 1)
+    await expect(page.locator('#room-fonts')).toHaveAttribute('href', /fonts.googleapis.com/)
     const bounds = await glass.boundingBox()
     if (!bounds) throw new Error('Missing docked glass')
     if (viewport.width < 860 || roomId === 'about') {
@@ -210,6 +215,39 @@ test('desktop 1280x800 smoke: canvas, CSP, theme, lang, and all 5 rooms', async 
 
 test('mobile 390x844 smoke: canvas, CSP, theme, lang, and all 5 rooms', async ({ page }) => {
   await runPortfolioSmoke(page, { width: 390, height: 844 })
+})
+
+test('language keys and static toys work while the lens and meshes are loading', async ({ page }) => {
+  const loading = Promise.withResolvers<void>()
+  await page.route(/\/(glass-lens|mesh\.worker)-[^/]+\.js$/, async route => {
+    await loading.promise
+    await route.continue()
+  })
+  try {
+    await page.goto('/', { waitUntil: 'domcontentloaded' })
+    await expect(page.locator('.glass-pane-canvas')).toHaveAttribute('data-webgl-active', 'true')
+    await expect(page.locator('.creature img:visible')).toHaveCount(5)
+    await page.getByRole('radio', { name: 'EN' }).press('ArrowRight')
+    await expect(page.locator('html')).toHaveAttribute('data-lang', 'zh')
+  } finally {
+    loading.resolve()
+  }
+  await expect(page.locator('.chrome-lang-tabs canvas')).toBeAttached()
+  await expect(page.getByRole('radio', { name: '中' })).toBeFocused()
+  await expect(page.locator('.creature canvas[data-ready="true"]')).toHaveCount(5)
+  const mutations = await page.locator('#stage-nav').evaluate(async nav => {
+    let count = 0
+    const observer = new MutationObserver(records => { count += records.length })
+    observer.observe(nav, {
+      subtree: true, attributeFilter: ['data-docked', 'data-over-center', 'data-ready'],
+    })
+    for (let frame = 0; frame < 12; frame++) {
+      await new Promise(requestAnimationFrame)
+    }
+    observer.disconnect()
+    return count
+  })
+  expect(mutations).toBe(0)
 })
 
 test('a dark mobile refresh paints the basin while external room fonts are pending', async ({ page }) => {

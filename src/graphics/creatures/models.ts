@@ -226,5 +226,5 @@ const builders: Record<RoomId, (model: Sculpture) => void> = {
 export function sculpt(id: RoomId) {
   const model = new Sculpture()
   builders[id](model)
-  return model
+  return model.bake()
 }

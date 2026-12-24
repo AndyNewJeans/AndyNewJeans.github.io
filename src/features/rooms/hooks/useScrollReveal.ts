@@ -1,7 +1,6 @@
 import { useEffect, type RefObject } from 'react'
-
-/** Shared hold window matching `EXIT_SETTLE_HOLD_MS` so outgoing room visuals stay intact during slide-out. */
-export const ROOM_EXIT_HOLD_MS = 400
+import { prefersReducedMotion } from '@/platform'
+import { ROOM_EXIT_HOLD_MS } from '../../roomMotion'
 
 export interface UseScrollRevealOptions {
   readonly active: boolean
@@ -35,9 +34,7 @@ export function useScrollReveal(
 
     if (!settled) return
 
-    const reduced =
-      typeof window.matchMedia === 'function' &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    const reduced = prefersReducedMotion()
 
     if (reduced || typeof IntersectionObserver === 'undefined') {
       for (const node of nodes) {
