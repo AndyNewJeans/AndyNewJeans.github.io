@@ -28,7 +28,7 @@ import {
 
 describe('domain room registry & invariants', () => {
   it('derives canonical ROOM_IDS from single-source PROJECT_ROOM_IDS and enforces keyed ROOM_REGISTRY identity', () => {
-    expect(PROJECT_ROOM_IDS).toEqual(['agents', 'operations', 'telemetry'])
+    expect(PROJECT_ROOM_IDS).toEqual(['agents', 'operations', 'plotline'])
     expect(ROOM_IDS).toEqual(['about', ...PROJECT_ROOM_IDS, 'stack'])
 
     const registryKeys = Object.keys(ROOM_REGISTRY)
@@ -56,7 +56,7 @@ describe('domain room registry & invariants', () => {
     const stackRoom: StackRoomDef = getRoom('stack')
     const agentsRoom: ProjectRoomDef<'agents'> = getRoom('agents')
     const operationsRoom: ProjectRoomDef<'operations'> = getRoom('operations')
-    const telemetryRoom: ProjectRoomDef<'telemetry'> = getRoom('telemetry')
+    const plotlineRoom: ProjectRoomDef<'plotline'> = getRoom('plotline')
 
     expect(aboutRoom.id).toBe('about')
     expect(aboutRoom.kind).toBe('about')
@@ -86,20 +86,26 @@ describe('domain room registry & invariants', () => {
     const projectRooms: readonly [
       ProjectRoomDef<'agents'>,
       ProjectRoomDef<'operations'>,
-      ProjectRoomDef<'telemetry'>,
-    ] = [agentsRoom, operationsRoom, telemetryRoom]
+      ProjectRoomDef<'plotline'>,
+    ] = [agentsRoom, operationsRoom, plotlineRoom]
 
     for (const project of projectRooms) {
       expect(project.kind).toBe('project')
-      expect(project.content.built.length).toBeGreaterThan(0)
-      expect(project.content.craft.length).toBeGreaterThan(0)
+      if (project.id !== 'plotline') {
+        expect(project.content.built.length).toBeGreaterThan(0)
+        expect(project.content.craft.length).toBeGreaterThan(0)
+      }
       expect(project.content.stack.length).toBeGreaterThan(0)
       for (const lang of ['en', 'zh'] as const) {
-        expect(t(project.content.titleLead, lang).trim().length).toBeGreaterThan(0)
-        expect(t(project.content.titleAccent, lang).trim().length).toBeGreaterThan(0)
         expect(t(project.content.tagline, lang).trim().length).toBeGreaterThan(0)
         expect(t(project.content.thesis, lang).trim().length).toBeGreaterThan(0)
         expect(t(project.content.role, lang).trim().length).toBeGreaterThan(0)
+        if (project.id === 'plotline') {
+          expect(t(project.label, lang)).toBe('Plotline')
+          continue
+        }
+        expect(t(project.content.titleLead, lang).trim().length).toBeGreaterThan(0)
+        expect(t(project.content.titleAccent, lang).trim().length).toBeGreaterThan(0)
         expect(t(project.content.problem, lang).trim().length).toBeGreaterThan(0)
         expect(t(project.content.solution, lang).trim().length).toBeGreaterThan(0)
         for (const item of [...project.content.built, ...project.content.craft]) {
@@ -129,8 +135,7 @@ describe('domain room registry & invariants', () => {
       expect(project).toBeDefined()
       expect(project?.id).toBe(id)
       expect(project?.kind).toBe('project')
-      expect(project?.content.built.length).toBeGreaterThan(0)
-      expect(project?.content.craft.length).toBeGreaterThan(0)
+      expect(project).toBe(getRoom(id))
       expect(project?.content.stack.length).toBeGreaterThan(0)
     }
   })
@@ -138,8 +143,8 @@ describe('domain room registry & invariants', () => {
   it('cycles getNextRoomId cleanly across ROOM_IDS and wraps around', () => {
     expect(getNextRoomId('about')).toBe('agents')
     expect(getNextRoomId('agents')).toBe('operations')
-    expect(getNextRoomId('operations')).toBe('telemetry')
-    expect(getNextRoomId('telemetry')).toBe('stack')
+    expect(getNextRoomId('operations')).toBe('plotline')
+    expect(getNextRoomId('plotline')).toBe('stack')
     expect(getNextRoomId('stack')).toBe('about')
   })
 
@@ -156,8 +161,8 @@ describe('domain room registry & invariants', () => {
     expect(ROOM_REGISTRY['operations'].toy.driftPhase).toBeCloseTo(3.75, 10)
     expect(ROOM_REGISTRY['operations'].toy.driftSpeed).toBeCloseTo(0.56, 10)
 
-    expect(ROOM_REGISTRY.telemetry.toy.driftPhase).toBeCloseTo(4.9, 10)
-    expect(ROOM_REGISTRY.telemetry.toy.driftSpeed).toBeCloseTo(0.7, 10)
+    expect(ROOM_REGISTRY.plotline.toy.driftPhase).toBeCloseTo(4.9, 10)
+    expect(ROOM_REGISTRY.plotline.toy.driftSpeed).toBeCloseTo(0.7, 10)
 
     for (const room of ROOM_LIST) {
       for (const shape of [room.toy.wideShape, room.toy.compactShape]) {

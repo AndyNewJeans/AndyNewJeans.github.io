@@ -105,7 +105,7 @@ describe('platform router', () => {
     expect(parseRoomFromHash('#about')).toBe('about')
     expect(parseRoomFromHash('#agents')).toBe('agents')
     expect(parseRoomFromHash('#operations')).toBe('operations')
-    expect(parseRoomFromHash('#telemetry')).toBe('telemetry')
+    expect(parseRoomFromHash('#plotline')).toBe('plotline')
     expect(parseRoomFromHash('#stack')).toBe('stack')
     expect(parseRoomFromHash('stack')).toBe('stack')
     expect(parseRoomFromHash('')).toBeNull()
@@ -140,10 +140,10 @@ describe('platform router', () => {
     const { result } = renderHook(() => useRoomRouter())
 
     act(() => {
-      window.history.replaceState(null, '', '/#telemetry')
+      window.history.replaceState(null, '', '/#plotline')
       window.dispatchEvent(new PopStateEvent('popstate'))
     })
-    expect(result.current.activeRoom).toBe('telemetry')
+    expect(result.current.activeRoom).toBe('plotline')
 
     act(() => {
       window.history.replaceState(null, '', '/#about')

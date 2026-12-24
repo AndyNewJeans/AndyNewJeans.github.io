@@ -6,7 +6,6 @@ export function parseRoomFromHash(hash: string): RoomId | null {
   // Bookmarks from the previous portfolio still open the corresponding room.
   if (candidate === 'ai-rag') return 'agents'
   if (candidate === 'order-flow') return 'operations'
-  if (candidate === 'analytics') return 'telemetry'
   return isRoomId(candidate) ? candidate : null
 }
 

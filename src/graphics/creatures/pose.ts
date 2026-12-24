@@ -39,7 +39,7 @@ export function articulation(joint: Joint, pose: Pose): Transform | null {
     case 'left':
     case 'right': {
       const side = joint === 'left' ? -1 : 1
-      if (id === 'telemetry')
+      if (id === 'plotline')
         return [
           [-16, -13, 6],
           [0, -side * a * 0.36, -side * a * 0.34],

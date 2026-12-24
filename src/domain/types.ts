@@ -29,17 +29,20 @@ export interface ProjectHighlight {
   readonly rest: BilingualText
 }
 
-export interface ProjectContent {
-  readonly titleLead: BilingualText
-  readonly titleAccent: BilingualText
+export interface ProjectSummary {
   readonly tagline: BilingualText
   readonly thesis: BilingualText
   readonly role: BilingualText
+  readonly stack: readonly string[]
+}
+
+export interface ProjectContent extends ProjectSummary {
+  readonly titleLead: BilingualText
+  readonly titleAccent: BilingualText
   readonly problem: BilingualText
   readonly solution: BilingualText
   readonly built: readonly ProjectHighlight[]
   readonly craft: readonly ProjectHighlight[]
-  readonly stack: readonly string[]
 }
 
 export interface AboutContent {
@@ -61,7 +64,14 @@ export interface StackContent {
   readonly categories: readonly StackCategory[]
 }
 
-export type CaseSectionId = 'overview' | 'problem' | 'details'
+export type CaseSectionId =
+  | 'overview'
+  | 'problem'
+  | 'details'
+  | 'explore'
+  | 'builder'
+  | 'models'
+  | 'alerts'
 
 export interface CaseSectionSpec {
   readonly id: CaseSectionId

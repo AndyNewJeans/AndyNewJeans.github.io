@@ -649,7 +649,7 @@ describe('CaseStudyRoom & useCaseStudyRail active-only lifetime (C1)', () => {
         sections: CASE_SECTIONS,
         active,
         lang: 'en',
-        roomId: 'telemetry',
+        roomId: 'plotline',
       })
       api = {
         activeSection: rail.activeSection,
@@ -879,8 +879,13 @@ describe('RoomShell typed content dispatch & lifecycle semantics (C1 + C2)', () 
           />,
         )
         expect(screen.getByText(t(projectDef.content.tagline, lang))).toBeTruthy()
-        expect(screen.getByText(t(projectDef.content.problem, lang))).toBeTruthy()
-        expect(screen.getByText(t(projectDef.content.solution, lang))).toBeTruthy()
+        if (projectDef.id === 'plotline') {
+          expect(screen.getByRole('heading', { name: 'Plotline', level: 1 })).toBeTruthy()
+          expect(screen.getByText(t(projectDef.content.thesis, lang))).toBeTruthy()
+        } else {
+          expect(screen.getByText(t(projectDef.content.problem, lang))).toBeTruthy()
+          expect(screen.getByText(t(projectDef.content.solution, lang))).toBeTruthy()
+        }
         unmountProject()
       }
     }

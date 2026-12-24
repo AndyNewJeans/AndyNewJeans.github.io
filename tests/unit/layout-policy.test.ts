@@ -6,6 +6,7 @@ import {
   COMPACT_MEDIA_QUERY,
   computeMetrics,
   computeRoomRects,
+  getCameraTarget,
   getToyShape,
   isCompactViewport,
 } from '@/engine'
@@ -38,7 +39,18 @@ describe('single layout policy (E1)', () => {
       expect(rects859[id]).toEqual(rects859.about)
     }
     expect(rects860['agents']).not.toEqual(rects860.about)
-    expect(rects860.telemetry.left).toBeGreaterThan(0)
+    expect(rects860.plotline.left).toBeGreaterThan(0)
+  })
+
+  it.each([[568, 320], [844, 390]])('fits rooms between the header and dock at %i × %i', (width, height) => {
+    const metrics = computeMetrics(width, height)
+    const rects = computeRoomRects(metrics)
+    for (const id of ROOM_IDS) {
+      const [, cameraY] = getCameraTarget(id, metrics)
+      const top = rects[id].top + cameraY
+      expect(top).toBe(metrics.topChrome)
+      expect(top + rects[id].height).toBe(height - metrics.dockH - metrics.rimGap)
+    }
   })
 
   it('handles phone portrait/landscape rotation while keeping consistent basinRadius in DOM layout', () => {

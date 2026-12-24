@@ -78,7 +78,7 @@ describe('engine layout math', () => {
     expect(getCameraTarget('stack', wide)).toEqual([640, 112 - 694 * 0.5 - 18])
     expect(getCameraTarget('agents', wide)).toEqual([1280 - 133 + 1248 * 0.5, 400])
     expect(getCameraTarget('operations', wide)).toEqual(getCameraTarget('agents', wide))
-    expect(getCameraTarget('telemetry', wide)).toEqual([133 - 1248 * 0.5, 400])
+    expect(getCameraTarget('plotline', wide)).toEqual([133 - 1248 * 0.5, 400])
 
     const compact = computeMetrics(390, 844)
     const expectedTop: [number, number] = [195, 844 - 82 + 766 * 0.5 - 16]
@@ -110,7 +110,7 @@ describe('engine layout math', () => {
       wide.basinH - wide.dockH * 0.5,
     ])
     expect(getDockedPoint(2, 'agents', wide)).toEqual([wide.dockV * 0.5, wide.basinH * 0.5])
-    expect(getDockedPoint(2, 'telemetry', wide)).toEqual([
+    expect(getDockedPoint(2, 'plotline', wide)).toEqual([
       wide.basinW - wide.dockV * 0.5,
       wide.basinH * 0.5,
     ])
@@ -143,7 +143,7 @@ describe('engine layout math', () => {
       5,
     )
     expect(rects['operations']).toEqual(rects['agents'])
-    expect(rects.telemetry.left).toBeCloseTo(basin.left + basin.width + wide.rimGap, 5)
+    expect(rects.plotline.left).toBeCloseTo(basin.left + basin.width + wide.rimGap, 5)
 
     // Compact maps all rooms to top
     const compact = computeMetrics(390, 844)
@@ -644,7 +644,7 @@ describe('WorldStage & GlassBasin accessibility and DI integration', () => {
 
   it('hides DockPeekCard in compact mode and renders clamped preview in desktop mode', () => {
     const peek = {
-      id: 'telemetry' as const,
+      id: 'plotline' as const,
       x: 420,
       y: 260,
       basinLeft: 100,
@@ -682,7 +682,7 @@ describe('WorldStage & GlassBasin accessibility and DI integration', () => {
     expect(card).not.toBeNull()
     expect(card?.classList.contains('on')).toBe(true)
     expect(card?.dataset.side).toBe('top')
-    expect(card?.textContent).toContain('时序分析')
+    expect(card?.textContent).toContain('Plotline')
   })
 
   it.each([[1360,850],[390,844],[844,390],[320,658]])(

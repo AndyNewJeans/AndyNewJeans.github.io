@@ -219,7 +219,7 @@ const builders: Record<RoomId, (model: Sculpture) => void> = {
   about: gecko,
   agents: bee,
   operations: dragonfly,
-  telemetry: ladybird,
+  plotline: ladybird,
   stack: frog,
 }
 

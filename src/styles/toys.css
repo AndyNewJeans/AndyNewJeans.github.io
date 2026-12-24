@@ -74,7 +74,7 @@
     .toy-stack     { --from: 56% -46%;  --turn: 13deg;  --arrival: 310ms; }
     .toy-agents    { --from: -52% 56%;  --turn: -18deg; --arrival: 480ms; }
     .toy-operations { --from: 6% 78%;   --turn: 10deg;  --arrival: 650ms; }
-    .toy-telemetry { --from: 62% 48%;   --turn: 22deg;  --arrival: 390ms; }
+    .toy-plotline { --from: 62% 48%;   --turn: 22deg;  --arrival: 390ms; }
 
     .is-home .glass-block-lens:not(:active, :focus, :hover) .creature {
       --drift: 720ms cubic-bezier(.16, 1, .3, 1.08) var(--arrival);

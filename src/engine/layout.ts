@@ -214,7 +214,8 @@ export function computeRoomRects(m: LayoutMetrics): Record<RoomId, WorldRect> {
   for (const id of ROOM_IDS) {
     const side = getEffectiveRoomSide(id, m.compact)
     if (side === 'top') {
-      const height = Math.max(260, m.h - m.dockH - m.topChrome - m.rimGap)
+      // Content scrolls inside the space between the header and the dock.
+      const height = Math.max(1, m.h - m.dockH - m.topChrome - m.rimGap)
       rects[id] = {
         left: -m.w * 0.5,
         top: basinTop - m.rimGap - height,

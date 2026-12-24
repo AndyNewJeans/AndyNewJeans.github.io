@@ -25,7 +25,7 @@ const response: Record<RoomId, number> = {
   about: 10,
   agents: 18,
   operations: 15,
-  telemetry: 9,
+  plotline: 9,
   stack: 7,
 }
 
@@ -115,7 +115,7 @@ export function GlassCreature({
         const resting = ready && !moving && !wasMoving && pose.night === dark
         wasMoving = moving
         if (resting) {
-          if (id === 'agents' || id === 'telemetry' || elapsed - lastPaint < idleInterval) return false
+          if (id === 'agents' || id === 'plotline' || elapsed - lastPaint < idleInterval) return false
         }
         pose.night = dark
         lastPaint = elapsed

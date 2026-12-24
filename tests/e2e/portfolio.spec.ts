@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 
-const ROOM_IDS = ['about', 'agents', 'operations', 'telemetry', 'stack'] as const
+const ROOM_IDS = ['about', 'agents', 'operations', 'plotline', 'stack'] as const
 
 interface ErrorMonitor {
   readonly consoleErrors: string[]
@@ -193,7 +193,7 @@ async function runPortfolioSmoke(page: Page, viewport: { width: number; height: 
       expect(bounds.y + bounds.height).toBeGreaterThan(viewport.height)
     } else if (roomId === 'stack') {
       expect(bounds.y).toBeLessThan(0)
-    } else if (roomId === 'telemetry') {
+    } else if (roomId === 'plotline') {
       expect(bounds.x).toBeLessThan(0)
     } else {
       expect(bounds.x + bounds.width).toBeGreaterThan(viewport.width)

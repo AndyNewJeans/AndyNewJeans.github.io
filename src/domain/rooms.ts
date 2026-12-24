@@ -4,12 +4,13 @@ import type {
   AboutContent,
   BilingualText,
   ProjectContent,
+  ProjectSummary,
   RoomSide,
   StackContent,
   ToySpec,
 } from './types'
 
-export const PROJECT_ROOM_IDS = ['agents', 'operations', 'telemetry'] as const
+export const PROJECT_ROOM_IDS = ['agents', 'operations', 'plotline'] as const
 export type ProjectRoomId = (typeof PROJECT_ROOM_IDS)[number]
 
 // Canonical room order driving BOTH DOM focus/Tab order and docked strip slot order.
@@ -40,10 +41,11 @@ export interface StackRoomDef extends RoomDefBase<'stack', 'stack', 'bottom'> {
   readonly content: StackContent
 }
 
-export interface ProjectRoomDef<Id extends ProjectRoomId = ProjectRoomId>
-  extends RoomDefBase<Id, 'project', 'left' | 'right'> {
-  readonly content: ProjectContent
-}
+export type ProjectRoomDef<Id extends ProjectRoomId = ProjectRoomId> = {
+  [K in Id]: RoomDefBase<K, 'project', 'left' | 'right'> & {
+    readonly content: K extends 'plotline' ? ProjectSummary : ProjectContent
+  }
+}[Id]
 
 export type RoomDef = AboutRoomDef | StackRoomDef | ProjectRoomDef
 
@@ -253,16 +255,16 @@ export const ROOM_REGISTRY: RoomRegistry = {
       ],
     },
   },
-  telemetry: {
-    id: 'telemetry',
+  plotline: {
+    id: 'plotline',
     kind: 'project',
     side: 'right',
-    label: { en: 'Telemetry ML', zh: '时序分析' },
+    label: { en: 'Plotline', zh: 'Plotline' },
     previewSub: {
-      en: 'Forecast sensor readings and investigate anomalies with the evidence from each run.',
-      zh: '预测传感器读数，结合每次运行的记录排查异常。',
+      en: 'Forecast power demand and spot unusual sensor readings.',
+      zh: '预测用电需求，找出传感器读数中的异常。',
     },
-    accentHex: '#9C7838',
+    accentHex: '#08776F',
     toy: {
       wideShape: { w: 164, h: 164, radius: 26 },
       compactShape: { w: 100, h: 100, radius: 20 },
@@ -272,71 +274,16 @@ export const ROOM_REGISTRY: RoomRegistry = {
       driftSpeed: 0.7,
     },
     content: {
-      titleLead: { en: 'Time-Series ML &', zh: '时序机器学习与' },
-      titleAccent: { en: 'Telemetry Platform', zh: '遥测平台' },
       tagline: {
-        en: 'Turn raw sensor readings into forecasts and trace unusual readings back to the data.',
-        zh: '把原始传感器读数转化为预测，沿着分析记录追查异常。',
+        en: 'A local workspace for building engineers to forecast power demand and investigate unusual readings.',
+        zh: '为楼宇工程师打造的本地时序分析工具，用来预测用电需求、排查传感器异常。',
       },
+      role: { en: 'Full-stack developer', zh: '全栈开发' },
       thesis: {
-        en: 'I built two React and TypeScript interfaces backed by Python FastAPI. Creators prepare reusable analyses in /creator/. Users run them against their own tables in /user/.',
-        zh: '我用 React 和 TypeScript 开发了两个界面，后端使用 Python FastAPI。创建者在 /creator/ 配置可复用的分析，用户在 /user/ 选取数据表并运行分析。',
+        en: 'I built two views of the same project. In Creator, I can test each step before sharing an analysis. In User, an engineer can run it on a new dataset. Both views use types generated from FastAPI, which streams progress back as local workers run the models.',
+        zh: '我为同一个项目做了两个视图。在 Creator 里，我可以逐步验证分析流程，再把它分享出去。工程师在 User 里换一份数据就能重跑。两个视图共用由 FastAPI 生成的接口类型，本地任务运行时，后端会实时推送进度。',
       },
-      role: { en: 'Full-Stack', zh: '全栈开发' },
-      problem: {
-        en: 'A spike on a chart raises two questions. What range was expected, and which readings led to the alert?',
-        zh: '图表上出现尖峰时，需要弄清两件事。预期范围是多少？哪些读数触发了警报？',
-      },
-      solution: {
-        en: 'Show the prediction interval alongside the readings and keep the evidence from each analysis run.',
-        zh: '把预测区间和实际读数放在一起展示，并保留每次分析的依据。',
-      },
-      built: [
-        {
-          lead: { en: 'Telemetry import', zh: '导入遥测数据' },
-          rest: {
-            en: 'Import timestamped readings and prepare tables for analysis.',
-            zh: '导入带有时间戳的读数，整理成可供分析的数据表。',
-          },
-        },
-        {
-          lead: { en: 'Forecasting', zh: '时序预测' },
-          rest: {
-            en: 'Each forecast includes a prediction interval so users can see the range of likely values.',
-            zh: '预测结果包含预测区间，让用户看到读数可能落在什么范围。',
-          },
-        },
-        {
-          lead: { en: 'Anomaly detection', zh: '异常检测' },
-          rest: {
-            en: 'Users can inspect flagged readings and review the evidence behind each result.',
-            zh: '用户可以查看标记为异常的读数，核对每个结果背后的依据。',
-          },
-        },
-      ],
-      craft: [
-        {
-          lead: { en: 'Typed contracts', zh: '类型化接口' },
-          rest: {
-            en: 'The two interfaces share typed API contracts with the FastAPI backend.',
-            zh: '两个界面与 FastAPI 后端共用类型明确的接口约定。',
-          },
-        },
-        {
-          lead: { en: 'Reusable analyses', zh: '复用分析' },
-          rest: {
-            en: 'Creators define an analysis once. Users can repeat it on new tables and review the record of each run.',
-            zh: '创建者配置一次分析后，用户就可以用新数据表重复运行，回看每次的记录。',
-          },
-        },
-      ],
-      stack: [
-        'React',
-        'TypeScript',
-        'Python (FastAPI)',
-        'Typed APIs',
-        'Time-Series ML',
-      ],
+      stack: ['React', 'TypeScript', 'Python', 'FastAPI', 'SQLite'],
     },
   },
   stack: {

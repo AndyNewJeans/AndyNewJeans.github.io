@@ -140,15 +140,8 @@
     --project-color: #116384;
     --icon-bg: radial-gradient(at 35% 10%, #d8faff, #83d8f6 50%, #3196c0);
   }
-  [data-room-id='telemetry'] {
-    --project-color: #a33933;
-    --icon-bg: radial-gradient(at 35% 10%, #873f42, #381721 60%, #190d15);
-  }
   [data-theme='dark'] [data-room-id='operations'] {
     --project-color: #8edbff;
-  }
-  [data-theme='dark'] [data-room-id='telemetry'] {
-    --project-color: #ff9989;
   }
   .demo-stage {
     --mint: #8ff4c9;
@@ -429,14 +422,10 @@
     filter: drop-shadow(0 5px 5px #08395540);
   }
 
-  .report-pad,
-  .signal-panel {
+  .report-pad {
     grid-area: 1 / 2 / 3;
     font-size: max(14px, 1.86cqw);
     line-height: 1.45;
-  }
-
-  .report-pad {
     width: 89%;
     margin: auto;
     position: relative;
@@ -479,8 +468,7 @@
       conic-gradient(from -45deg at bottom, black 90deg, transparent 0) bottom / 12px 7px repeat-x;
   }
 
-  .report-row,
-  .signal-label {
+  .report-row {
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -516,123 +504,17 @@
   .report-status[data-confirmed='true'] {
     color: #127043;
   }
-  [data-room-id='telemetry'] .demo-stage {
-    --demo-highlight: #ff9983;
-    background:
-      radial-gradient(ellipse 56% 76% at 80% 52%, #a7473d 0%, #54222c 48%, transparent 92%), #200f1b;
-  }
-  [data-room-id='telemetry'] .demo-creature {
-    filter: drop-shadow(0 5px 12px #0c080970);
-  }
-  .signal-panel {
-    padding: 3cqw;
-    border-radius: 3cqw;
-    background: linear-gradient(148deg, #66393d, #301922 53%, #29131c);
-    box-shadow:
-      inset 0 2px 2px #ffe4cc55,
-      0 2px 0 #a3635e,
-      0 5px 0 #562932,
-      0 3cqw 4cqw #160a0dc4;
-    border: 1px solid #ffeedd45;
-    transform: perspective(110cqw) rotateY(-13deg) rotateX(8deg) rotateZ(-6deg);
-  }
-  .signal-label {
-    font-size: 0.88em;
-    font-weight: 600;
-    color: #ffdcd3;
-  }
-  .signal-label span:last-child {
-    padding: 0.35em 0.85em;
-    border-radius: 10em;
-    background: #ffffff12;
-  }
-  .signal-metric {
-    display: grid;
-    gap: 0.3em;
-    margin-top: 1em;
-    font-size: 0.88em;
-    font-variant-numeric: tabular-nums;
-  }
-  .signal-metric strong {
-    font-size: 3.4em;
-    letter-spacing: -0.05em;
-    line-height: 1.1;
-  }
-  .signal-metric b {
-    color: #ffc49f;
-  }
-  .signal-chart {
-    position: relative;
-    display: flex;
-    height: max(108px, 17cqw);
-    margin: 1em 0 2em;
-    background: repeating-linear-gradient(#ffede31a 0 1px, transparent 1px 25%);
-    color: #ffad8f;
-  }
-  .signal-chart svg {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-  }
-  .signal-chart polyline {
-    fill: none;
-    vector-effect: non-scaling-stroke;
-    stroke-width: 2px;
-  }
-  .signal-chart button {
-    flex: 1;
-    position: relative;
-    display: flex;
-    justify-content: center;
-    align-items: flex-start;
-    color: #ffe4df;
-    font-weight: 600;
-    font-size: 0.85em;
-    cursor: pointer;
-  }
-  .signal-chart button small {
-    position: absolute;
-    top: calc(100% + 0.5em);
-    font-size: inherit;
-  }
-  .signal-chart button span {
-    position: absolute;
-    width: 9px;
-    height: 9px;
-    left: 50%;
-    translate: -50% -50%;
-    border-radius: 50%;
-    background: #fff;
-    box-shadow: 0 1px 5px #49131c;
-  }
-  .signal-chart button:focus-visible {
-    outline: 2px solid #ffe4df;
-    outline-offset: 2px;
-    border-radius: 6px;
-  }
-  .signal-chart button:is(:hover, :focus-visible, [aria-pressed='true']) span {
-    background: #ffad8f;
-    outline: 2px solid white;
-    outline-offset: 3px;
-  }
   @container (width < 670px) {
     .report-pad {
       width: 96%;
       font-size: 13px;
     }
-    .signal-panel {
-      font-size: 13px;
-    }
   }
   @container (width < 550px) {
-    .report-pad,
-    .signal-panel {
+    .report-pad {
       grid-area: auto;
       transform: none;
       font-size: 14px;
-    }
-    .report-pad {
       width: 88%;
       margin: 4cqw auto;
     }
@@ -644,16 +526,6 @@
     }
     .report-note {
       margin: 0.5em 0;
-    }
-    .signal-panel {
-      padding: 5cqw;
-      border-radius: 5cqw;
-    }
-    .signal-metric {
-      gap: 0.6em;
-    }
-    .signal-metric strong {
-      font-size: 2.6em;
     }
   }
 }

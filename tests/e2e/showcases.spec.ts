@@ -20,23 +20,94 @@ test('operations saves offline, syncs and reconciles the same report in Chinese 
   await expect(translated).not.toContainText('账本合计')
 })
 
-test('telemetry compares measurements with the forecast interval by keyboard', async ({ page }) => {
-  await page.goto('/#telemetry')
-  const chart = page.getByRole('complementary', { name: 'Sample temperature' })
-  const metric = chart.locator('[aria-live]')
-  await expect(metric).toContainText('25°C')
-  await expect(metric).toContainText('22–28°C')
-  await chart.getByRole('button', { name: 'Compare readings' }).click()
-  await expect(metric).toContainText('34°C')
-  await expect(metric).toContainText('Anomaly')
-  const nextHour = chart.getByRole('button', { name: /13:00/ })
-  await nextHour.press('Enter')
-  await expect(nextHour).toHaveAttribute('aria-pressed', 'true')
-  await expect(metric).toContainText('23°C')
-  await expect(metric).toContainText('Within interval')
-  await chart.getByRole('button', { name: 'Show forecast' }).click()
-  await expect(metric).toContainText('24°C')
-  await expect(nextHour).toHaveAttribute('aria-pressed', 'true')
+test('Plotline opens the five real screens, zooms and returns focus without leaving the project', async ({ page }) => {
+  await page.goto('/#plotline')
+  await expect(page.getByRole('heading', { name: 'Plotline', level: 1 })).toBeFocused()
+
+  const open = page.getByRole('button', { name: 'Product tour' })
+  await page.keyboard.press('Tab')
+  await expect(open).toBeFocused()
+  await page.keyboard.press('Enter')
+  const viewer = page.getByRole('dialog', { name: 'Plotline product tour' })
+  await expect(viewer).toContainText('80% prediction interval')
+  await expect(viewer).toContainText('synthetic')
+  const zoom = viewer.getByRole('button', { name: 'Zoom screenshot' })
+  await zoom.click()
+  await expect(zoom).toHaveAttribute('aria-pressed', 'true')
+
+  for (const title of [
+    'Two spikes in the last week',
+    'Which building was it?',
+    'Will the spike happen again?',
+    'The north unit stayed hot',
+    'Tomorrow’s power demand',
+  ]) {
+    await page.keyboard.press('ArrowRight')
+    await expect(viewer.getByRole('heading')).toHaveText(title)
+    await expect(zoom).toHaveAttribute('aria-pressed', 'false')
+    await expect.poll(() => viewer.getByRole('img').evaluate(
+      img => img instanceof HTMLImageElement && img.complete && img.naturalWidth > 1000,
+    )).toBe(true)
+  }
+  await page.keyboard.press('ArrowLeft')
+  await expect(viewer).toContainText('The north unit stayed hot')
+  await page.keyboard.press('Escape')
+  await expect(viewer).not.toBeVisible()
+  await expect(open).toBeFocused()
+  await expect(page).toHaveURL(/#plotline$/)
+})
+
+test('Plotline chapters open the matching screenshot in Chinese on a small screen', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 658 })
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto('/?lang=zh#plotline')
+  const rail = page.getByRole('navigation', { name: '章节导航' })
+  const models = rail.getByRole('button', { name: '模型' })
+  await models.click()
+  await expect(models).toHaveAttribute('aria-current', 'location')
+  const trigger = page.getByRole('button', { name: '放大查看模型' })
+  await expect(trigger).toBeInViewport()
+  await trigger.click()
+  const viewer = page.getByRole('dialog', { name: 'Plotline 产品导览' })
+  await expect(viewer).toContainText('季节性朴素模型')
+  await viewer.getByRole('button', { name: '下一张' }).click()
+  await expect(viewer).toContainText('北区机组持续过热')
+  await viewer.getByRole('button', { name: '放大截图' }).click()
+  const frame = viewer.locator('.plot-canvas')
+  // The flags are near the right edge. The toolbar zoom should reveal them immediately.
+  expect(await frame.evaluate(el => el.scrollLeft > 0 && el.scrollWidth > el.clientWidth)).toBe(true)
+  await viewer.getByRole('button', { name: '关闭导览' }).click()
+  await expect(trigger).toBeFocused()
+  await expect(page).toHaveURL(/lang=zh#plotline$/)
+})
+
+test('Plotline keeps the cover and chapter links clear of chrome in landscape', async ({ page }) => {
+  await page.setViewportSize({ width: 568, height: 320 })
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  const screenshots: string[] = []
+  page.on('request', request => {
+    if (/\/(forecast|builder|explore|comparison|anomalies)[.-]/.test(request.url())) {
+      screenshots.push(request.url())
+    }
+  })
+  await page.goto('/')
+  const toy = page.locator('.toy-plotline .glass-block-lens')
+  await expect(toy).toBeVisible()
+  expect(screenshots).toEqual([])
+  await toy.click({ force: true })
+  await expect(page).toHaveURL(/#plotline$/)
+  const rail = page.getByRole('navigation', { name: 'Case study sections' })
+  await expect(rail).toBeInViewport({ ratio: 1 })
+  await expect(page.locator('.plot-cover')).toBeInViewport({ ratio: 1 })
+  await expect.poll(() => screenshots.some(url => url.includes('/forecast'))).toBe(true)
+  const top = await rail.boundingBox()
+  const header = await page.locator('.chrome-bar').boundingBox()
+  expect(top!.y).toBeGreaterThanOrEqual(header!.y + header!.height)
+  await page.getByRole('button', { name: 'Product tour' }).click()
+  await expect(page.getByRole('button', { name: 'Next screenshot' })).toBeInViewport({ ratio: 1 })
+  await page.goBack()
+  await expect(page.locator('.studio-app')).toHaveAttribute('data-room', 'home')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
 })
 
 test('bookmarked projects open their updated rooms and preserve the language', async ({ page }) => {
@@ -44,7 +115,6 @@ test('bookmarked projects open their updated rooms and preserve the language', a
   for (const [old, current, title] of [
     ['ai-rag', 'agents', 'AI Agent Workspace'],
     ['order-flow', 'operations', 'Operations & Accounting PWA'],
-    ['analytics', 'telemetry', 'Time-Series ML & Telemetry Platform'],
   ] as const) {
     await page.goto('/?lang=en#' + old)
     await expect(page).toHaveURL(new RegExp('lang=en#' + current + '$'))
