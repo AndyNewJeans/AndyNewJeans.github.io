@@ -217,9 +217,9 @@ function frog(m: Sculpture) {
 
 const builders: Record<RoomId, (model: Sculpture) => void> = {
   about: gecko,
-  'ai-rag': bee,
-  'order-flow': dragonfly,
-  analytics: ladybird,
+  agents: bee,
+  operations: dragonfly,
+  telemetry: ladybird,
   stack: frog,
 }
 

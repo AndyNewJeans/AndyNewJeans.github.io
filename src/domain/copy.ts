@@ -164,8 +164,8 @@ export const ABOUT_CONTENT: AboutContent = {
       zh: '我住在香港，用 React 和 TypeScript 做网页应用，用 Node.js 和 Python 写背后的 API。',
     },
     {
-      en: 'I like building tools for the fiddly parts of a job, like checking a chatbot’s sources or turning a voice note into an order. I work with remote teams and write tests as I go.',
-      zh: '我喜欢用小工具解决工作里的麻烦事，比如核对 AI 回答的出处，或把一条语音消息整理成订单。我习惯远程协作，边开发边写测试。',
+      en: 'I build tools that people use together. A team can ask an agent to publish a dashboard, finish a daily report offline or investigate a spike in sensor readings.',
+      zh: '我喜欢做团队一起用的工具。大家可以让智能体发布看板，断网时照样填日报，也可以一起追查传感器读数为什么突然升高。',
     },
   ],
 }

@@ -103,9 +103,9 @@ describe('platform router', () => {
 
   it('parses valid room hashes and rejects unknown anchors', () => {
     expect(parseRoomFromHash('#about')).toBe('about')
-    expect(parseRoomFromHash('#ai-rag')).toBe('ai-rag')
-    expect(parseRoomFromHash('#order-flow')).toBe('order-flow')
-    expect(parseRoomFromHash('#analytics')).toBe('analytics')
+    expect(parseRoomFromHash('#agents')).toBe('agents')
+    expect(parseRoomFromHash('#operations')).toBe('operations')
+    expect(parseRoomFromHash('#telemetry')).toBe('telemetry')
     expect(parseRoomFromHash('#stack')).toBe('stack')
     expect(parseRoomFromHash('stack')).toBe('stack')
     expect(parseRoomFromHash('')).toBeNull()
@@ -121,10 +121,10 @@ describe('platform router', () => {
     expect(result.current.activeRoom).toBeNull()
 
     act(() => {
-      result.current.selectRoom('ai-rag')
+      result.current.selectRoom('agents')
     })
-    expect(result.current.activeRoom).toBe('ai-rag')
-    expect(window.location.hash).toBe('#ai-rag')
+    expect(result.current.activeRoom).toBe('agents')
+    expect(window.location.hash).toBe('#agents')
     expect(pushSpy).toHaveBeenCalledTimes(1)
 
     act(() => {
@@ -140,10 +140,10 @@ describe('platform router', () => {
     const { result } = renderHook(() => useRoomRouter())
 
     act(() => {
-      window.history.replaceState(null, '', '/#analytics')
+      window.history.replaceState(null, '', '/#telemetry')
       window.dispatchEvent(new PopStateEvent('popstate'))
     })
-    expect(result.current.activeRoom).toBe('analytics')
+    expect(result.current.activeRoom).toBe('telemetry')
 
     act(() => {
       window.history.replaceState(null, '', '/#about')
@@ -153,9 +153,9 @@ describe('platform router', () => {
   })
 
   it('ignores Escape inside editable elements or when defaultPrevented, otherwise returns Home', () => {
-    window.history.replaceState(null, '', '/#order-flow')
+    window.history.replaceState(null, '', '/#operations')
     const { result } = renderHook(() => useRoomRouter())
-    expect(result.current.activeRoom).toBe('order-flow')
+    expect(result.current.activeRoom).toBe('operations')
 
     const input = document.createElement('input')
     const textarea = document.createElement('textarea')
@@ -168,7 +168,7 @@ describe('platform router', () => {
       act(() => {
         el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
       })
-      expect(result.current.activeRoom).toBe('order-flow')
+      expect(result.current.activeRoom).toBe('operations')
     }
 
     const preventedEvent = new KeyboardEvent('keydown', {
@@ -180,7 +180,7 @@ describe('platform router', () => {
     act(() => {
       window.dispatchEvent(preventedEvent)
     })
-    expect(result.current.activeRoom).toBe('order-flow')
+    expect(result.current.activeRoom).toBe('operations')
 
     act(() => {
       window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))

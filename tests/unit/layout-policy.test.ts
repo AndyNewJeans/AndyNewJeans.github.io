@@ -37,8 +37,8 @@ describe('single layout policy (E1)', () => {
     for (const id of ROOM_IDS) {
       expect(rects859[id]).toEqual(rects859.about)
     }
-    expect(rects860['ai-rag']).not.toEqual(rects860.about)
-    expect(rects860.analytics.left).toBeGreaterThan(0)
+    expect(rects860['agents']).not.toEqual(rects860.about)
+    expect(rects860.telemetry.left).toBeGreaterThan(0)
   })
 
   it('handles phone portrait/landscape rotation while keeping consistent basinRadius in DOM layout', () => {

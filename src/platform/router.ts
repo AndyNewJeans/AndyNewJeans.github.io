@@ -3,6 +3,10 @@ import { isRoomId, type RoomId } from '@/domain'
 
 export function parseRoomFromHash(hash: string): RoomId | null {
   const candidate = hash.replace(/^#/, '')
+  // Bookmarks from the previous portfolio still open the corresponding room.
+  if (candidate === 'ai-rag') return 'agents'
+  if (candidate === 'order-flow') return 'operations'
+  if (candidate === 'analytics') return 'telemetry'
   return isRoomId(candidate) ? candidate : null
 }
 
@@ -65,9 +69,18 @@ export function useRoomRouter(): RoomRouterState {
 
   useEffect(() => {
     const syncFromLocation = () => {
-      setActiveRoom(parseRoomFromHash(window.location.hash))
+      const room = parseRoomFromHash(window.location.hash)
+      setActiveRoom(room)
+      if (room && window.location.hash !== '#' + room) {
+        try {
+          window.history.replaceState({ ...window.history.state, room }, '', '#' + room)
+        } catch {
+          // The original bookmark still resolves when history writes are blocked.
+        }
+      }
     }
 
+    syncFromLocation()
     window.addEventListener('popstate', syncFromLocation)
     window.addEventListener('hashchange', syncFromLocation)
     return () => {

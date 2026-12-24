@@ -41,7 +41,7 @@ describe('StackRoom', () => {
 
 describe('ChromeControls skip-link & injected control slots', () => {
   beforeEach(() => {
-    window.history.replaceState(null, '', '/#ai-rag')
+    window.history.replaceState(null, '', '/#agents')
   })
 
   it('invokes onSkipToContent without mutating window.location.hash', () => {
@@ -63,14 +63,14 @@ describe('ChromeControls skip-link & injected control slots', () => {
 
     const skipLink = screen.getByRole('link', { name: /skip to portfolio sections/i })
     expect(skipLink.getAttribute('href')).toBe('#skip-main')
-    expect(window.location.hash).toBe('#ai-rag')
+    expect(window.location.hash).toBe('#agents')
 
     const clickEvent = new MouseEvent('click', { bubbles: true, cancelable: true })
     skipLink.dispatchEvent(clickEvent)
 
     expect(clickEvent.defaultPrevented).toBe(true)
     expect(onSkipToContent).toHaveBeenCalledTimes(1)
-    expect(window.location.hash).toBe('#ai-rag')
+    expect(window.location.hash).toBe('#agents')
 
     fireEvent.click(screen.getByRole('button', { name: /return to home stage/i }))
     expect(onGoHome).toHaveBeenCalledTimes(1)
@@ -153,7 +153,7 @@ describe('copyText fallback & error propagation', () => {
 describe('CaseStudyRoom structure, a11y list roles, and CaseNextPlate', () => {
   it('has zero eyebrow, role="list" on .case-ol lists, zero dead --badge-accent, and triggers onSelectRoom on CaseNextPlate click', () => {
     const onSelectRoom = vi.fn()
-    const project = getProjectRoom('ai-rag')!
+    const project = getProjectRoom('agents')!
 
     function CaseHarness() {
       const scrollerRef = useRef<HTMLDivElement | null>(null)
@@ -192,11 +192,11 @@ describe('CaseStudyRoom structure, a11y list roles, and CaseNextPlate', () => {
     expect(iconBadge?.style.getPropertyValue('--badge-accent')).toBe('')
     expect(nextBadge?.style.getPropertyValue('--badge-accent')).toBe('')
 
-    // CaseNextPlate click navigates to next room (ai-rag -> order-flow)
+    // CaseNextPlate click navigates to next room (agents -> operations)
     const nextButton = container.querySelector<HTMLButtonElement>('button.case-next')
     expect(nextButton).not.toBeNull()
     fireEvent.click(nextButton!)
-    expect(onSelectRoom).toHaveBeenCalledWith('order-flow')
+    expect(onSelectRoom).toHaveBeenCalledWith('operations')
   })
 
   it('clears click-pin on wheel, touchstart, pointerdown, and scroll-key keydown', () => {
@@ -209,7 +209,7 @@ describe('CaseStudyRoom structure, a11y list roles, and CaseNextPlate', () => {
         sections: CASE_SECTIONS,
         active: true,
         lang: 'en',
-        roomId: 'ai-rag',
+        roomId: 'agents',
       })
       latestIsPinned = rail.isPinned
       return (

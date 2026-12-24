@@ -39,13 +39,13 @@ export function articulation(joint: Joint, pose: Pose): Transform | null {
     case 'left':
     case 'right': {
       const side = joint === 'left' ? -1 : 1
-      if (id === 'analytics')
+      if (id === 'telemetry')
         return [
           [-16, -13, 6],
           [0, -side * a * 0.36, -side * a * 0.34],
         ]
       const flap = asleep ? 0.74 : a * (0.48 + 0.46 * sin(t * 27))
-      if (id === 'ai-rag')
+      if (id === 'agents')
         return [
           [-3, -7, 15],
           [side < 0 ? -flap : 0, side > 0 ? flap : 0, side * 0.13 * wake],

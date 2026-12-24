@@ -76,9 +76,9 @@ describe('engine layout math', () => {
     expect(getCameraTarget(null, wide)).toEqual([640, 400])
     expect(getCameraTarget('about', wide)).toEqual([640, 800 - 112 + 694 * 0.5 - 18])
     expect(getCameraTarget('stack', wide)).toEqual([640, 112 - 694 * 0.5 - 18])
-    expect(getCameraTarget('ai-rag', wide)).toEqual([1280 - 133 + 1248 * 0.5, 400])
-    expect(getCameraTarget('order-flow', wide)).toEqual(getCameraTarget('ai-rag', wide))
-    expect(getCameraTarget('analytics', wide)).toEqual([133 - 1248 * 0.5, 400])
+    expect(getCameraTarget('agents', wide)).toEqual([1280 - 133 + 1248 * 0.5, 400])
+    expect(getCameraTarget('operations', wide)).toEqual(getCameraTarget('agents', wide))
+    expect(getCameraTarget('telemetry', wide)).toEqual([133 - 1248 * 0.5, 400])
 
     const compact = computeMetrics(390, 844)
     const expectedTop: [number, number] = [195, 844 - 82 + 766 * 0.5 - 16]
@@ -109,8 +109,8 @@ describe('engine layout math', () => {
       wide.basinW * 0.5,
       wide.basinH - wide.dockH * 0.5,
     ])
-    expect(getDockedPoint(2, 'ai-rag', wide)).toEqual([wide.dockV * 0.5, wide.basinH * 0.5])
-    expect(getDockedPoint(2, 'analytics', wide)).toEqual([
+    expect(getDockedPoint(2, 'agents', wide)).toEqual([wide.dockV * 0.5, wide.basinH * 0.5])
+    expect(getDockedPoint(2, 'telemetry', wide)).toEqual([
       wide.basinW - wide.dockV * 0.5,
       wide.basinH * 0.5,
     ])
@@ -138,12 +138,12 @@ describe('engine layout math', () => {
     const rects = computeRoomRects(wide)
     expect(rects.about.top + rects.about.height).toBeCloseTo(basin.top - wide.rimGap, 5)
     expect(rects.stack.top).toBeCloseTo(basin.top + basin.height + wide.rimGap, 5)
-    expect(rects['ai-rag'].left + rects['ai-rag'].width).toBeCloseTo(
+    expect(rects['agents'].left + rects['agents'].width).toBeCloseTo(
       basin.left - wide.rimGap,
       5,
     )
-    expect(rects['order-flow']).toEqual(rects['ai-rag'])
-    expect(rects.analytics.left).toBeCloseTo(basin.left + basin.width + wide.rimGap, 5)
+    expect(rects['operations']).toEqual(rects['agents'])
+    expect(rects.telemetry.left).toBeCloseTo(basin.left + basin.width + wide.rimGap, 5)
 
     // Compact maps all rooms to top
     const compact = computeMetrics(390, 844)
@@ -193,7 +193,7 @@ describe('engine layout math', () => {
     expect(bottomPeek.top).toBe(200 + 16)
 
     expect(computeToyBorderRadius('about', 64, 64, 9999, true)).toBe(9999)
-    expect(computeToyBorderRadius('ai-rag', 64, 64, 9999, true)).toBe(9999)
+    expect(computeToyBorderRadius('agents', 64, 64, 9999, true)).toBe(9999)
     expect(computeToyBorderRadius('stack', 64, 64, 22, true)).toBe(Math.round(64 * 0.26))
     expect(computeToyBorderRadius('stack', 152, 114, 22, false)).toBe(22)
   })
@@ -381,7 +381,7 @@ describe('WorldSimulation', () => {
       onSettle: (room) => settledRooms.push(room),
     })
 
-    sim.setActiveRoom('ai-rag')
+    sim.setActiveRoom('agents')
     expect(sim.getPhase()).toBe('docked')
     expect(sim.isDockSettled()).toBe(false)
 
@@ -396,14 +396,14 @@ describe('WorldSimulation', () => {
 
     expect(active).toBe(false)
     expect(sim.isDockSettled()).toBe(true)
-    expect(settledRooms).toEqual(['ai-rag'])
+    expect(settledRooms).toEqual(['agents'])
 
-    const [tx, ty] = getCameraTarget('ai-rag', sim.getMetrics())
+    const [tx, ty] = getCameraTarget('agents', sim.getMetrics())
     expect(sim.getCamera().x).toBeCloseTo(tx, 5)
     expect(sim.getCamera().y).toBeCloseTo(ty, 5)
 
     for (const body of sim.getBodies()) {
-      const [dx, dy] = getDockedPoint(body.orderIndex, 'ai-rag', sim.getMetrics())
+      const [dx, dy] = getDockedPoint(body.orderIndex, 'agents', sim.getMetrics())
       expect(body.x).toBeCloseTo(dx, 5)
       expect(body.y).toBeCloseTo(dy, 5)
       expect(body.w).toBe(sim.getMetrics().dockSize)
@@ -412,7 +412,7 @@ describe('WorldSimulation', () => {
 
     // Subsequent docked step stays asleep (0fps) and does not re-emit onSettle
     expect(sim.step(1 / 60, elapsed + 1 / 60)).toBe(false)
-    expect(settledRooms).toEqual(['ai-rag'])
+    expect(settledRooms).toEqual(['agents'])
   })
 
   it('gates sizeChanged strictly to width/height/borderRadius changes (zero idle spam)', () => {
@@ -503,15 +503,15 @@ describe('WorldSimulation', () => {
     // Expected bounce is roughly -preVx * exp(-2.65*0.02) * 0.58
     expect(postBody.vx).toBeCloseTo(-preVx * Math.exp(-2.65 * 0.02) * 0.58, 1)
 
-    // Pairwise collision: drag 'about' directly on top of 'ai-rag' and release
-    const ai = sim.getBody('ai-rag')
+    // Pairwise collision: drag 'about' directly on top of 'agents' and release
+    const ai = sim.getBody('agents')
     sim.pointerDownToy('about', 9, postBody.x, postBody.y, 100, basinRect)
     sim.pointerMoveToy('about', 9, ai.x + 5, ai.y, 130)
     sim.step(1 / 60, 0.04)
     sim.pointerUpToy('about', 9, true)
 
     const aAfter = sim.getBody('about')
-    const bAfter = sim.getBody('ai-rag')
+    const bAfter = sim.getBody('agents')
     const ra = (aAfter.homeW + aAfter.homeH) * 0.26
     const rb = (bAfter.homeW + bAfter.homeH) * 0.26
     const minDist = ra + rb + 22
@@ -622,7 +622,7 @@ describe('WorldStage & GlassBasin accessibility and DI integration', () => {
     expect(container.querySelectorAll('[data-still="false"]')).toHaveLength(5)
 
     // Switch to a room -> sibling return button renders outside <nav>, stage-center hidden & inert
-    rerender(createElement(WorldStage, { ...props, activeRoom: 'ai-rag' }))
+    rerender(createElement(WorldStage, { ...props, activeRoom: 'agents' }))
     expect(shell.getAttribute('role')).toBeNull()
     expect(shell.getAttribute('tabindex')).toBeNull()
 
@@ -639,12 +639,12 @@ describe('WorldStage & GlassBasin accessibility and DI integration', () => {
     const sections = Array.from(container.querySelectorAll<HTMLElement>('section.room'))
     expect(sections).toHaveLength(ROOM_IDS.length)
     expect(sections[0].inert).toBe(true)
-    expect(sections[1].inert).toBe(false) // ai-rag is index 1
+    expect(sections[1].inert).toBe(false) // agents is index 1
   })
 
   it('hides DockPeekCard in compact mode and renders clamped preview in desktop mode', () => {
     const peek = {
-      id: 'analytics' as const,
+      id: 'telemetry' as const,
       x: 420,
       y: 260,
       basinLeft: 100,
@@ -682,7 +682,7 @@ describe('WorldStage & GlassBasin accessibility and DI integration', () => {
     expect(card).not.toBeNull()
     expect(card?.classList.contains('on')).toBe(true)
     expect(card?.dataset.side).toBe('top')
-    expect(card?.textContent).toContain('数据分析')
+    expect(card?.textContent).toContain('时序分析')
   })
 
   it.each([[1360,850],[390,844],[844,390],[320,658]])(
@@ -690,12 +690,12 @@ describe('WorldStage & GlassBasin accessibility and DI integration', () => {
       const sim = new WorldSimulation(w, h)
       const m = sim.getMetrics()
       const rect = {left: 12, top: 55, width: m.basinW, height: m.basinH}
-      const bee = sim.getBody('ai-rag')
-      sim.pointerDownToy('ai-rag', 1, rect.left + bee.x + 6, rect.top + bee.y - 8, 0, rect)
-      sim.pointerMoveToy('ai-rag', 1, rect.left + rect.width/2 + 6, rect.top + rect.height/2 - 8, 16)
+      const bee = sim.getBody('agents')
+      sim.pointerDownToy('agents', 1, rect.left + bee.x + 6, rect.top + bee.y - 8, 0, rect)
+      sim.pointerMoveToy('agents', 1, rect.left + rect.width/2 + 6, rect.top + rect.height/2 - 8, 16)
       sim.pointerMoveBasin(rect.left + 1, rect.top + 1)
       for (let i = 1; i <= 60; i++) sim.step(1/60, i/60)
-      const toy = sim.getToyRenderState('ai-rag')
+      const toy = sim.getToyRenderState('agents')
       expect(toy.renderX).toBeCloseTo(rect.width/2)
       expect(toy.renderY).toBeCloseTo(rect.height/2)
     },

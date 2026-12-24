@@ -23,9 +23,9 @@ export interface CreatureProps {
 // Angular inertia while dragging. The envelope and stones continue swinging after release.
 const response: Record<RoomId, number> = {
   about: 10,
-  'ai-rag': 18,
-  'order-flow': 15,
-  analytics: 9,
+  agents: 18,
+  operations: 15,
+  telemetry: 9,
   stack: 7,
 }
 
@@ -115,7 +115,7 @@ export function GlassCreature({
         const resting = ready && !moving && !wasMoving && pose.night === dark
         wasMoving = moving
         if (resting) {
-          if (id === 'ai-rag' || id === 'analytics' || elapsed - lastPaint < idleInterval) return false
+          if (id === 'agents' || id === 'telemetry' || elapsed - lastPaint < idleInterval) return false
         }
         pose.night = dark
         lastPaint = elapsed

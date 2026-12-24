@@ -1,42 +1,55 @@
 import { expect, test } from '@playwright/test'
 
-test('Order Flow extracts a sample, confirms it in Chinese and replays on mobile', async ({
-  page,
-}) => {
+test('operations saves offline, syncs and reconciles the same report in Chinese on mobile', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 660 })
-  await page.goto('/#order-flow')
-  const sample = page.getByRole('complementary', { name: 'Sample order' })
-  await sample.getByRole('button', { name: 'Extract order' }).click()
-  await expect(sample).toContainText('Mint× 3')
-  await expect(sample).toContainText('Basil× 2')
-  await expect(sample).toContainText('Tomorrow')
+  await page.goto('/#operations')
+  const report = page.getByRole('complementary', { name: 'Sample daily report' })
+  await expect(report).toContainText('Offline draft')
+  await expect(report).toContainText('1,280')
+  await report.getByRole('button', { name: 'Save offline' }).click()
+  await expect(report).toContainText('Saved on device')
+  await report.getByRole('button', { name: 'Reconnect & sync' }).click()
+  await expect(report).toContainText('Ledger total')
   await page.getByRole('radio', { name: '中' }).click()
-  const translated = page.getByRole('complementary', { name: '订单示例' })
-  await translated.getByRole('button', { name: '确认示例' }).click()
-  await expect(translated).toContainText('已确认')
+  const translated = page.getByRole('complementary', { name: '日报示例' })
+  await translated.getByRole('button', { name: '核对账目' }).click()
+  await expect(translated).toContainText('已对账')
+  await expect(translated).toContainText('差额0')
   await translated.getByRole('button', { name: '重新演示' }).click()
-  await expect(translated).toContainText('新消息')
-  await expect(translated).not.toContainText('× 3')
+  await expect(translated).toContainText('离线草稿')
+  await expect(translated).not.toContainText('账本合计')
 })
 
-test('Analytics switches periods and lets keyboard users inspect each bar', async ({ page }) => {
-  await page.goto('/#analytics')
-  const chart = page.getByRole('complementary', { name: 'Sample data' })
+test('telemetry compares measurements with the forecast interval by keyboard', async ({ page }) => {
+  await page.goto('/#telemetry')
+  const chart = page.getByRole('complementary', { name: 'Sample temperature' })
   const metric = chart.locator('[aria-live]')
-  await expect(metric).toContainText('432')
-  const friday = chart.getByRole('button', { name: /Friday/ })
-  await friday.press('Enter')
-  await expect(friday).toHaveAttribute('aria-pressed', 'true')
-  await expect(metric).toContainText('65')
-  await chart.getByRole('button', { name: 'View 4 weeks' }).click()
-  await expect(metric).toContainText('1,311')
-  const week = chart.getByRole('button', { name: /Week 4/ })
-  await week.click()
-  await expect(metric).toContainText('432')
-  await week.click()
-  await expect(metric).toContainText('1,311')
-  await chart.getByRole('button', { name: 'View 7 days' }).click()
-  await expect(friday).toHaveAttribute('aria-pressed', 'false')
+  await expect(metric).toContainText('25°C')
+  await expect(metric).toContainText('22–28°C')
+  await chart.getByRole('button', { name: 'Compare readings' }).click()
+  await expect(metric).toContainText('34°C')
+  await expect(metric).toContainText('Anomaly')
+  const nextHour = chart.getByRole('button', { name: /13:00/ })
+  await nextHour.press('Enter')
+  await expect(nextHour).toHaveAttribute('aria-pressed', 'true')
+  await expect(metric).toContainText('23°C')
+  await expect(metric).toContainText('Within interval')
+  await chart.getByRole('button', { name: 'Show forecast' }).click()
+  await expect(metric).toContainText('24°C')
+  await expect(nextHour).toHaveAttribute('aria-pressed', 'true')
+})
+
+test('bookmarked projects open their updated rooms and preserve the language', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  for (const [old, current, title] of [
+    ['ai-rag', 'agents', 'AI Agent Workspace'],
+    ['order-flow', 'operations', 'Operations & Accounting PWA'],
+    ['analytics', 'telemetry', 'Time-Series ML & Telemetry Platform'],
+  ] as const) {
+    await page.goto('/?lang=en#' + old)
+    await expect(page).toHaveURL(new RegExp('lang=en#' + current + '$'))
+    await expect(page.getByRole('heading', { name: title, exact: true })).toBeVisible()
+  }
 })
 
 test('toolkit restores keyboard focus and shows tools in Chinese on mobile', async ({ page }) => {

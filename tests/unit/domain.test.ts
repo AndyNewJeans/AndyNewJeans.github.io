@@ -28,7 +28,7 @@ import {
 
 describe('domain room registry & invariants', () => {
   it('derives canonical ROOM_IDS from single-source PROJECT_ROOM_IDS and enforces keyed ROOM_REGISTRY identity', () => {
-    expect(PROJECT_ROOM_IDS).toEqual(['ai-rag', 'order-flow', 'analytics'])
+    expect(PROJECT_ROOM_IDS).toEqual(['agents', 'operations', 'telemetry'])
     expect(ROOM_IDS).toEqual(['about', ...PROJECT_ROOM_IDS, 'stack'])
 
     const registryKeys = Object.keys(ROOM_REGISTRY)
@@ -54,9 +54,9 @@ describe('domain room registry & invariants', () => {
   it('narrows getRoom(id) at compile time and runtime across all five rooms and both languages', () => {
     const aboutRoom: AboutRoomDef = getRoom('about')
     const stackRoom: StackRoomDef = getRoom('stack')
-    const aiRagRoom: ProjectRoomDef<'ai-rag'> = getRoom('ai-rag')
-    const orderFlowRoom: ProjectRoomDef<'order-flow'> = getRoom('order-flow')
-    const analyticsRoom: ProjectRoomDef<'analytics'> = getRoom('analytics')
+    const agentsRoom: ProjectRoomDef<'agents'> = getRoom('agents')
+    const operationsRoom: ProjectRoomDef<'operations'> = getRoom('operations')
+    const telemetryRoom: ProjectRoomDef<'telemetry'> = getRoom('telemetry')
 
     expect(aboutRoom.id).toBe('about')
     expect(aboutRoom.kind).toBe('about')
@@ -84,10 +84,10 @@ describe('domain room registry & invariants', () => {
     }
 
     const projectRooms: readonly [
-      ProjectRoomDef<'ai-rag'>,
-      ProjectRoomDef<'order-flow'>,
-      ProjectRoomDef<'analytics'>,
-    ] = [aiRagRoom, orderFlowRoom, analyticsRoom]
+      ProjectRoomDef<'agents'>,
+      ProjectRoomDef<'operations'>,
+      ProjectRoomDef<'telemetry'>,
+    ] = [agentsRoom, operationsRoom, telemetryRoom]
 
     for (const project of projectRooms) {
       expect(project.kind).toBe('project')
@@ -136,10 +136,10 @@ describe('domain room registry & invariants', () => {
   })
 
   it('cycles getNextRoomId cleanly across ROOM_IDS and wraps around', () => {
-    expect(getNextRoomId('about')).toBe('ai-rag')
-    expect(getNextRoomId('ai-rag')).toBe('order-flow')
-    expect(getNextRoomId('order-flow')).toBe('analytics')
-    expect(getNextRoomId('analytics')).toBe('stack')
+    expect(getNextRoomId('about')).toBe('agents')
+    expect(getNextRoomId('agents')).toBe('operations')
+    expect(getNextRoomId('operations')).toBe('telemetry')
+    expect(getNextRoomId('telemetry')).toBe('stack')
     expect(getNextRoomId('stack')).toBe('about')
   })
 
@@ -150,14 +150,14 @@ describe('domain room registry & invariants', () => {
     expect(ROOM_REGISTRY.stack.toy.driftPhase).toBeCloseTo(1.45, 10)
     expect(ROOM_REGISTRY.stack.toy.driftSpeed).toBeCloseTo(0.7, 10)
 
-    expect(ROOM_REGISTRY['ai-rag'].toy.driftPhase).toBeCloseTo(2.6, 10)
-    expect(ROOM_REGISTRY['ai-rag'].toy.driftSpeed).toBeCloseTo(0.84, 10)
+    expect(ROOM_REGISTRY['agents'].toy.driftPhase).toBeCloseTo(2.6, 10)
+    expect(ROOM_REGISTRY['agents'].toy.driftSpeed).toBeCloseTo(0.84, 10)
 
-    expect(ROOM_REGISTRY['order-flow'].toy.driftPhase).toBeCloseTo(3.75, 10)
-    expect(ROOM_REGISTRY['order-flow'].toy.driftSpeed).toBeCloseTo(0.56, 10)
+    expect(ROOM_REGISTRY['operations'].toy.driftPhase).toBeCloseTo(3.75, 10)
+    expect(ROOM_REGISTRY['operations'].toy.driftSpeed).toBeCloseTo(0.56, 10)
 
-    expect(ROOM_REGISTRY.analytics.toy.driftPhase).toBeCloseTo(4.9, 10)
-    expect(ROOM_REGISTRY.analytics.toy.driftSpeed).toBeCloseTo(0.7, 10)
+    expect(ROOM_REGISTRY.telemetry.toy.driftPhase).toBeCloseTo(4.9, 10)
+    expect(ROOM_REGISTRY.telemetry.toy.driftSpeed).toBeCloseTo(0.7, 10)
 
     for (const room of ROOM_LIST) {
       for (const shape of [room.toy.wideShape, room.toy.compactShape]) {

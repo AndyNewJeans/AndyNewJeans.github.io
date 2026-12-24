@@ -278,48 +278,48 @@ describe('A1 · WorldSimulation single gesture owner and pointer wake discipline
     expect(sim.pointerUpToy('about', 1, false, 30)).toEqual({ kind: 'noop' })
 
     // 2. Navigation (setActiveRoom) clears active drag across body, motion, and paneInput.
-    const ai = sim.getBody('ai-rag')
-    expect(sim.pointerDownToy('ai-rag', 3, basinRect.left + ai.x, basinRect.top + ai.y, 100)).toBe(
+    const ai = sim.getBody('agents')
+    expect(sim.pointerDownToy('agents', 3, basinRect.left + ai.x, basinRect.top + ai.y, 100)).toBe(
       true,
     )
-    assertAllDraggingSynced(sim, 'ai-rag')
+    assertAllDraggingSynced(sim, 'agents')
     sim.setActiveRoom('stack')
     assertAllDraggingSynced(sim, null)
-    expect(sim.pointerUpToy('ai-rag', 3, false, 120)).toEqual({ kind: 'noop' })
+    expect(sim.pointerUpToy('agents', 3, false, 120)).toEqual({ kind: 'noop' })
 
     // 3. Return home and verify click threshold, flick clamping, and pause-before-release flick cancel.
     sim.setActiveRoom(null)
     for (let i = 0; i < 180; i++) sim.step(1 / 60, i / 60)
 
-    const order = sim.getBody('order-flow')
+    const order = sim.getBody('operations')
     const sx = basinRect.left + order.x
     const sy = basinRect.top + order.y
 
     // Sub-threshold movement is a click.
-    expect(sim.pointerDownToy('order-flow', 4, sx, sy, 200)).toBe(true)
-    sim.pointerMoveToy('order-flow', 4, sx + DRAG_THRESHOLD_PX - 2, sy, 215)
-    expect(sim.pointerUpToy('order-flow', 4, false, 225)).toEqual({
+    expect(sim.pointerDownToy('operations', 4, sx, sy, 200)).toBe(true)
+    sim.pointerMoveToy('operations', 4, sx + DRAG_THRESHOLD_PX - 2, sy, 215)
+    expect(sim.pointerUpToy('operations', 4, false, 225)).toEqual({
       kind: 'click',
-      id: 'order-flow',
+      id: 'operations',
     })
     assertAllDraggingSynced(sim, null)
 
     // Fast flick clamps to MAX_FLICK_SPEED.
-    expect(sim.pointerDownToy('order-flow', 5, sx, sy, 300)).toBe(true)
-    sim.pointerMoveToy('order-flow', 5, sx + 120, sy + 20, 316)
-    sim.pointerMoveToy('order-flow', 5, sx + 260, sy + 40, 330)
-    const flick = sim.pointerUpToy('order-flow', 5, false, 340)
+    expect(sim.pointerDownToy('operations', 5, sx, sy, 300)).toBe(true)
+    sim.pointerMoveToy('operations', 5, sx + 120, sy + 20, 316)
+    sim.pointerMoveToy('operations', 5, sx + 260, sy + 40, 330)
+    const flick = sim.pointerUpToy('operations', 5, false, 340)
     expect(flick.kind).toBe('flick')
     expect(Math.hypot(flick.vx ?? 0, flick.vy ?? 0)).toBeCloseTo(MAX_FLICK_SPEED, 1)
     assertAllDraggingSynced(sim, null)
 
     // Pause > 75ms before release cancels the flick velocity.
-    expect(sim.pointerDownToy('order-flow', 6, sx, sy, 500)).toBe(true)
-    sim.pointerMoveToy('order-flow', 6, sx + 80, sy, 520)
-    const paused = sim.pointerUpToy('order-flow', 6, false, 650)
-    expect(paused).toEqual({ kind: 'flick', id: 'order-flow', vx: 0, vy: 0 })
-    expect(sim.getBody('order-flow').vx).toBe(0)
-    expect(sim.getBody('order-flow').vy).toBe(0)
+    expect(sim.pointerDownToy('operations', 6, sx, sy, 500)).toBe(true)
+    sim.pointerMoveToy('operations', 6, sx + 80, sy, 520)
+    const paused = sim.pointerUpToy('operations', 6, false, 650)
+    expect(paused).toEqual({ kind: 'flick', id: 'operations', vx: 0, vy: 0 })
+    expect(sim.getBody('operations').vx).toBe(0)
+    expect(sim.getBody('operations').vy).toBe(0)
   })
 
   it('tracks stable pointerState without polluting PaneFrameInput and gates wake return values', () => {
@@ -484,7 +484,7 @@ describe('A1 · WorldStage pointer capture, cancellation, docked press/release, 
     const { container, unmount } = harness.renderStage('about')
 
     const stackBtn = container.querySelector<HTMLButtonElement>('.toy-stack button')!
-    const aiBtn = container.querySelector<HTMLButtonElement>('.toy-ai-rag button')!
+    const aiBtn = container.querySelector<HTMLButtonElement>('.toy-agents button')!
     const stackSetCapture = vi.fn()
     stackBtn.setPointerCapture = stackSetCapture
 
@@ -492,7 +492,7 @@ describe('A1 · WorldStage pointer capture, cancellation, docked press/release, 
     dispatchPointer(stackBtn, 'pointerup', { pointerId: 1, button: 0 })
     expect(harness.onSelectRoom).not.toHaveBeenCalled()
 
-    // 2. Press on ai-rag, release on stack -> unmatched, no navigation, press cleared.
+    // 2. Press on agents, release on stack -> unmatched, no navigation, press cleared.
     dispatchPointer(aiBtn, 'pointerdown', { pointerId: 1, button: 0 })
     dispatchPointer(stackBtn, 'pointerup', { pointerId: 1, button: 0 })
     expect(harness.onSelectRoom).not.toHaveBeenCalled()
@@ -524,7 +524,7 @@ describe('A1 · WorldStage pointer capture, cancellation, docked press/release, 
     fireEvent.keyDown(aiBtn, { key: 'Enter' })
     fireEvent.keyDown(stackBtn, { key: ' ' })
     expect(harness.onSelectRoom).toHaveBeenCalledTimes(3)
-    expect(harness.onSelectRoom).toHaveBeenNthCalledWith(2, 'ai-rag')
+    expect(harness.onSelectRoom).toHaveBeenNthCalledWith(2, 'agents')
     expect(harness.onSelectRoom).toHaveBeenNthCalledWith(3, 'stack')
 
     // 6. Unmount while holding a docked press cleans up cleanly.
@@ -764,14 +764,14 @@ describe('A2 · Single cancellable room transition and non-stealing focus', () =
     setViewportSize(1280, 800)
     const harness = createStageHarness()
 
-    const { container, rerender } = harness.renderStage('ai-rag')
+    const { container, rerender } = harness.renderStage('agents')
     expect(
-      container.querySelector('section[data-room-id="ai-rag"]')?.classList.contains('settled'),
+      container.querySelector('section[data-room-id="agents"]')?.classList.contains('settled'),
     ).toBe(true)
 
-    // Same-side desktop navigation: ai-rag (left) -> order-flow (left) uses 70ms timer.
-    harness.rerenderStage(rerender, 'order-flow')
-    const orderSection = container.querySelector<HTMLElement>('section[data-room-id="order-flow"]')!
+    // Same-side desktop navigation: agents (left) -> operations (left) uses 70ms timer.
+    harness.rerenderStage(rerender, 'operations')
+    const orderSection = container.querySelector<HTMLElement>('section[data-room-id="operations"]')!
     expect(orderSection.classList.contains('settled')).toBe(false)
     act(() => {
       vi.advanceTimersByTime(69)

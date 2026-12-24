@@ -144,7 +144,7 @@ describe('CaseStudyRoom & useCaseStudyRail active-only lifetime (C1)', () => {
   it('attaches zero ResizeObservers and zero window/scroller listeners while inactive', () => {
     vi.stubGlobal('ResizeObserver', FakeResizeObserver)
     const windowListeners = trackEventListeners(window)
-    const project = getRoom('ai-rag')
+    const project = getRoom('agents')
 
     let scrollerEl: HTMLDivElement | null = null
     let scrollerListeners: ReturnType<typeof trackEventListeners> | null = null
@@ -189,7 +189,7 @@ describe('CaseStudyRoom & useCaseStudyRail active-only lifetime (C1)', () => {
   it('does not multiply listeners or ResizeObservers across repeated enter/exit cycles and observes content wrappers', () => {
     vi.stubGlobal('ResizeObserver', FakeResizeObserver)
     const windowListeners = trackEventListeners(window)
-    const project = getRoom('order-flow')
+    const project = getRoom('operations')
 
     let scrollerListeners: ReturnType<typeof trackEventListeners> | null = null
     let scrollerNode: HTMLDivElement | null = null
@@ -277,7 +277,7 @@ describe('CaseStudyRoom & useCaseStudyRail active-only lifetime (C1)', () => {
         sections: CASE_SECTIONS,
         active: true,
         lang: 'en',
-        roomId: 'ai-rag',
+        roomId: 'agents',
       })
 
       latestState = {
@@ -447,7 +447,7 @@ describe('CaseStudyRoom & useCaseStudyRail active-only lifetime (C1)', () => {
 
     function DynamicLayoutProbe({
       lang,
-      roomId = 'ai-rag',
+      roomId = 'agents',
     }: {
       readonly lang: Lang
       readonly roomId?: RoomId
@@ -616,7 +616,7 @@ describe('CaseStudyRoom & useCaseStudyRail active-only lifetime (C1)', () => {
     problemTop = 904 // stop = 700
     detailsTop = 1204 // stop = 1000
     currentScrollTop = 0
-    rerender(<DynamicLayoutProbe lang="zh" roomId="order-flow" />)
+    rerender(<DynamicLayoutProbe lang="zh" roomId="operations" />)
 
     expect(api.isPinned()).toBe(false)
     expect(api.activeSection).toBe('overview')
@@ -649,7 +649,7 @@ describe('CaseStudyRoom & useCaseStudyRail active-only lifetime (C1)', () => {
         sections: CASE_SECTIONS,
         active,
         lang: 'en',
-        roomId: 'analytics',
+        roomId: 'telemetry',
       })
       api = {
         activeSection: rail.activeSection,
@@ -890,7 +890,7 @@ describe('RoomShell typed content dispatch & lifecycle semantics (C1 + C2)', () 
     const onSelectRoom = vi.fn<(room: RoomId) => void>()
     const { container, rerender } = render(
       <RoomShell
-        room="ai-rag"
+        room="agents"
         active={false}
         settled={false}
         lang="en"
@@ -905,7 +905,7 @@ describe('RoomShell typed content dispatch & lifecycle semantics (C1 + C2)', () 
     // Enter room -> demo opens, scrollTop resets to 0.
     scroller.scrollTop = 360
     rerender(
-      <RoomShell room="ai-rag" active settled lang="en" onSelectRoom={onSelectRoom} />,
+      <RoomShell room="agents" active settled lang="en" onSelectRoom={onSelectRoom} />,
     )
     expect(scroller.scrollTop).toBe(0)
     expect(container.querySelector('.project-frame')?.childElementCount).toBeGreaterThan(0)
@@ -914,7 +914,7 @@ describe('RoomShell typed content dispatch & lifecycle semantics (C1 + C2)', () 
     scroller.scrollTop = 480
     rerender(
       <RoomShell
-        room="ai-rag"
+        room="agents"
         active={false}
         settled={false}
         lang="en"
@@ -925,7 +925,7 @@ describe('RoomShell typed content dispatch & lifecycle semantics (C1 + C2)', () 
 
     // Re-enter room -> scrollTop resets to 0 while demo remains mounted.
     rerender(
-      <RoomShell room="ai-rag" active settled lang="en" onSelectRoom={onSelectRoom} />,
+      <RoomShell room="agents" active settled lang="en" onSelectRoom={onSelectRoom} />,
     )
     expect(scroller.scrollTop).toBe(0)
     expect(container.querySelector('.project-frame')?.childElementCount).toBeGreaterThan(0)
