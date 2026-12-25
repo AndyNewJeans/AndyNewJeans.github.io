@@ -11,15 +11,16 @@ pnpm dev
 
 ## Local Verification & Release Gates
 
-Run the full static, unit, security, build, and bundle-budget gate locally:
+Use one command for linting, type checks, tests, privacy, the production build and size limits.
 
 ```bash
 pnpm check
 ```
 
-`pnpm check` executes in order:
+The checks run in this order.
+
 1. `pnpm lint` — Oxlint (`--deny-warnings`, import-boundary rules across `src/` and `tests/`).
-2. `pnpm typecheck` — `tsc -b` (split strict `tsconfig.app.json` + isolated `tsconfig.vendor.json`).
+2. `pnpm typecheck` — `tsc -b` (strict app, unit and browser tests, build configuration and isolated vendor types).
 3. `pnpm check:arch` — pinned `fallow architecture` verifying directed layer boundaries and zero import cycles.
 4. `pnpm check:dead-code` — pinned `fallow dead-code` verifying zero unused files, exports, types, class members, or dependencies.
 5. `pnpm test` — Vitest unit & component regression suite (`tests/unit/`).
@@ -27,37 +28,41 @@ pnpm check
 7. `pnpm build` — production Vite build emitting strict SHA-256 CSP headers in `dist/index.html` and `dist/404.html`.
 8. `pnpm check:budget` — `scripts/check-bundle-budget.mjs` enforcing first-paint JS, CSS, single-chunk, and combined asset limits.
 
-Run the Chromium Playwright E2E suite against the built `dist/` bundle:
+Run the Chromium Playwright E2E suite against the built `dist/` bundle.
 
 ```bash
 pnpm test:e2e
 ```
 
-## Module Ownership & Architecture Boundaries
+## Where to make changes
 
-Directed zone boundaries are enforced by `.fallowrc.json` and `.oxlintrc.json`:
+| Change | Start here |
+| --- | --- |
+| Room order, labels, copy or charm positions | `src/domain/rooms.ts` defines the registry. The same order drives keyboard focus and dock slots. Shared text lives in `copy.ts` and toolkit items in `stack.ts`. |
+| Layout, hit areas or dock placement | `src/engine/layout.ts` calculates each charm's size, home and travel bounds from the viewport. |
+| Pickup, friction or swing | `src/engine/gestures.ts` handles the grip and drag threshold. `suspension.ts` controls the seal, ring and face. `src/styles/charms.css` draws the lift and tilt. |
+| Room slides, focus or input | `src/features/world/useRoomTransition.ts` coordinates navigation and focus. `useBasinInput.ts` handles pointer capture, keyboard activation and previews. |
+| Case studies or toolkit | `src/features/rooms/` groups each page with its behavior. The project rail and Plotline tour live under `case-study/`. |
+| Rain, text or glass | `src/graphics/pane/` contains droplet physics in `water.ts`, text layout in `basinTextTexture.ts` and the GLSL programs in `shaders/`. |
+| Theme, language, history, clock or clipboard | `src/platform/` owns browser integrations. `src/adapters/liquid-glass/` wraps the glass controls. |
 
-- `src/domain/` — Canonical room registry, bilingual copy, stack categories, and pure domain types (no outward imports).
-- `src/platform/` — Browser integration for theme, language, history, time and clipboard. `media.ts` provides media query snapshots and subscriptions. A null query suspends observation for an inactive room.
-- `src/engine/` — `WorldSimulation` coordinates layout, input and frame output through one interface. `camera.ts` tracks the viewport target, `gestures.ts` owns the active pointer and release velocity, and `physics.ts` advances toy movement and collisions. `FrameScheduler` orders each frame.
-- `src/graphics/` — WebGL2 context/framebuffer primitives, frosted glass pane, foliage, and water renderer, and 3D creature sculptures (may runtime-import `domain`; type-only `engine` and `platform`).
-- `src/adapters/` — Thin adapters isolating vendored Liquid Glass (`src/adapters/liquid-glass/`) and 3D creatures (`src/adapters/GlassCreature.tsx`) (only `src/adapters/liquid-glass/` may import `src/components/liquid-glass/` or `@ui-sdk/*`).
-- `src/features/` — Chrome controls, world stage/interactions/lifecycle, rooms (`AboutRoom`, `StackRoom`, `CaseStudyRoom`), and specimens (may import `domain`, `platform`, `engine`; type-only `adapters`).
-- `src/components/liquid-glass/` — Read-only subset of the [Liquid Glass kit](https://github.com/bilalgursen/liquid-glass). When updating it, start from the adapters and include only the files their imports require, including lazy imports for the switch and notifications.
-- `src/styles/` — Modular CSS layered cleanly under `@layer theme, base, components, app, utilities;` (`src/styles/index.css`) so app styles stay above Tailwind Preflight.
+To change a pendant, edit its SVG in `scripts/charms/` or Plotline’s existing `src/features/rooms/case-study/plotline/images/icon.svg`. Run `pnpm render:charms` with Playwright Chromium installed. The basin, dock and room previews share the resulting WebP files in `public/charms/` through `RoomIcon`.
 
-### Rendering and startup
+## How the page runs
 
-- The home page positions five empty room anchors. Room contents mount on first visit and stay mounted for slides and return visits. The first room also activates its font stylesheet.
-- Language and copy controls work before their decorative glass layers load. The production entry budget is 485 KiB raw and 165 KiB gzipped.
-- A worker builds the creature meshes and transfers their buffers to the shared WebGL studio. Each still image stays visible until its canvas has a valid frame. Run `pnpm render:creatures` after changing the models.
-- The pane reuses the forest and its blur textures between 20 Hz updates. Rain and interaction continue on every active frame. Resizing or changing the lighting refreshes the forest immediately.
+`App` connects routing and preferences to the controls, stage and notifications. `WorldStage` keeps one anchor per room. `RoomShell` mounts the contents on first visit and retains them across slides. Only the active room owns focus and scroll listeners. The first visit loads the room fonts. Language and copy controls work while their glass layers load.
 
-### Interaction ownership
+`useWorld` creates one simulation, DOM binding and scheduler for each mounted stage. A frame starts at the earliest phase that needs work.
 
-- `useRoomTransition` decides when a destination settles and receives focus. The camera callback and timeout both complete the same transition. `roomMotion.ts` sets the exit delay shared by navigation, the rail and scroll reveals.
-- `StackRoom` gives the current interaction to the mouse, keyboard or modal. A single timer bridges gaps between cards. Keyboard focus and modal activation cancel it.
-- `useCaseStudyRail` coordinates section jumps and draws the runner. `railGeometry.ts` measures and interpolates section positions. `observeRail.ts` manages listeners and pending frames while the room is active. Scroll frames read only `scrollTop` and reuse cached measurements.
+1. **Physics** updates the camera, charm bodies and cup contacts in CSS pixels in `WorldSimulation`. The camera and charms share the spring in `spring.ts`.
+2. **DOM** reads the bodies in `WorldDom.paint` and applies positions and hinge angles. React handles structural changes such as opening a room.
+3. **WebGL** consumes the same cup contacts, converting to shader coordinates at upload. `PaneRenderer` manages context loss and presentation, `PaneMotion` advances animation and `PanePass` draws the layers. The canopy and its blur textures refresh at 20 Hz, on resize or when lighting changes.
+
+A rain-only frame skips physics and DOM work. The scheduler sleeps once all phases settle and pauses while the document is hidden. For GPU allocations, register resources immediately with `createResources` so partial setup and normal disposal release them in reverse order.
+
+### Import boundaries
+
+`.fallowrc.json` and `.oxlintrc.json` enforce the dependency rules. Domain data, simulation and graphics stay free of React. The simulation imports only domain code. Graphics can import domain code and types from the engine and platform. Features use the public adapters to access the pane and glass controls. Only the Liquid Glass adapter imports `@ui-sdk/*` or the [vendored kit](https://github.com/bilalgursen/liquid-glass) in `src/components/liquid-glass/`.
 
 ## CI & Deployment
 

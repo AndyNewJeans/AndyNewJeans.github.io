@@ -51,24 +51,16 @@ const SECRET_PATTERNS = [
 const BLANK_TARGET_TAG_RE = /<a\b[^>]*\btarget\s*=\s*(?:"_blank"|'_blank'|\{\s*['"]_blank['"]\s*\})[^>]*>/gi
 const REL_ATTR_RE = /\brel\s*=\s*(?:"([^"]*)"|'([^']*)'|\{\s*['"]([^'"]*)['"]\s*\})/i
 
-function collectFiles(targetPath, out) {
-  const fullPath = join(ROOT, targetPath)
-  if (!existsSync(fullPath)) return
+const SKIP_NAMES = new Set(['node_modules', '.git'])
 
-  const stat = statSync(fullPath)
-  if (stat.isFile()) {
-    if (TEXT_EXTENSIONS.has(extname(fullPath).toLowerCase())) {
-      out.push(fullPath)
-    }
-    return
-  }
-
-  if (!stat.isDirectory()) return
-
-  for (const entry of readdirSync(fullPath, { withFileTypes: true })) {
-    if (entry.name === 'node_modules' || entry.name === '.git') continue
-    collectFiles(join(targetPath, entry.name), out)
-  }
+function collectFiles(path) {
+  const stat = statSync(path, { throwIfNoEntry: false })
+  if (!stat) return []
+  if (stat.isFile()) return [path]
+  if (!stat.isDirectory()) return []
+  return readdirSync(path)
+    .filter(name => !SKIP_NAMES.has(name))
+    .flatMap(name => collectFiles(join(path, name)))
 }
 
 function loadDenylist() {
@@ -94,7 +86,8 @@ function loadDenylist() {
     const escaped = term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
     const asciiWord = /^[A-Za-z0-9]/.test(term) && /[A-Za-z0-9]$/.test(term)
     return {
-      term,
+      name: 'Denylist match',
+      describe: () => `matched external denylist entry (${term.length} chars)`,
       regex: new RegExp(asciiWord ? `\\b${escaped}\\b` : escaped, 'gi'),
     }
   })
@@ -108,97 +101,54 @@ function lineNumberAt(content, index) {
   return line
 }
 
-function scanEmails(relPath, content, findings) {
-  EMAIL_RE.lastIndex = 0
-  let match = EMAIL_RE.exec(content)
-  while (match !== null) {
-    const value = match[0]
-    const lower = value.toLowerCase()
-    if (!lower.endsWith('@users.noreply.github.com') && !ALLOWED_PUBLIC_EMAILS.has(lower)) {
-      findings.push({
-        file: relPath,
-        line: lineNumberAt(content, match.index),
-        rule: 'Email address',
-        detail: value,
-      })
-    }
-    match = EMAIL_RE.exec(content)
-  }
+// Each rule describes a match or returns null for an allowed value.
+function describeEmail(value) {
+  const lower = value.toLowerCase()
+  if (lower.endsWith('@users.noreply.github.com') || ALLOWED_PUBLIC_EMAILS.has(lower)) return null
+  return value
 }
 
-function scanPatternRules(relPath, content, denylist, findings) {
-  for (const pattern of SECRET_PATTERNS) {
-    pattern.regex.lastIndex = 0
-    let hit = pattern.regex.exec(content)
-    while (hit !== null) {
-      findings.push({
-        file: relPath,
-        line: lineNumberAt(content, hit.index),
-        rule: pattern.name,
-        detail: hit[0].slice(0, 48),
-      })
-      hit = pattern.regex.exec(content)
-    }
-  }
-
-  for (const entry of denylist) {
-    entry.regex.lastIndex = 0
-    let hit = entry.regex.exec(content)
-    while (hit !== null) {
-      findings.push({
-        file: relPath,
-        line: lineNumberAt(content, hit.index),
-        rule: 'Denylist match',
-        detail: `matched external denylist entry (${entry.term.length} chars)`,
-      })
-      hit = entry.regex.exec(content)
-    }
-  }
+function describeLink(tag) {
+  const rel = tag.match(REL_ATTR_RE)?.slice(1).find(Boolean) ?? ''
+  const tokens = new Set(rel.toLowerCase().split(/\s+/))
+  if (tokens.has('noopener') && tokens.has('noreferrer')) return null
+  return 'Missing rel="noopener noreferrer"'
 }
 
-function scanBlankTargetLinks(relPath, content, findings) {
-  BLANK_TARGET_TAG_RE.lastIndex = 0
-  let tagMatch = BLANK_TARGET_TAG_RE.exec(content)
-  while (tagMatch !== null) {
-    const relMatch = REL_ATTR_RE.exec(tagMatch[0])
-    const relTokens = (relMatch?.[1] ?? relMatch?.[2] ?? relMatch?.[3] ?? '')
-      .toLowerCase()
-      .split(/\s+/)
-      .filter(Boolean)
-    if (!relTokens.includes('noopener') || !relTokens.includes('noreferrer')) {
-      findings.push({
-        file: relPath,
-        line: lineNumberAt(content, tagMatch.index),
-        rule: 'Unsafe target="_blank"',
-        detail: 'Missing rel="noopener noreferrer"',
-      })
+function describePattern(value) {
+  return value.slice(0, 48)
+}
+
+function scanFile(path, rules) {
+  const file = relative(ROOT, path)
+  const content = readFileSync(path, 'utf8')
+  const findings = []
+  for (const { name, regex, describe = describePattern } of rules) {
+    for (const match of content.matchAll(regex)) {
+      const detail = describe(match[0])
+      if (detail) findings.push({ file, line: lineNumberAt(content, match.index), rule: name, detail })
     }
-    tagMatch = BLANK_TARGET_TAG_RE.exec(content)
   }
-}
-
-function scanFile(filePath, denylist, findings) {
-  const relPath = relative(ROOT, filePath)
-  const content = readFileSync(filePath, 'utf8')
-  const ext = extname(filePath).toLowerCase()
-
-  scanEmails(relPath, content, findings)
-  scanPatternRules(relPath, content, denylist, findings)
-  if (MARKUP_EXTENSIONS.has(ext)) {
-    scanBlankTargetLinks(relPath, content, findings)
-  }
-}
-
-const files = []
-for (const target of SCAN_TARGETS) {
-  collectFiles(target, files)
+  return findings
 }
 
 const denylist = loadDenylist()
-const findings = []
-for (const file of files) {
-  scanFile(file, denylist, findings)
-}
+const textRules = [
+  { name: 'Email address', regex: EMAIL_RE, describe: describeEmail },
+  ...SECRET_PATTERNS,
+  ...denylist,
+]
+const markupRules = [
+  ...textRules,
+  { name: 'Unsafe target="_blank"', regex: BLANK_TARGET_TAG_RE, describe: describeLink },
+]
+
+const files = SCAN_TARGETS
+  .flatMap(target => collectFiles(join(ROOT, target)))
+  .filter(path => TEXT_EXTENSIONS.has(extname(path).toLowerCase()))
+const findings = files.flatMap(path =>
+  scanFile(path, MARKUP_EXTENSIONS.has(extname(path).toLowerCase()) ? markupRules : textRules),
+)
 
 if (findings.length > 0) {
   console.error(`\n[check:privacy] FAILED — ${findings.length} issue(s) across ${files.length} files:\n`)

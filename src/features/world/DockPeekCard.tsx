@@ -1,67 +1,31 @@
-import type { CSSProperties, ReactNode } from 'react'
-import { ROOM_REGISTRY, t, type Lang, type RoomId, type RoomSide } from '@/domain'
-import { computePeekPosition } from '@/engine'
-import type { DockPeekState } from './types'
+import type { CSSProperties } from 'react'
+import { ROOM_REGISTRY, t, type Lang } from '@/domain'
+import { RoomIcon } from '@/features/icons'
+import type { DockPeekState } from './useBasinInput'
 
-export interface DockPeekCardProps {
+interface DockPeekCardProps {
   readonly peek: DockPeekState | null
-  readonly activeRoom: RoomId | null
-  readonly compact: boolean
-  readonly viewportW: number
-  readonly viewportH: number
   readonly lang: Lang
-  readonly renderSpecimen: (id: RoomId, className?: string) => ReactNode
 }
 
-export function DockPeekCard({
-  peek,
-  activeRoom,
-  compact,
-  viewportW,
-  viewportH,
-  lang,
-  renderSpecimen,
-}: DockPeekCardProps) {
-  if (compact || !peek) {
-    return null
-  }
-
-  const peekRoom = ROOM_REGISTRY[peek.id]
-  const peekVisible = Boolean(activeRoom && peek.visible && peek.id !== activeRoom)
-  const activeSide: RoomSide = activeRoom ? ROOM_REGISTRY[activeRoom].side : 'top'
-  const pos = computePeekPosition({
-    x: peek.x,
-    y: peek.y,
-    basinLeft: peek.basinLeft,
-    basinRight: peek.basinRight,
-    basinTop: peek.basinTop,
-    basinBottom: peek.basinBottom,
-    activeSide,
-    viewportW,
-    viewportH,
-  })
+export function DockPeekCard({ peek, lang }: DockPeekCardProps) {
+  if (!peek) return null
+  const { id, visible, side, width, left, top } = peek
+  const room = ROOM_REGISTRY[id]
+  const style = {
+    width,
+    transform: `translate3d(${left.toFixed(1)}px, ${top.toFixed(1)}px, 0) scale(${visible ? 1 : 0.96})`,
+    '--peek-accent': room.accentHex,
+  } as CSSProperties
 
   return (
-    <div
-      className={`peek ${peekVisible ? 'on' : ''}`}
-      data-side={pos.side}
-      style={
-        {
-          transform: `translate3d(${pos.left.toFixed(1)}px, ${pos.top.toFixed(1)}px, 0) scale(${peekVisible ? 1 : 0.96})`,
-          '--peek-accent': peekRoom.accentHex,
-        } as CSSProperties
-      }
-      aria-hidden="true"
-    >
-      <span
-        className="peek-specimen"
-        style={{ '--peek-accent': peekRoom.accentHex } as CSSProperties}
-      >
-        {renderSpecimen(peekRoom.id, 'size-9')}
+    <div className={visible ? 'peek on' : 'peek'} data-side={side} style={style} aria-hidden="true">
+      <span className="peek-icon">
+        <RoomIcon id={id} className="size-9" />
       </span>
       <div className="peek-cap">
-        <b>{t(peekRoom.label, lang)}</b>
-        <span>{t(peekRoom.previewSub, lang)}</span>
+        <b>{t(room.label, lang)}</b>
+        <span>{t(room.previewSub, lang)}</span>
       </div>
     </div>
   )

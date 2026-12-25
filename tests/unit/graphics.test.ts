@@ -1,18 +1,15 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { createElement } from 'react'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { assert, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   GlassCopyAction,
   GlassNotifications,
   measureGlassHost,
   scheduleGlassMeasureAll,
 } from '@/adapters/liquid-glass'
-import { WaterPass, createFoliagePrng } from '@/graphics/pane'
-import { createFoliage, growCanopy } from '@/graphics/pane/foliage'
+import { WaterPass } from '@/graphics/pane/waterPass'
+import { createFoliage, createFoliagePrng, growCanopy } from '@/graphics/pane/foliage'
 import type { PaneFrameInput } from '@/engine/types'
-import { ROOM_IDS } from '@/domain'
-import { sculpt } from '@/graphics/creatures/models'
-import { articulation, eyeOpening, type Pose } from '@/graphics/creatures/pose'
 import { RenderTarget, createProgram } from '@/graphics/gl'
 
 afterEach(() => {
@@ -61,6 +58,7 @@ describe('3D canopy foliage', () => {
     for (let i = 0; i < canopy.length; i += 8) {
       const [x, y, depth, length] = canopy.subarray(i, i + 4)
       expect(length).toBeGreaterThan(0)
+      assert.isDefined(depth)
       expect(depth).toBeGreaterThan(0)
       expect(depth).toBeLessThan(1)
       depths.push(depth)
@@ -358,27 +356,6 @@ describe('GlassCopyAction state machine', () => {
   })
 })
 
-describe('Sculpted glass creatures', () => {
-  it.each(ROOM_IDS)('keeps the sleeping pose for %s until it wakes', (id) => {
-    expect(eyeOpening(id, true, false)).toBe(0)
-    expect(eyeOpening(id, true, true)).toBe(1)
-    expect(eyeOpening(id, false, true)).toBe(1)
-    expect(eyeOpening(id, false, false)).toBe(id === 'stack' ? 0 : 1)
-  })
-
-  it.each(ROOM_IDS)('builds a complete indexed mesh with moving joints for %s', (id) => {
-    const mesh = sculpt(id)
-    expect(mesh.vertices.every(Number.isFinite)).toBe(true)
-    expect(mesh.vertices.length % 13).toBe(0)
-    expect(mesh.indices.every(i => i >= 0 && i < mesh.vertices.length / 13)).toBe(true)
-    expect(mesh.parts.length).toBeGreaterThan(1)
-    expect(mesh.parts.reduce((count, part) => count + part.count, 0)).toBe(mesh.indices.length)
-    const base: Pose = {id, time:0, night:false, active:0, look:0, roll:0, pitch:0, swing:0}
-    const pose = (active: number) => mesh.parts.map(({joint}) => articulation(joint, {...base, active}))
-    expect(pose(1)).not.toEqual(pose(0))
-  })
-})
-
 describe('Lazy notifications and WebGL2 core safety', () => {
   it('keeps GlassNotifications unmounted until first notification call', () => {
     const { container } = render(createElement(GlassNotifications))
@@ -463,7 +440,15 @@ describe('Lazy notifications and WebGL2 core safety', () => {
 
     // Allocate on first real size
     expect(colorRt.ensureSize(256, 160)).toBe(true)
+    expect([colorRt.width, colorRt.height]).toEqual([256, 160])
+    const texture = colorRt.texture
+    expect(texture).not.toBeNull()
+    colorRt.clear()
+    expect(gl.viewport).toHaveBeenCalledWith(0, 0, 256, 160)
+    expect(gl.clearColor).toHaveBeenCalledWith(0, 0, 0, 0)
+    expect(gl.clear).toHaveBeenCalledWith(gl.COLOR_BUFFER_BIT)
     expect(colorRt.ensureSize(256, 160)).toBe(false)
+    expect(colorRt.texture).toBe(texture)
     expect(depthRt.ensureSize(320, 200)).toBe(true)
     expect(depthRt.ensureSize(320, 200)).toBe(false)
 
@@ -488,6 +473,7 @@ describe('Lazy notifications and WebGL2 core safety', () => {
     expect(gl.framebufferRenderbuffer).toHaveBeenCalledTimes(1)
 
     colorRt.dispose()
+    expect([colorRt.width, colorRt.height, colorRt.texture]).toEqual([0, 0, null])
     depthRt.dispose()
     expect(gl.deleteRenderbuffer).toHaveBeenCalledTimes(1)
     expect(deleteTexture).toHaveBeenCalledTimes(2)
@@ -565,7 +551,7 @@ describe('Lazy notifications and WebGL2 core safety', () => {
     const input: PaneFrameInput = {
       basinWidth: 1228,
       basinHeight: 678,
-      toys: [],
+      cups: [],
     }
 
     for (let i = 0; i < 4; i++) {

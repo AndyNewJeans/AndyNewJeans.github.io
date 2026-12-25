@@ -1,20 +1,31 @@
 import type { PaneFrameInput } from '@/engine/types'
-import { RenderTarget, createProgram, type CompiledProgram } from '@/graphics/gl'
+import { RenderTarget, createProgram, createResources } from '@/graphics/gl'
 import fullscreenVert from './shaders/fullscreen.vert?raw'
 import rainFrag from './shaders/rain.frag?raw'
 import dropsVert from './shaders/drops.vert?raw'
 import dropsFrag from './shaders/drops.frag?raw'
 import { GlassWater } from './water'
 
-const RAIN_UNIFORMS = ['uSize', 'uTime', 'uCreature'] as const
+const RAIN_UNIFORMS = ['uSize', 'uTime', 'uDraggedCup'] as const
 const BATCH_SIZE = 192
 const DROP_UNIFORMS = ['uSize', 'uDrops'] as const
 
+function createWaterResources(gl: WebGL2RenderingContext) {
+  return createResources(({ keep }) => ({
+    rain: keep(new RenderTarget(gl)),
+    rainProgram: keep(createProgram(gl, fullscreenVert, rainFrag, RAIN_UNIFORMS)),
+    dropProgram: keep(createProgram(
+      gl,
+      dropsVert.replace('BATCH_SIZE', String(BATCH_SIZE)),
+      dropsFrag,
+      DROP_UNIFORMS,
+    )),
+  }))
+}
+
 export class WaterPass {
   private readonly gl: WebGL2RenderingContext
-  private readonly rainProgram: CompiledProgram<(typeof RAIN_UNIFORMS)[number]>
-  private readonly dropProgram: CompiledProgram<(typeof DROP_UNIFORMS)[number]>
-  private readonly rain: RenderTarget
+  private readonly resources: ReturnType<typeof createWaterResources>
   private readonly water = new GlassWater()
   private readonly instances = new Float32Array(BATCH_SIZE * 4)
   private active = false
@@ -24,21 +35,7 @@ export class WaterPass {
 
   constructor(gl: WebGL2RenderingContext) {
     this.gl = gl
-    this.rain = new RenderTarget(gl)
-    let rain: typeof this.rainProgram | undefined
-    try {
-      rain = createProgram(gl, fullscreenVert, rainFrag, RAIN_UNIFORMS)
-      this.rainProgram = rain
-      this.dropProgram = createProgram(
-        gl,
-        dropsVert.replace('BATCH_SIZE', String(BATCH_SIZE)),
-        dropsFrag,
-        DROP_UNIFORMS,
-      )
-    } catch (error) {
-      rain?.dispose()
-      throw error
-    }
+    this.resources = createWaterResources(gl)
   }
 
   resize(width: number, height: number): void {
@@ -56,31 +53,32 @@ export class WaterPass {
   // The background and interactive beads share the same surface and lighting.
   renderRain(w: number, h: number): WebGLTexture | null {
     const gl = this.gl
+    const { rain: target, rainProgram, dropProgram } = this.resources
     const { drops, tracks } = this.water
     const scale = Math.min(1, 1800 / Math.max(w, h))
-    this.rain.ensureSize(w * scale, h * scale)
+    target.ensureSize(w * scale, h * scale)
     if (!this.active) {
-      this.rain.clear()
-      return this.rain.texture
+      target.clear()
+      return target.texture
     }
-    this.rain.bind()
-    this.rainProgram.use()
-    const { creature } = this.water
-    const rain = this.rainProgram.uniforms
+    target.bind()
+    rainProgram.use()
+    const { cup } = this.water
+    const rain = rainProgram.uniforms
     gl.uniform2f(rain.uSize, this.width, this.height)
     gl.uniform1f(rain.uTime, this.time)
     gl.uniform4f(
-      rain.uCreature,
-      creature.x,
-      this.height - creature.y,
-      creature.rx > 1 ? creature.rx : 0,
-      creature.ry,
+      rain.uDraggedCup,
+      cup.x,
+      this.height - cup.y,
+      cup.radius > 1 ? cup.radius : 0,
+      cup.radius,
     )
     gl.drawArrays(gl.TRIANGLES, 0, 3)
-    if (!drops.length && !tracks.length) return this.rain.texture
+    if (!drops.length && !tracks.length) return target.texture
 
-    this.dropProgram.use()
-    const u = this.dropProgram.uniforms
+    dropProgram.use()
+    const u = dropProgram.uniforms
     gl.uniform2f(u.uSize, this.width, this.height)
     gl.enable(gl.BLEND)
     gl.blendEquation(gl.MAX)
@@ -110,12 +108,10 @@ export class WaterPass {
     draw()
     gl.blendEquation(gl.FUNC_ADD)
     gl.disable(gl.BLEND)
-    return this.rain.texture
+    return target.texture
   }
 
   dispose(): void {
-    this.rain.dispose()
-    this.rainProgram.dispose()
-    this.dropProgram.dispose()
+    this.resources.dispose()
   }
 }

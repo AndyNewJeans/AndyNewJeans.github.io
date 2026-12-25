@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import type { ProjectRoomId } from '@/domain'
-import { Specimen } from '@/features/specimens'
+import { RoomIcon } from '@/features/icons'
 
 interface DemoProps {
   project: ProjectRoomId
@@ -24,7 +24,7 @@ export function DemoStage({
   return (
     <aside className="demo-stage" aria-label={label}>
       <div className="demo-pitch">
-        <Specimen id={project} className="demo-creature" />
+        <RoomIcon id={project} className="demo-charm" />
         <p>
           {title[0]} <span>{title[1]}</span>
         </p>

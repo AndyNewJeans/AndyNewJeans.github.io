@@ -1,86 +1,119 @@
+import { createRef } from 'react'
 import { ROOM_IDS, type RoomId } from '@/domain'
 import {
   computeBasinRect,
   computeRoomRects,
-  type BasinViewportRect,
+  coversHeadline,
+  type CharmBody,
   type LayoutMetrics,
+  type WorldRect,
   type WorldSimulation,
 } from '@/engine'
 
-export interface WorldDomRefs {
-  readonly world: HTMLDivElement | null
-  readonly headline: HTMLDivElement | null
-  readonly items: Partial<Record<RoomId, HTMLDivElement | null>>
-  readonly lenses: Partial<Record<RoomId, HTMLButtonElement | null>>
-}
-
-export function readBasinViewportRect(basinWrap: HTMLDivElement | null): BasinViewportRect | null {
-  if (!basinWrap) return null
-  const rect = basinWrap.getBoundingClientRect()
+function createRoomRefs() {
   return {
-    left: rect.left,
-    top: rect.top,
-    width: rect.width,
-    height: rect.height,
+    section: createRef<HTMLElement>(),
+    item: createRef<HTMLDivElement>(),
+    button: createRef<HTMLButtonElement>(),
   }
 }
 
-export function applyWorldLayout(
-  m: LayoutMetrics,
-  basinWrap: HTMLDivElement | null,
-  roomEls: Partial<Record<RoomId, HTMLElement | null>>,
-): void {
-  if (basinWrap) {
-    const basin = computeBasinRect(m)
-    basinWrap.style.borderRadius = `${m.basinRadius}px`
-    basinWrap.style.left = `${basin.left.toFixed(1)}px`
-    basinWrap.style.top = `${basin.top.toFixed(1)}px`
-    basinWrap.style.width = `${basin.width.toFixed(1)}px`
-    basinWrap.style.height = `${basin.height.toFixed(1)}px`
+export type RoomRefs = ReturnType<typeof createRoomRefs>
+
+function place(el: HTMLElement | null, rect: WorldRect) {
+  if (!el) return
+  el.style.left = rect.left.toFixed(1) + 'px'
+  el.style.top = rect.top.toFixed(1) + 'px'
+  el.style.width = rect.width.toFixed(1) + 'px'
+  el.style.height = rect.height.toFixed(1) + 'px'
+}
+
+function sizeButton(button: HTMLButtonElement, size: number, radius: number) {
+  const width = size + 'px'
+  if (button.style.width !== width) {
+    button.style.width = width
+    button.style.height = width
+  }
+  const corner = radius + 'px'
+  if (button.style.borderRadius !== corner) button.style.borderRadius = corner
+}
+
+function paintSuspension(style: CSSStyleDeclaration, b: Readonly<CharmBody>) {
+  // The face rotates relative to the link, which pivots at the cup.
+  if (b.ring || b.face) {
+    style.setProperty('--ring-angle', b.ring.toFixed(5) + 'rad')
+    style.setProperty('--face-angle', (b.face - b.ring).toFixed(5) + 'rad')
+  } else if (style.getPropertyValue('--ring-angle')) {
+    style.removeProperty('--ring-angle')
+    style.removeProperty('--face-angle')
   }
 
-  const roomRects = computeRoomRects(m)
-  for (const id of ROOM_IDS) {
-    const el = roomEls[id]
-    if (!el) continue
-    const r = roomRects[id]
-    el.style.left = `${r.left.toFixed(1)}px`
-    el.style.top = `${r.top.toFixed(1)}px`
-    el.style.width = `${r.width.toFixed(1)}px`
-    el.style.height = `${r.height.toFixed(1)}px`
+  if (b.lift) {
+    style.setProperty('--rise', Math.max(0, b.lift).toFixed(4))
+    style.setProperty('--press', Math.max(0, -b.lift).toFixed(4))
+    style.setProperty('--pull-x', b.peelX.toFixed(4))
+    style.setProperty('--pull-y', b.peelY.toFixed(4))
+  } else if (style.getPropertyValue('--rise')) {
+    for (const key of ['--rise', '--press', '--pull-x', '--pull-y']) style.removeProperty(key)
   }
 }
 
-export function applyWorldFrame(
-  sim: WorldSimulation,
-  refs: WorldDomRefs,
-  forceMeasure = false,
-): void {
-  const cam = sim.getCamera()
-  if (refs.world) {
-    refs.world.style.transform = `translate3d(${cam.x.toFixed(2)}px, ${cam.y.toFixed(2)}px, 0)`
-  }
-  if (refs.headline) {
-    refs.headline.style.opacity = sim.getHeadlineOpacity().toFixed(3)
-  }
+function paintCharm(refs: RoomRefs, body: Readonly<CharmBody>, metrics: LayoutMetrics, docked: boolean) {
+  const item = refs.item.current
+  const button = refs.button.current
+  if (!item || !button) return
+  item.style.transform = `translate3d(${body.x.toFixed(2)}px, ${body.y.toFixed(2)}px, 0) translate(-50%, -50%)`
+  paintSuspension(item.style, body)
+  const overCenter = String(!docked && coversHeadline(body.x, body.y, metrics))
+  if (item.dataset.overCenter !== overCenter) item.dataset.overCenter = overCenter
 
-  for (const rs of sim.getToyRenderStates()) {
-    const item = refs.items[rs.id]
-    if (item) {
-      item.style.transform = `translate3d(${rs.renderX.toFixed(2)}px, ${rs.renderY.toFixed(2)}px, 0) translate(-50%, -50%)`
-      // Dataset assignments notify observers even if the value hasn't changed.
-      const overCenter = String(rs.overCenter)
-      const docked = String(rs.docked)
-      if (item.dataset.overCenter !== overCenter) item.dataset.overCenter = overCenter
-      if (item.dataset.docked !== docked) item.dataset.docked = docked
+  const size = Math.round(body.size)
+  const radius = docked ? Math.round(size * 0.26) : metrics.compact ? 26 : 40
+  sizeButton(button, size, radius)
+}
+
+// Each stage owns its DOM targets. Only this module writes per-frame geometry.
+export class WorldDom {
+  readonly viewport = createRef<HTMLElement>()
+  readonly world = createRef<HTMLDivElement>()
+  readonly basin = createRef<HTMLDivElement>()
+  readonly headline = createRef<HTMLDivElement>()
+  readonly rooms = Object.fromEntries(
+    ROOM_IDS.map(id => [id, createRoomRefs()]),
+  ) as Record<RoomId, RoomRefs>
+
+  observeSize(resize: (width: number, height: number) => void) {
+    const target = this.viewport.current!
+    const measure = () => resize(target.clientWidth || window.innerWidth, target.clientHeight || window.innerHeight)
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure)
+    observer?.observe(target)
+    window.addEventListener('resize', measure)
+    measure()
+    return () => {
+      observer?.disconnect()
+      window.removeEventListener('resize', measure)
     }
+  }
 
-    const lens = refs.lenses[rs.id]
-    if (lens && (forceMeasure || rs.sizeChanged)) {
-      lens.dataset.sz = `${rs.width}x${rs.height}`
-      lens.style.width = `${rs.width}px`
-      lens.style.height = `${rs.height}px`
-      lens.style.borderRadius = rs.borderRadius >= 999 ? '9999px' : `${rs.borderRadius}px`
+  layout(metrics: LayoutMetrics) {
+    const basin = this.basin.current
+    place(basin, computeBasinRect(metrics))
+    if (basin) basin.style.borderRadius = metrics.basinRadius + 'px'
+    const rects = computeRoomRects(metrics)
+    for (const id of ROOM_IDS) place(this.rooms[id].section.current, rects[id])
+  }
+
+  paint(sim: WorldSimulation) {
+    const camera = sim.getCamera()
+    const world = this.world.current
+    const headline = this.headline.current
+    if (world) world.style.transform = `translate3d(${camera.x.toFixed(2)}px, ${camera.y.toFixed(2)}px, 0)`
+    if (headline) headline.style.opacity = sim.getHeadlineOpacity().toFixed(3)
+
+    const docked = sim.getPhase() === 'docked'
+    const metrics = sim.getMetrics()
+    for (const body of sim.getBodies()) {
+      paintCharm(this.rooms[body.id], body, metrics, docked)
     }
   }
 }

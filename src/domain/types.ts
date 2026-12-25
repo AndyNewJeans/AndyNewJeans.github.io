@@ -9,19 +9,9 @@ export type RoomSide = 'top' | 'bottom' | 'left' | 'right'
 
 export type StackCategoryId = 'frontend' | 'backend' | 'data' | 'ai' | 'delivery'
 
-export interface ToyShape {
-  readonly w: number
-  readonly h: number
-  readonly radius: number
-}
-
-export interface ToySpec {
-  readonly wideShape: ToyShape
-  readonly compactShape: ToyShape
-  readonly wideAnchor: readonly [number, number]
-  readonly compactAnchor: readonly [number, number]
-  readonly driftPhase: number
-  readonly driftSpeed: number
+export interface CharmAnchors {
+  readonly wide: readonly [number, number]
+  readonly portrait: readonly [number, number]
 }
 
 export interface ProjectHighlight {

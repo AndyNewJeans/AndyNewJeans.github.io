@@ -1,21 +1,21 @@
 import { describe, expect, it } from 'vitest'
 import type { PaneFrameInput } from '@/engine/types'
 import { GlassWater, MAX_DROPS } from '@/graphics/pane/water'
-import { createFoliagePrng } from '@/graphics/pane'
+import { createFoliagePrng } from '@/graphics/pane/foliage'
 
 function basin() {
   const water = new GlassWater(createFoliagePrng(71))
   const input: PaneFrameInput = {
     basinWidth: 1000,
     basinHeight: 600,
-    toys: [],
+    cups: [],
   }
   water.step(1 / 60, input, true)
   return { water, input }
 }
 
 function bead(x: number, y: number, r = 3) {
-  return { x, y, vx: 0, vy: 0, r, age: 1, life: 5 }
+  return { x, y, vx: 0, vy: 0, travel: 0, r, age: 1, life: 5 }
 }
 
 describe('glass basin water', () => {
@@ -39,21 +39,19 @@ describe('glass basin water', () => {
     const idle = basin()
     const stationaryToy = {
       id: 'about' as const,
-      nx: 0.2,
-      ny: 0.25,
-      rx: 0.07,
-      ry: 0.1,
+      x: 200,
+      y: 150,
+      radius: 70,
       dragging: false,
     }
-    const withStationary = { ...input, toys: [stationaryToy] }
+    const withStationary = { ...input, cups: [stationaryToy] }
     for (let i = 0; i < 240; i++) {
-      stationaryToy.nx = 0.2 + Math.sin(i * 0.05) * 0.004
-      stationaryToy.ny = 0.25 + Math.cos(i * 0.05) * 0.004
+      stationaryToy.x = 200 + Math.sin(i * 0.05) * 4
+      stationaryToy.y = 150 + Math.cos(i * 0.05) * 2.4
       water.step(1 / 60, withStationary, true)
       idle.water.step(1 / 60, idle.input, true)
       expect(water.drops.length).toBeLessThanOrEqual(MAX_DROPS)
-      expect(water.creature.rx).toBe(0)
-      expect(water.creature.ry).toBe(0)
+      expect(water.cup.radius).toBe(0)
     }
   })
 
@@ -64,26 +62,42 @@ describe('glass basin water', () => {
     expect(water.tracks).toHaveLength(0)
   })
 
-  it('pushes droplets outside a dragged creature along its path', () => {
+  it('pushes droplets outside a dragged cup along its path', () => {
     const { water, input } = basin()
     const d = bead(515, 300)
     water.drops.push(d)
-    const toy = { id: 'about' as const, nx: 0.5, ny: 0.5, rx: 0.07, ry: 0.1, dragging: false }
-    water.step(0.02, { ...input, toys: [toy] }, true)
+    const toy = { id: 'about' as const, x: 500, y: 300, radius: 70, dragging: false }
+    water.step(0.02, { ...input, cups: [toy] }, true)
     expect(d.x).toBe(515)
     toy.dragging = true
-    water.step(0.02, { ...input, toys: [toy] }, true)
+    water.step(0.02, { ...input, cups: [toy] }, true)
     expect(d.x).toBeGreaterThan(570)
-    expect(water.creature.x).toBe(500)
-    expect(water.creature.rx).toBeGreaterThan(0)
+    expect(water.cup.x).toBe(500)
+    expect(water.cup.radius).toBeGreaterThan(0)
     const betweenFrames = bead(700, 301)
     water.drops.push(betweenFrames)
-    toy.nx = 0.9
-    water.step(0.02, { ...input, toys: [toy] }, true)
+    toy.x = 900
+    water.step(0.02, { ...input, cups: [toy] }, true)
     expect(betweenFrames.y).toBeGreaterThan(360)
-    expect(water.creature.x).toBe(900)
+    expect(water.cup.x).toBe(900)
     for (let i = 0; i < 30; i++) water.step(0.02, input, true)
-    expect(water.creature.rx).toBeLessThan(1)
+    expect(water.cup.radius).toBeLessThan(1)
+  })
+
+  it('never sweeps the gap between the last contact and a reseated cup', () => {
+    const { water, input } = basin()
+    const cup = { id: 'about' as const, x: 300, y: 300, radius: 70, dragging: true }
+    const frame = { ...input, cups: [cup] }
+    const drop = bead(500, 301)
+    water.drops.push(drop)
+    water.step(0.02, frame, true)
+    cup.radius = 0
+    cup.x = 500
+    water.step(0.02, frame, true)
+    cup.radius = 70
+    cup.x = 700
+    water.step(0.02, frame, true)
+    expect(drop).toMatchObject({ x: 500, y: 301, vx: 0, vy: 0 })
   })
 
   it('leaves a fading track behind a falling drop while small beads stay pinned', () => {

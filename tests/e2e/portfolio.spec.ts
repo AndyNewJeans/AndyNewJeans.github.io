@@ -64,50 +64,24 @@ async function verifyWiredGlassCanvasNonBlank(page: Page) {
   expect(box!.width).toBeGreaterThan(200)
   expect(box!.height).toBeGreaterThan(200)
 
-  const sampleCanvas = () =>
-    page.evaluate(
-      () =>
-        new Promise<{
-          width: number
-          height: number
-          nonZeroAlpha: number
-          distinctBuckets: number
-        }>((resolve) => {
-          requestAnimationFrame(() => {
-            const el = document.querySelector<HTMLCanvasElement>('.glass-pane-canvas')
-            if (!el || el.width === 0 || el.height === 0) {
-              resolve({ width: 0, height: 0, nonZeroAlpha: 0, distinctBuckets: 0 })
-              return
-            }
-            const off = document.createElement('canvas')
-            off.width = 64
-            off.height = 64
-            const ctx = off.getContext('2d')
-            if (!ctx) {
-              resolve({ width: el.width, height: el.height, nonZeroAlpha: 0, distinctBuckets: 0 })
-              return
-            }
-            ctx.drawImage(el, 0, 0, 64, 64)
-            const data = ctx.getImageData(0, 0, 64, 64).data
-            let nonZeroAlpha = 0
-            const buckets = new Set<string>()
-            for (let i = 0; i < data.length; i += 16) {
-              const r = data[i] ?? 0
-              const g = data[i + 1] ?? 0
-              const b = data[i + 2] ?? 0
-              const a = data[i + 3] ?? 0
-              if (a > 0) nonZeroAlpha++
-              buckets.add(`${r >> 4}-${g >> 4}-${b >> 4}`)
-            }
-            resolve({
-              width: el.width,
-              height: el.height,
-              nonZeroAlpha,
-              distinctBuckets: buckets.size,
-            })
-          })
-        }),
-    )
+  const sampleCanvas = () => canvas.evaluate(async (el: HTMLCanvasElement) => {
+    await new Promise<number>(resolve => requestAnimationFrame(resolve))
+    const { width, height } = el
+    if (!width || !height) return { width, height, nonZeroAlpha: 0, distinctBuckets: 0 }
+    const sample = document.createElement('canvas')
+    sample.width = sample.height = 64
+    const ctx = sample.getContext('2d')!
+    ctx.drawImage(el, 0, 0, 64, 64)
+    const { data } = ctx.getImageData(0, 0, 64, 64)
+    let nonZeroAlpha = 0
+    const buckets = new Set<number>()
+    // Sample every fourth pixel and keep the high four bits of each color.
+    for (let i = 0; i < data.length; i += 16) {
+      if (data[i + 3]! > 0) nonZeroAlpha++
+      buckets.add(((data[i]! >> 4) << 8) | ((data[i + 1]! >> 4) << 4) | (data[i + 2]! >> 4))
+    }
+    return { width, height, nonZeroAlpha, distinctBuckets: buckets.size }
+  })
 
   await expect
     .poll(async () => (await sampleCanvas()).distinctBuckets, { timeout: 10_000 })
@@ -123,8 +97,7 @@ async function verifyWiredGlassCanvasNonBlank(page: Page) {
 async function openRoomViaToy(page: Page, roomId: (typeof ROOM_IDS)[number]) {
   const toyButton = page.locator(`.glass-block-item.toy-${roomId} .glass-block-lens`)
   await expect(toyButton).toBeVisible()
-  // The idle creatures drift slightly until the pointer enters the glass.
-  await toyButton.click({ force: true })
+  await toyButton.click()
   await expect(page.locator('.studio-app')).toHaveAttribute('data-room', roomId)
   await expect(page).toHaveURL(new RegExp(`#${roomId}$`))
   await expect(page.locator('.room.active.settled')).toBeVisible()
@@ -149,7 +122,7 @@ async function runPortfolioSmoke(page: Page, viewport: { width: number; height: 
   // 1. Verify home stage & non-blank WebGL2 wired glass canvas
   await expect(page.locator('.studio-app')).toHaveAttribute('data-room', 'home')
   await verifyWiredGlassCanvasNonBlank(page)
-  await expect(page.locator('.creature canvas[data-ready="true"]')).toHaveCount(5)
+  await expect(page.locator('.window-charm .charm-face')).toHaveCount(5)
 
   await expect(page.locator('.room .room-content')).toHaveCount(0)
   await expect(page.locator('#room-fonts')).not.toHaveAttribute('href')
@@ -217,16 +190,19 @@ test('mobile 390x844 smoke: canvas, CSP, theme, lang, and all 5 rooms', async ({
   await runPortfolioSmoke(page, { width: 390, height: 844 })
 })
 
-test('language keys and static toys work while the lens and meshes are loading', async ({ page }) => {
+test('language keys and all five charms work while the glass lens loads', async ({ page }) => {
   const loading = Promise.withResolvers<void>()
-  await page.route(/\/(glass-lens|mesh\.worker)-[^/]+\.js$/, async route => {
+  await page.route(/\/glass-lens-[^/]+\.js$/, async route => {
     await loading.promise
     await route.continue()
   })
   try {
     await page.goto('/', { waitUntil: 'domcontentloaded' })
     await expect(page.locator('.glass-pane-canvas')).toHaveAttribute('data-webgl-active', 'true')
-    await expect(page.locator('.creature img:visible')).toHaveCount(5)
+    await expect(page.locator('.charm-face:visible')).toHaveCount(5)
+    await expect.poll(() => page.locator('.window-charm img').evaluateAll(images =>
+      images.every(img => (img as HTMLImageElement).naturalWidth > 0),
+    )).toBe(true)
     await page.getByRole('radio', { name: 'EN' }).press('ArrowRight')
     await expect(page.locator('html')).toHaveAttribute('data-lang', 'zh')
   } finally {
@@ -234,7 +210,7 @@ test('language keys and static toys work while the lens and meshes are loading',
   }
   await expect(page.locator('.chrome-lang-tabs canvas')).toBeAttached()
   await expect(page.getByRole('radio', { name: '中' })).toBeFocused()
-  await expect(page.locator('.creature canvas[data-ready="true"]')).toHaveCount(5)
+  await expect(page.locator('.window-charm .charm-face')).toHaveCount(5)
   const mutations = await page.locator('#stage-nav').evaluate(async nav => {
     let count = 0
     const observer = new MutationObserver(records => { count += records.length })
@@ -265,7 +241,7 @@ test('a dark mobile refresh paints the basin while external room fonts are pendi
     await expect(page.locator('.stage-title')).toContainText('你好')
     const basin = page.locator('.optical-basin-shell')
     expect(await basin.evaluate(el => getComputedStyle(el).opacity)).toBe('1')
-    expect(await basin.locator('.creature').evaluateAll(toys =>
+    expect(await basin.locator('.window-charm').evaluateAll(toys =>
       toys.map(toy => getComputedStyle(toy).opacity),
     )).toEqual(ROOM_IDS.map(() => '1'))
     await verifyWiredGlassCanvasNonBlank(page)
@@ -294,7 +270,7 @@ test('Toolkit shows tools on hover, switches previews, and dismisses in place', 
   await expect(page).toHaveURL(/#stack$/)
   await frontend.hover()
   await expect(frontend.getByText('TypeScript')).toBeVisible()
-  await page.locator('.stack-frog').hover()
+  await page.locator('.stack-charm').hover()
   await expect(frontend.getByText('TypeScript')).not.toBeVisible()
   await monitor.assertClean()
 })
@@ -567,29 +543,51 @@ test('CSS layer cascade keeps app styles above Tailwind Preflight even after liq
   await monitor.assertClean()
 })
 
-test('creatures drag without navigating and keep working with reduced motion', async ({ page }) => {
+test('dragging swings both hinges, pins the cup on release and respects reduced motion', async ({ page }) => {
   const monitor = await attachErrorMonitor(page)
   await page.goto('/')
-  const bee = page.locator('.toy-agents button')
-  await expect(bee.locator('canvas[data-ready="true"]')).toBeVisible()
-  const box = await bee.boundingBox()
-  if (!box) throw new Error('Missing bee')
+  const charm = page.locator('.toy-agents button')
+  await expect(charm.locator('.charm-face')).toBeVisible()
+  const box = await charm.boundingBox()
+  if (!box) throw new Error('Missing Agents charm')
   const x = box.x + box.width / 2
   const y = box.y + box.height / 2
-  await page.mouse.move(x,y)
+  const cup = charm.locator('.charm-cup')
+  const tilt = () => cup.evaluate(el => {
+    const matrix = new DOMMatrix(getComputedStyle(el).transform)
+    return Math.hypot(matrix.m13, matrix.m23)
+  })
+  await page.mouse.move(x, y)
   await page.mouse.down()
-  await page.mouse.move(x + 115,y - 95,{steps:10})
+  await page.mouse.move(x + 4, y - 1)
+  await page.waitForTimeout(90)
+  expect((await charm.boundingBox())?.x).toBe(box.x)
+  expect(await tilt()).toBe(0)
+  await page.mouse.move(x + 115, y - 95, { steps: 8 })
   await expect(page.locator('.toy-agents.is-dragging')).toBeVisible()
-  await expect.poll(async () => (await bee.boundingBox())?.x).toBeGreaterThan(box.x + 90)
+  await expect.poll(tilt).toBeGreaterThan(0.25)
+  await expect.poll(async () => (await charm.boundingBox())?.x).toBeGreaterThan(box.x + 90)
+  expect(await tilt()).toBeLessThan(0.42)
+  await expect.poll(() => charm.evaluate(el => {
+    const relativeAngle = (selector: string) => {
+      const node = el.querySelector(selector)!
+      return Math.abs(new DOMMatrix(getComputedStyle(node).transform).b)
+    }
+    return Math.min(relativeAngle('.charm-suspension'), relativeAngle('.charm-face'))
+  })).toBeGreaterThan(0.0001)
   await page.mouse.up()
   await expect(page.locator('.studio-app')).toHaveAttribute('data-room','home')
-  await page.emulateMedia({reducedMotion:'reduce'})
-  await expect(page.locator('.creature canvas')).toHaveCount(0)
-  await expect(page.locator('.creature img:visible')).toHaveCount(5)
-  expect(await page.locator('.creature img').evaluateAll(images =>
+  const release = await charm.boundingBox()
+  await expect.poll(tilt).toBe(0)
+  await expect.poll(() => cup.evaluate(el => el.closest<HTMLElement>('.glass-block-item')!.style.getPropertyValue('--rise'))).toBe('')
+  expect(await charm.boundingBox()).toEqual(release)
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await expect(charm.locator('.charm-suspension')).toHaveCSS('transform', 'matrix(1, 0, 0, 1, 0, 0)')
+  await expect(page.locator('.charm-face:visible')).toHaveCount(5)
+  expect(await page.locator('.charm-face').evaluateAll(images =>
     images.every(img => (img as HTMLImageElement).naturalWidth > 0),
   )).toBe(true)
-  await bee.press('Enter')
+  await charm.press('Enter')
   await expect(page).toHaveURL(/#agents$/)
   await expect(page.locator('.toy-agents button')).toHaveAttribute('aria-current','page')
   await monitor.assertClean()
@@ -599,7 +597,7 @@ test('all five labels fit the window after rotating a phone', async ({ page }) =
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.setViewportSize({width:390,height:844})
   await page.goto('/')
-  await expect(page.locator('.creature img:visible')).toHaveCount(5)
+  await expect(page.locator('.charm-face:visible')).toHaveCount(5)
   await page.setViewportSize({width:844,height:390})
   await expect.poll(() => page.locator('.glass-block-item').evaluateAll(items => {
     return items.every(item => {
@@ -647,9 +645,9 @@ test('AI Agent Workspace slides beside the basin and publishes a sample app on m
 test('glass stays fixed under pointer movement and toys track a held drag', async ({ page }) => {
   await page.setViewportSize({ width: 1360, height: 850 })
   await page.goto('/')
-  const bee = page.locator('.toy-agents button')
-  await expect(bee.locator('canvas[data-ready="true"]')).toBeVisible()
-  const center = () => bee.evaluate(button => {
+  const charm = page.locator('.toy-agents button')
+  await expect(charm.locator('.charm-face')).toBeVisible()
+  const center = () => charm.evaluate(button => {
     const rect = button.getBoundingClientRect()
     return { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 }
   })

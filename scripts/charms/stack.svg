@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96">
+  <title>Layers of sea glass</title>
+  <defs>
+    <linearGradient id="sea" x2=".65" y2="1">
+      <stop stop-color="#8ceaff"/>
+      <stop offset="1" stop-color="#2180c3"/>
+    </linearGradient>
+    <linearGradient id="sun" x2=".7" y2="1">
+      <stop stop-color="#ffdf5a"/>
+      <stop offset="1" stop-color="#f9a416"/>
+    </linearGradient>
+    <linearGradient id="mint" x2=".66" y2="1">
+      <stop stop-color="#affaD4"/>
+      <stop offset="1" stop-color="#0daf89"/>
+    </linearGradient>
+    <path id="pane" d="M5 18 41 3Q48 -0.3 55 3L91 18Q100 22.5 91 28L55 44Q48 47.5 41 44L5 28Q-4 22.5 5 18Z"/>
+  </defs>
+  <use href="#pane" y="49" fill="url(#sea)"/>
+  <use href="#pane" y="25" fill="url(#sun)" stroke="#175752" stroke-width="2"/>
+  <use href="#pane" y="1" fill="url(#mint)" stroke="#175752" stroke-width="2"/>
+</svg>

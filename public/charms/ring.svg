@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -32 180 320">
+  <title>Champagne brass jump ring threaded through a clear eyelet</title>
+  <defs>
+    <linearGradient id="metal" x1=".1" y1="0" x2=".92" y2=".97">
+      <stop stop-color="#8d5822"/>
+      <stop offset=".11" stop-color="#ffe7ac"/>
+      <stop offset=".21" stop-color="#fffef2"/>
+      <stop offset=".31" stop-color="#ba823a"/>
+      <stop offset=".44" stop-color="#77491e"/>
+      <stop offset=".59" stop-color="#fed583"/>
+      <stop offset=".67" stop-color="#fff9cc"/>
+      <stop offset=".77" stop-color="#c0863e"/>
+      <stop offset=".88" stop-color="#6f4218"/>
+      <stop offset="1" stop-color="#ffdf9b"/>
+    </linearGradient>
+    <radialGradient id="rivet" cx=".31" cy=".2" r=".78">
+      <stop stop-color="#fff"/>
+      <stop offset=".11" stop-color="#fffdef"/>
+      <stop offset=".29" stop-color="#ffe7a7"/>
+      <stop offset=".52" stop-color="#da9c42"/>
+      <stop offset=".78" stop-color="#583515"/>
+      <stop offset=".94" stop-color="#dfa958"/>
+      <stop offset="1" stop-color="#fff4c4"/>
+    </radialGradient>
+    <linearGradient id="clear" x1="0" y1=".14" x2=".46" y2="1">
+      <stop stop-color="#e0fff5" stop-opacity=".79"/>
+      <stop offset=".38" stop-color="#fff" stop-opacity=".06"/>
+      <stop offset=".67" stop-color="#fff" stop-opacity=".42"/>
+      <stop offset=".95" stop-color="#c5ede9" stop-opacity=".17"/>
+    </linearGradient>
+    <radialGradient id="post" cx=".24" cy=".13" r=".94">
+      <stop stop-color="#fff"/>
+      <stop offset=".24" stop-color="#e3f9f5" stop-opacity=".55"/>
+      <stop offset=".62" stop-color="#102119" stop-opacity=".79"/>
+      <stop offset=".83" stop-color="#e1efe9" stop-opacity=".5"/>
+      <stop offset="1" stop-color="#141f19" stop-opacity=".76"/>
+    </radialGradient>
+    <path id="hoop" d="M90 39C62 39 52 60 54 95L57 168Q59 210 92 210Q125 210 125 165L124 95Q124 39 90 39Z"/>
+    <path id="lug" d="M16 237Q34 232 38 202A53 53 0 0 1 143 202Q146 232 164 237"/>
+    <path id="front" d="M85 210Q125 214 125 165L124 95Q124 39 90 39"/>
+  </defs>
+  <g transform="translate(-50 -106) scale(2.8)">
+  <ellipse cx="51.5" cy="54" rx="20" ry="19" fill="#0d241d" opacity=".44"/>
+  <circle cx="50" cy="50" r="18.3" fill="url(#post)" stroke="#f4ffffaa" stroke-width="2"/>
+  <circle cx="50" cy="50" r="12" fill="#15211e" fill-opacity=".67" stroke="#fff" stroke-opacity=".49" stroke-width="1.8"/>
+  <path d="M36 48Q38 39 47 36" stroke="white" stroke-width="3" fill="none" stroke-linecap="round"/>
+  </g>
+  <g fill="none" stroke-linecap="round">
+    <use href="#hoop" stroke="#131b12" stroke-width="32" transform="translate(4 6)" opacity=".32"/>
+    <use href="#hoop" stroke="#422814" stroke-width="23"/>
+    <use href="#hoop" stroke="url(#metal)" stroke-width="17"/>
+    <path d="M60 159L57 82Q58 51 83 45" stroke="#fff3ca" stroke-width="4.5"/>
+    <use href="#lug" stroke="#062924" stroke-width="9" opacity=".53"/>
+    <use href="#lug" fill="url(#clear)" stroke="url(#clear)" stroke-width="8"/>
+    <circle cx="90" cy="204" r="30" stroke="#2e1d0a" stroke-width="21" fill="#12241e" fill-opacity=".81"/>
+    <circle cx="90" cy="204" r="30" stroke="url(#metal)" stroke-width="15"/>
+    <path d="M64 204Q65 182 87 178" stroke="white" stroke-width="5"/>
+    <use href="#front" stroke="#543110" stroke-width="23"/>
+    <use href="#front" stroke="url(#metal)" stroke-width="17"/>
+    <path d="M96 207Q119 201 119 176L119 74" stroke="#fff8d0" stroke-width="5"/>
+    <path d="M119 150L119 131" stroke="white" stroke-width="7"/>
+  </g>
+  <circle cx="90" cy="34" r="26" fill="url(#rivet)" stroke="#493218" stroke-width="5"/>
+  <circle cx="82" cy="24" r="5" fill="white"/>
+</svg>

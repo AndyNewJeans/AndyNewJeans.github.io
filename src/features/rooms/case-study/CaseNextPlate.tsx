@@ -1,5 +1,5 @@
 import { UI_COPY, getRoom, t, type Lang, type RoomId } from '@/domain'
-import { Specimen } from '@/features/specimens'
+import { RoomIcon } from '@/features/icons'
 
 export interface CaseNextPlateProps {
   readonly nextRoomId: RoomId
@@ -26,7 +26,7 @@ export function CaseNextPlate({
           <strong>{t(nextRoom.label, lang)}</strong>
         </span>
         <span className="next-icon-badge" aria-hidden="true">
-          <Specimen id={nextRoomId} className="size-12" />
+          <RoomIcon id={nextRoomId} className="size-12" />
         </span>
         <span className="next-arrow-well" aria-hidden="true">
           <span className="next-arrow">→</span>

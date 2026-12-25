@@ -37,6 +37,10 @@
                 "message": "Import vendored liquid-glass primitives only through '@/adapters/liquid-glass'."
               },
               {
+                "group": ["@/adapters/liquid-glass/*", "**/adapters/liquid-glass/*"],
+                "message": "Use the public liquid-glass adapter exports."
+              },
+              {
                 "group": ["@ui-sdk/*"],
                 "message": "Import '@ui-sdk/*' only inside 'src/adapters/liquid-glass/'."
               }
@@ -51,7 +55,6 @@
         "src/engine/**/*.{ts,tsx}",
         "src/graphics/**/*.{ts,tsx}"
       ],
-      "excludeFiles": ["src/graphics/pane/GlassPane.tsx"],
       "rules": {
         "no-restricted-imports": [
           "error",

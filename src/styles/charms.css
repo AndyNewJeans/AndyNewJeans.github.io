@@ -1,0 +1,136 @@
+@layer app {
+  .glass-block-lens {
+    position: relative;
+    display: grid;
+    place-items: center;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    cursor: grab;
+    touch-action: none;
+    pointer-events: auto;
+  }
+
+  .glass-block-lens:focus-visible {
+    outline: 2px solid white;
+    outline-offset: 3px;
+  }
+
+  .window-charm,
+  .charm-suspension {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+
+  /* The glass, the fixed hit area and the lifted assembly have separate transforms. */
+  .window-charm {
+    --z: var(--rise, 0);
+    --squash: var(--press, 0);
+    --bend-x: calc(var(--pull-x, 0) * var(--z));
+    --bend-y: calc(var(--pull-y, 0) * var(--z));
+    transform-origin: 50% 52%;
+    transform: translateY(calc(-3.2% * var(--z))) scale(calc(1 + 0.088 * var(--z)));
+  }
+
+  .charm-cup,
+  .charm-cone,
+  .charm-ring,
+  .charm-face {
+    position: absolute;
+    height: auto;
+  }
+
+  .charm-cup, .charm-cone {
+    top: 0;
+    left: calc(50% - var(--pin-y));
+    width: calc(2 * var(--pin-y));
+    aspect-ratio: 1;
+  }
+
+  .charm-cup {
+    /* The clear rim peels off on the leading edge. The rivet stays with the link. */
+    transform:
+      perspective(150px)
+      translate(calc(-12% * var(--bend-x)), calc(-12% * var(--bend-y)))
+      rotate3d(var(--pull-y, 0), calc(-1 * var(--pull-x, 1)), 0, calc(22deg * var(--z)))
+      scale(calc(1 - 0.075 * var(--z) + 0.68 * var(--squash)));
+    filter: drop-shadow(
+      calc(7px * var(--z)) calc(1px + 11px * var(--z)) calc(1px + 3px * var(--z)) #07171094
+    ) brightness(calc(1 + 0.18 * var(--z)));
+  }
+
+  /* Only a lifted cup exposes the sloped silicone between the rolled rim and the rivet. */
+  .charm-cone {
+    background: url('/charms/cone.svg') center / contain no-repeat;
+    transform: rotate(atan2(var(--pull-y, 0), var(--pull-x, 1))) scaleX(0.5);
+    opacity: clamp(0, (var(--z) - 0.38), 0.62);
+  }
+
+  .charm-suspension {
+    transform-origin: 50% var(--pin-y);
+    transform: rotate(var(--ring-angle, 0rad));
+    /* Apply the shadow after projection to avoid rasterizing the acrylic at a lower scale. */
+    filter:
+      brightness(calc(var(--light, 1) + 0.055 * var(--z) - var(--shade, 0)))
+      drop-shadow(0 1px calc(1px + 2px * var(--z)) #08190e70)
+      drop-shadow(calc(2px + 9px * var(--z)) calc(5px + 15px * var(--z)) calc(3px + 5px * var(--z)) #04190b88);
+  }
+
+  /* The pivot is 66 units down the 180-unit-wide brass fitting. */
+  .charm-ring {
+    width: 18%;
+    left: 41%;
+    top: calc(var(--pin-y) - 6.6%);
+  }
+
+  .charm-face {
+    transform-origin: 50% -2.27%;
+    transform: perspective(440px) rotate(var(--face-angle, 0rad))
+      rotateY(calc(-9deg * var(--bend-x))) rotateX(calc(8deg * var(--bend-y)));
+    top: 32.5%;
+    left: 17%;
+    width: 66%;
+    transition: width 320ms ease, left 320ms ease, top 320ms ease;
+  }
+
+  /* The cut shapes taper to a point. Seat their tips inside the same eyelet. */
+  .toy-about[data-docked='false'] .charm-face {
+    top: 29.5%;
+    left: 15.5%;
+    width: 69%;
+    transform-origin: 50% 2.174%;
+  }
+  .toy-stack[data-docked='false'] .charm-face {
+    top: 30.5%;
+    left: 16%;
+    width: 68%;
+    transform-origin: 50% 0.735%;
+  }
+
+  .charm-cup, .charm-ring { transition: opacity 180ms ease; }
+  [data-theme='dark'] .window-charm { --shade: 0.09; }
+
+  .glass-block-lens:hover,
+  .glass-block-lens:focus-visible {
+    --light: 1.055;
+  }
+  .is-dragging .glass-block-lens { cursor: grabbing; }
+  [data-docked='true'] .glass-block-lens { cursor: pointer; }
+  [data-docked='true'] .charm-cup,
+  [data-docked='true'] .charm-ring { opacity: 0; }
+  [data-docked='true'] .charm-face {
+    width: 94%;
+    left: 3%;
+    top: 3%;
+    transform: none;
+  }
+  [data-docked='true'] .charm-suspension {
+    filter: brightness(calc(var(--light, 1) - var(--shade, 0))) drop-shadow(1px 3px 2px #0a170f80);
+  }
+  .is-selected .charm-face { transform-origin: center; transform: scale(1.12); }
+
+  @media (prefers-reduced-motion: reduce) {
+    .window-charm img { transition: none; }
+  }
+}

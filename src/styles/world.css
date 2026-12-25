@@ -76,7 +76,7 @@
     place-items: center;
   }
 
-  /* Shade the glass above the canvas and below the draggable creatures. */
+  /* Shade the glass above the canvas and below the hanging charms. */
   .optical-basin::after {
     content: '';
     position: absolute;
@@ -162,7 +162,7 @@
     user-select: none;
   }
 
-  /* Interactive Glass Sculptures Layer */
+  /* Window charm controls */
   .glass-blocks-layer {
     position: absolute;
     inset: 0;
@@ -222,7 +222,6 @@
     left: 0;
     top: 0;
     z-index: 44;
-    width: 244px;
     padding: 10px 12px;
     border-radius: 20px;
     display: flex;
@@ -293,7 +292,7 @@
     border-left-color: inherit;
   }
 
-  .peek-specimen {
+  .peek-icon {
     width: 44px;
     height: 44px;
     border-radius: 13px;

@@ -6,11 +6,11 @@ export interface UseCopyActionOptions {
   readonly idleLabel: ReactNode
   readonly pendingLabel: ReactNode
   readonly successLabel: ReactNode
-  readonly errorLabel?: ReactNode | undefined
+  readonly errorLabel?: ReactNode
   readonly onCopy: () => Promise<void> | void
-  readonly onCopySuccess?: (() => void) | undefined
-  readonly onCopyError?: ((error: Error) => void) | undefined
-  readonly resetAfter?: number | undefined
+  readonly onCopySuccess?: () => void
+  readonly onCopyError?: (error: Error) => void
+  readonly resetAfter?: number
 }
 
 export interface UseCopyActionResult {

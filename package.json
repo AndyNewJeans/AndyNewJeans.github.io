@@ -6,7 +6,7 @@
   "packageManager": "pnpm@11.5.2",
   "scripts": {
     "dev": "vite",
-    "render:creatures": "node scripts/render-creatures.mjs",
+    "render:charms": "node scripts/render-charms.mjs",
     "build": "tsc -b && vite build",
     "typecheck": "tsc -b",
     "lint": "oxlint --deny-warnings",

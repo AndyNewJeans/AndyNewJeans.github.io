@@ -40,7 +40,7 @@
     gap: 16px;
   }
 
-  /* Continuous DOM-measured SVG vertical progress thread + Specimen runner */
+  /* Continuous DOM-measured SVG vertical progress thread + room icon */
   .rail-track-wrap {
     position: absolute;
     left: 0;
@@ -120,7 +120,7 @@
     font-weight: 700;
   }
 
-  .rail-specimen {
+  .rail-icon {
     width: 15px;
     height: 15px;
     display: block;

@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState, type CSSProperties, type RefObject } from 'react'
+import { lazy, Suspense, type CSSProperties, type RefObject } from 'react'
 import {
   CASE_COPY,
   CASE_SECTIONS,
@@ -6,16 +6,17 @@ import {
   t,
   type Lang,
   type ProjectRoomDef,
+  type ProjectHighlight,
   type RoomId,
 } from '@/domain'
-import { Specimen } from '@/features/specimens'
-import { useCaseStudyRail } from '../hooks/useCaseStudyRail'
-import { useScrollReveal } from '../hooks/useScrollReveal'
+import { RoomIcon } from '@/features/icons'
+import { useScrollReveal } from './useScrollReveal'
 import { CaseColophon } from './CaseColophon'
 import { CaseNextPlate } from './CaseNextPlate'
-import { CaseStudyRail } from './CaseStudyRail'
+import { CaseStudyRail } from './rail/CaseStudyRail'
 import { PlotlineStory } from './plotline/PlotlineStory'
 import { screens } from './plotline/tour'
+import { RoomHeading } from '../RoomHeading'
 
 const ProjectShowcase = lazy(() => import('./ProjectShowcase'))
 
@@ -25,7 +26,6 @@ export interface CaseStudyRoomProps {
   readonly settled: boolean
   readonly lang: Lang
   readonly scrollerRef: RefObject<HTMLDivElement | null>
-  readonly headingRef?: (el: HTMLHeadingElement | null) => void
   readonly onSelectRoom: (room: RoomId) => void
 }
 
@@ -35,20 +35,11 @@ export function CaseStudyRoom({
   settled,
   lang,
   scrollerRef,
-  headingRef,
   onSelectRoom,
 }: CaseStudyRoomProps) {
-  useScrollReveal(scrollerRef, { active, settled, enabled: true })
+  useScrollReveal(scrollerRef, { active, settled })
 
   const sections = project.id === 'plotline' ? screens : CASE_SECTIONS
-  const rail = useCaseStudyRail({
-    scrollerRef,
-    sections,
-    active,
-    lang,
-    roomId: project.id,
-  })
-
   const nextRoomId = getNextRoomId(project.id)
 
   return (
@@ -60,20 +51,15 @@ export function CaseStudyRoom({
         projectId={project.id}
         lang={lang}
         sections={sections}
-        activeSection={rail.activeSection}
-        geometry={rail.geometry}
-        railRef={rail.railRef}
-        fillLineRef={rail.fillLineRef}
-        runnerRef={rail.runnerRef}
-        setButtonRef={rail.setButtonRef}
-        onJumpToSection={rail.jumpToSection}
+        active={active}
+        scrollerRef={scrollerRef}
       />
 
       <article className="case-story">
         {project.id === 'plotline' ? (
-          <PlotlineStory project={project} active={active} lang={lang} headingRef={headingRef} />
+          <PlotlineStory project={project} active={active} lang={lang} />
         ) : (
-          <DemoStory project={project} active={active} lang={lang} headingRef={headingRef} />
+          <DemoStory project={project} active={active} lang={lang} />
         )}
 
         <CaseNextPlate nextRoomId={nextRoomId} lang={lang} onSelectRoom={onSelectRoom} />
@@ -82,26 +68,19 @@ export function CaseStudyRoom({
   )
 }
 
-function DemoStory({ project, active, lang, headingRef }: {
+function DemoStory({ project, active, lang }: {
   readonly project: ProjectRoomDef<'agents' | 'operations'>
   readonly active: boolean
   readonly lang: Lang
-  readonly headingRef: CaseStudyRoomProps['headingRef']
 }) {
-  // Keep the preview in place during the outgoing slide and on return visits.
-  const [opened, setOpened] = useState(active)
-  if (active && !opened) setOpened(true)
-
   const { content } = project
   return (
     <>
       <div className="case-head" data-sec="overview">
         <div className="project-frame">
-          {opened && (
-            <Suspense fallback={<Specimen id={project.id} className="demo-loading" />}>
-              <ProjectShowcase project={project.id} lang={lang} />
-            </Suspense>
-          )}
+          <Suspense fallback={<RoomIcon id={project.id} className="demo-loading" />}>
+            <ProjectShowcase project={project.id} lang={lang} />
+          </Suspense>
         </div>
         <div
           className="case-title-lockup"
@@ -109,18 +88,13 @@ function DemoStory({ project, active, lang, headingRef }: {
           style={{ '--stagger': 0 } as CSSProperties}
         >
           <span className="case-icon-badge" aria-hidden="true">
-            <Specimen id={project.id} className="project-icon" />
+            <RoomIcon id={project.id} className="project-icon" />
           </span>
           <div className="case-name">
-            <h1
-              ref={headingRef}
-              id={active ? 'room-heading' : undefined}
-              className="case-wordmark"
-              tabIndex={active ? -1 : undefined}
-            >
+            <RoomHeading active={active} className="case-wordmark">
               <span>{t(content.titleLead, lang)}</span>{' '}
               <em className="case-wordmark-accent">{t(content.titleAccent, lang)}</em>
-            </h1>
+            </RoomHeading>
             <p className="case-sub">{t(content.tagline, lang)}</p>
           </div>
         </div>
@@ -128,7 +102,6 @@ function DemoStory({ project, active, lang, headingRef }: {
         <CaseColophon role={content.role} stack={content.stack} lang={lang} />
       </div>
 
-      {/* Display-scale Problem & Solution sculptural ceramic cards */}
       <div
         className="case-ps"
         data-sec="problem"
@@ -156,38 +129,34 @@ function DemoStory({ project, active, lang, headingRef }: {
         {t(content.thesis, lang)}
       </p>
 
-      {/* Sculptural What I built & How it holds up cards with quiet display counters */}
       <div className="case-ps case-end" data-sec="details" data-rise="">
-        <section className="studio-card case-detail-card">
-          <h2 className="card-k">
-            <span className="k-dot d-project" aria-hidden="true" />
-            {t(CASE_COPY.builtHeading, lang)}
-          </h2>
-          <ol className="case-ol built-ol" role="list">
-            {content.built.map((item, idx) => (
-              <li key={item.lead.en} style={{ '--li-idx': idx } as CSSProperties}>
-                <strong>{t(item.lead, lang)}</strong>
-                <span>{t(item.rest, lang)}</span>
-              </li>
-            ))}
-          </ol>
-        </section>
-
-        <section className="studio-card case-detail-card">
-          <h2 className="card-k">
-            <span className="k-dot d-brass" aria-hidden="true" />
-            {t(CASE_COPY.craftHeading, lang)}
-          </h2>
-          <ol className="case-ol craft-ol" role="list">
-            {content.craft.map((item, idx) => (
-              <li key={item.lead.en} style={{ '--li-idx': idx } as CSSProperties}>
-                <strong>{t(item.lead, lang)}</strong>
-                <span>{t(item.rest, lang)}</span>
-              </li>
-            ))}
-          </ol>
-        </section>
+        <ProjectDetails kind="built" items={content.built} lang={lang} />
+        <ProjectDetails kind="craft" items={content.craft} lang={lang} />
       </div>
     </>
+  )
+}
+
+function ProjectDetails({ kind, items, lang }: {
+  readonly kind: 'built' | 'craft'
+  readonly items: readonly ProjectHighlight[]
+  readonly lang: Lang
+}) {
+  const built = kind === 'built'
+  return (
+    <section className="studio-card case-detail-card">
+      <h2 className="card-k">
+        <span className={built ? 'k-dot d-project' : 'k-dot d-brass'} aria-hidden="true" />
+        {t(built ? CASE_COPY.builtHeading : CASE_COPY.craftHeading, lang)}
+      </h2>
+      <ol className={built ? 'case-ol built-ol' : 'case-ol craft-ol'} role="list">
+        {items.map((item, idx) => (
+          <li key={item.lead.en} style={{ '--li-idx': idx } as CSSProperties}>
+            <strong>{t(item.lead, lang)}</strong>
+            <span>{t(item.rest, lang)}</span>
+          </li>
+        ))}
+      </ol>
+    </section>
   )
 }

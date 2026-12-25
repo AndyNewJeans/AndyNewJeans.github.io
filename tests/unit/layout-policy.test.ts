@@ -7,10 +7,10 @@ import {
   computeMetrics,
   computeRoomRects,
   getCameraTarget,
-  getToyShape,
+  WorldSimulation,
   isCompactViewport,
 } from '@/engine'
-import { applyWorldLayout } from '@/features/world/worldDom'
+import { WorldDom } from '@/features/world/worldDom'
 
 describe('single layout policy (E1)', () => {
   it('switches cleanly between compact at 859px and wide desktop at 860px even when inner basin is narrower than 860px', () => {
@@ -62,20 +62,55 @@ describe('single layout policy (E1)', () => {
     expect(landscape.compact).toBe(true)
     expect(wideLandscape.compact).toBe(false)
 
-    // Landscape phone uses scaled-down wide arrangement so all 5 toys fit vertically
+    const dom = new WorldDom()
+    const basin = document.createElement('div')
+    dom.basin.current = basin
     for (const id of ROOM_IDS) {
-      const shape = getToyShape(id, landscape)
-      expect(shape.w).toBeGreaterThanOrEqual(52)
-      expect(shape.h).toBe(shape.w)
+      dom.rooms[id].button.current = document.createElement('button')
+      dom.rooms[id].item.current = document.createElement('div')
     }
+    const sim = new WorldSimulation(portrait.w, portrait.h)
+    for (const m of [portrait, landscape, wideLandscape]) {
+      dom.layout(sim.resize(m.w, m.h))
+      dom.paint(sim)
+      expect(basin.style.borderRadius).toBe(m.basinRadius + 'px')
+      expect(parseFloat(basin.style.width)).toBeCloseTo(m.basinW, 1)
+      expect(parseFloat(basin.style.height)).toBeCloseTo(m.basinH, 1)
+      for (const id of ROOM_IDS) {
+        const style = dom.rooms[id].button.current!.style
+        const size = parseFloat(style.width)
+        expect(size).toBeGreaterThanOrEqual(52)
+        expect(style.height).toBe(style.width)
+        const { x, y } = sim.getBody(id)
+        expect(x - size / 2).toBeGreaterThanOrEqual(0)
+        expect(y + size / 2 + 18).toBeLessThanOrEqual(m.basinH)
+      }
+    }
+  })
 
-    const basinWrap = document.createElement('div')
-    const roomEls = Object.fromEntries(
-      ROOM_IDS.map((id) => [id, document.createElement('section')]),
-    )
-    applyWorldLayout(wideLandscape, basinWrap, roomEls)
-    expect(basinWrap.style.borderRadius).toBe(`${wideLandscape.basinRadius}px`)
-    expect(parseFloat(basinWrap.style.width)).toBeCloseTo(wideLandscape.basinW, 1)
-    expect(parseFloat(basinWrap.style.height)).toBeCloseTo(wideLandscape.basinH, 1)
+  it('only writes new dimensions when the rendered size changes', () => {
+    const sim = new WorldSimulation(1280, 800)
+    const dom = new WorldDom()
+    const button = document.createElement('button')
+    dom.rooms.about.button.current = button
+    dom.rooms.about.item.current = document.createElement('div')
+    dom.paint(sim)
+    const changes = new MutationObserver(() => {})
+    changes.observe(button, { attributes: true, attributeFilter: ['style'] })
+    for (let i = 0; i < 60; i++) {
+      sim.step(1 / 60)
+      dom.paint(sim)
+    }
+    expect(changes.takeRecords()).toHaveLength(0)
+    sim.setActiveRoom('agents')
+    for (let i = 0; i < 180; i++) {
+      sim.step(1 / 60)
+      dom.paint(sim)
+    }
+    expect(changes.takeRecords().length).toBeGreaterThan(0)
+    expect(button.style.width).toBe(sim.getMetrics().dockSize + 'px')
+    dom.paint(sim)
+    expect(changes.takeRecords()).toHaveLength(0)
+    changes.disconnect()
   })
 })

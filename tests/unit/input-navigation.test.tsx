@@ -1,20 +1,16 @@
 import { act, cleanup, fireEvent, render } from '@testing-library/react'
-import { StrictMode, createElement, useRef, type ReactNode } from 'react'
+import { StrictMode } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ROOM_IDS, type RoomId } from '@/domain'
 import {
   BASIN_RADIUS_PX,
   DRAG_THRESHOLD_PX,
-  FrameScheduler,
-  MAX_FLICK_SPEED,
   WorldSimulation,
-  type FrameSchedulerHandle,
-  type PaneFrameInput,
 } from '@/engine'
-import type { CreatureProps } from '@/adapters/GlassCreature'
-import { WorldStage, type WorldStageHandle } from '@/features/world'
-import type { RoomRenderProps, WorldPaneRenderProps } from '@/features/world/types'
-import { useWorldLifecycle } from '@/features/world/useWorldLifecycle'
+import { WorldStage } from '@/features/world'
+import { GlassPane } from '@/adapters/GlassPane'
+
+vi.mock('@/adapters/GlassPane', () => ({ GlassPane: vi.fn(() => null) }))
 
 function createMatchMediaController(initialReducedMotion = false) {
   let reducedMotion = initialReducedMotion
@@ -73,23 +69,13 @@ function dispatchPointer(
     isPrimary?: boolean
   } = {},
 ) {
-  const PointerEventCtor =
-    typeof window.PointerEvent === 'function' ? window.PointerEvent : MouseEvent
-  const event = new PointerEventCtor(type, {
+  const event = new PointerEvent(type, {
     bubbles: true,
     cancelable: type !== 'lostpointercapture',
-    button: init.button ?? 0,
-    clientX: init.clientX ?? 0,
-    clientY: init.clientY ?? 0,
-    pointerId: init.pointerId ?? 1,
-    isPrimary: init.isPrimary ?? true,
-  } as PointerEventInit)
-  if (!('pointerId' in event) || (event as PointerEvent).pointerId !== (init.pointerId ?? 1)) {
-    Object.defineProperty(event, 'pointerId', { value: init.pointerId ?? 1 })
-  }
-  if (!('isPrimary' in event)) {
-    Object.defineProperty(event, 'isPrimary', { value: init.isPrimary ?? true })
-  }
+    pointerId: 1,
+    isPrimary: true,
+    ...init,
+  })
   act(() => {
     target.dispatchEvent(event)
   })
@@ -101,94 +87,35 @@ function assertAllDraggingSynced(sim: WorldSimulation, expectedDraggingId: RoomI
   for (const id of ROOM_IDS) {
     const expected = id === expectedDraggingId
     expect(sim.getBody(id).dragging).toBe(expected)
-    expect(sim.getToyMotion(id).dragging).toBe(expected)
-    const emitter = pane.toys.find((toy) => toy.id === id)
+    const emitter = pane.cups.find((toy) => toy.id === id)
     expect(emitter?.dragging).toBe(expected)
   }
 }
 
-interface StageHarness {
-  readonly onSelectRoom: ReturnType<typeof vi.fn<(room: RoomId) => void>>
-  readonly onGoHome: ReturnType<typeof vi.fn<() => void>>
-  readonly getLatestPaneProps: () => WorldPaneRenderProps | null
-  readonly getLatestCreatureProps: (id: RoomId) => CreatureProps | undefined
-  readonly getHeadingFocusCount: (id: RoomId) => number
-  readonly renderStage: (activeRoom: RoomId | null) => ReturnType<typeof render>
-  readonly rerenderStage: (
-    rerender: ReturnType<typeof render>['rerender'],
-    activeRoom: RoomId | null,
-  ) => void
-}
-
-function createStageHarness(stageRef?: { current: WorldStageHandle | null }): StageHarness {
+function createStageHarness() {
   const onSelectRoom = vi.fn<(room: RoomId) => void>()
   const onGoHome = vi.fn<() => void>()
-  let latestPaneProps: WorldPaneRenderProps | null = null
-  const creaturePropsById = new Map<RoomId, CreatureProps>()
-  const headingFocusCounts = new Map<RoomId, number>()
-
-  const makeElement = (activeRoom: RoomId | null) =>
-    createElement(WorldStage, {
-      lang: 'en',
-      resolvedTheme: 'light',
-      activeRoom,
-      onSelectRoom,
-      onGoHome,
-      ...(stageRef ? { stageRef } : {}),
-      renderPane: (props: WorldPaneRenderProps): ReactNode => {
-        latestPaneProps = props
-        return createElement('div', { 'data-testid': 'pane-stub' })
-      },
-      renderCreature: (props: CreatureProps): ReactNode => {
-        creaturePropsById.set(props.id, props)
-        return createElement('span', {
-          'data-creature': props.id,
-          'data-still': String(props.still),
-        })
-      },
-      renderSpecimen: (id: RoomId) => createElement('span', { 'data-specimen': id }),
-      renderRoom: ({ room, active, settled, headingRef }: RoomRenderProps): ReactNode =>
-        createElement(
-          'div',
-          { 'data-room-body': room, 'data-settled': String(settled) },
-          createElement(
-            'h1',
-            {
-              ref: (el: HTMLHeadingElement | null) => {
-                headingRef(el)
-                if (el && !el.dataset.focusTracked) {
-                  el.dataset.focusTracked = 'true'
-                  const nativeFocus = el.focus.bind(el)
-                  el.focus = (options?: FocusOptions) => {
-                    headingFocusCounts.set(room, (headingFocusCounts.get(room) ?? 0) + 1)
-                    nativeFocus(options)
-                  }
-                }
-              },
-              id: active ? 'room-heading' : undefined,
-              tabIndex: active ? -1 : undefined,
-            },
-            room,
-          ),
-          createElement(
-            'button',
-            {
-              type: 'button',
-              'data-testid': `inner-btn-${room}`,
-            },
-            `Action ${room}`,
-          ),
-        ),
-    })
-
+  const focus = vi.spyOn(HTMLElement.prototype, 'focus')
+  const stage = (activeRoom: RoomId | null) => (
+    <WorldStage
+      lang="en"
+      resolvedTheme="light"
+      activeRoom={activeRoom}
+      onSelectRoom={onSelectRoom}
+      onGoHome={onGoHome}
+    />
+  )
   return {
     onSelectRoom,
     onGoHome,
-    getLatestPaneProps: () => latestPaneProps,
-    getLatestCreatureProps: (id: RoomId) => creaturePropsById.get(id),
-    getHeadingFocusCount: (id: RoomId) => headingFocusCounts.get(id) ?? 0,
-    renderStage: (activeRoom: RoomId | null) => render(makeElement(activeRoom)),
-    rerenderStage: (rerender, activeRoom) => rerender(makeElement(activeRoom)),
+    getLatestPaneProps: () => vi.mocked(GlassPane).mock.calls.at(-1)?.[0],
+    getHeadingFocusCount: (id: RoomId) => focus.mock.contexts.filter(target =>
+      target instanceof HTMLElement && target.tagName === 'H1' &&
+      target.closest('section.room')?.getAttribute('data-room-id') === id,
+    ).length,
+    renderStage: (room: RoomId | null) => render(stage(room)),
+    rerenderStage: (rerender: ReturnType<typeof render>['rerender'], room: RoomId | null) =>
+      rerender(stage(room)),
   }
 }
 
@@ -206,22 +133,22 @@ describe('A1 · WorldSimulation single gesture owner and pointer wake discipline
     const about = sim.getBody('about')
     const stack = sim.getBody('stack')
 
-    expect(sim.pointerDownToy('about', 1, about.x, about.y, 10)).toBe(true)
+    expect(sim.pointerDown('about', 1, about.x, about.y)).toBe(true)
     assertAllDraggingSynced(sim, 'about')
 
     // Competing pointer is rejected without mutating existing drag or any dragging flag.
-    expect(sim.pointerDownToy('stack', 2, stack.x, stack.y, 10)).toBe(false)
+    expect(sim.pointerDown('stack', 2, stack.x, stack.y)).toBe(false)
     assertAllDraggingSynced(sim, 'about')
 
     // Competing pointer moves are ignored.
-    expect(sim.pointerMoveToy('stack', 2, stack.x + 30, stack.y + 30, 20)).toBe(false)
+    expect(sim.pointerMove('stack', 2, stack.x + 30, stack.y + 30)).toBe(false)
     assertAllDraggingSynced(sim, 'about')
 
-    expect(sim.pointerUpToy('about', 1, false, 40)).toEqual({ kind: 'click', id: 'about' })
+    expect(sim.pointerUp('about', 1)).toEqual({ kind: 'click', id: 'about' })
     assertAllDraggingSynced(sim, null)
 
-    expect(sim.pointerUpToy('stack', 2, false, 50)).toEqual({ kind: 'noop' })
-    sim.step(0.016, 0.04)
+    expect(sim.pointerUp('stack', 2)).toEqual({ kind: 'noop' })
+    sim.step(0.016)
 
     expect(sim.getBodies().filter((body) => body.dragging)).toEqual([])
     assertAllDraggingSynced(sim, null)
@@ -232,37 +159,35 @@ describe('A1 · WorldSimulation single gesture owner and pointer wake discipline
     const about = sim.getBody('about')
     const stack = sim.getBody('stack')
 
-    expect(sim.pointerDownToy('about', 1, about.x, about.y, 10)).toBe(true)
-    expect(sim.pointerDownToy('stack', 2, stack.x, stack.y, 10)).toBe(false)
+    expect(sim.pointerDown('about', 1, about.x, about.y)).toBe(true)
+    expect(sim.pointerDown('stack', 2, stack.x, stack.y)).toBe(false)
     assertAllDraggingSynced(sim, 'about')
 
     // Releasing the rejected second pointer leaves the original drag intact.
-    expect(sim.pointerUpToy('stack', 2, false, 40)).toEqual({ kind: 'noop' })
+    expect(sim.pointerUp('stack', 2)).toEqual({ kind: 'noop' })
     assertAllDraggingSynced(sim, 'about')
 
-    expect(sim.pointerUpToy('about', 1, false, 50)).toEqual({ kind: 'click', id: 'about' })
-    sim.step(0.016, 0.04)
+    expect(sim.pointerUp('about', 1)).toEqual({ kind: 'click', id: 'about' })
+    sim.step(0.016)
 
     expect(sim.getBodies().filter((body) => body.dragging)).toEqual([])
     assertAllDraggingSynced(sim, null)
   })
 
-  it('synchronizes dragging across cancelDrag, setActiveRoom, click, flick, and pause-before-release', () => {
+  it('synchronizes dragging across cancellation, navigation, taps and short or long pulls', () => {
     const sim = new WorldSimulation(1280, 800)
     const basinRect = { left: 16, top: 82, width: 1248, height: 694 }
-    sim.setBasinRect(basinRect)
 
     // 1. Idempotent cancelDrag with mismatch guard and velocity reset.
     const about = sim.getBody('about')
     expect(
-      sim.pointerDownToy('about', 1, basinRect.left + about.x, basinRect.top + about.y, 0, basinRect),
+      sim.pointerDown('about', 1, basinRect.left + about.x, basinRect.top + about.y),
     ).toBe(true)
-    sim.pointerMoveToy(
+    sim.pointerMove(
       'about',
       1,
       basinRect.left + about.x + 40,
       basinRect.top + about.y + 15,
-      16,
     )
     assertAllDraggingSynced(sim, 'about')
 
@@ -275,91 +200,81 @@ describe('A1 · WorldSimulation single gesture owner and pointer wake discipline
     expect(sim.getBody('about').vx).toBe(0)
     expect(sim.getBody('about').vy).toBe(0)
     expect(sim.cancelDrag('about', 1)).toBe(false)
-    expect(sim.pointerUpToy('about', 1, false, 30)).toEqual({ kind: 'noop' })
+    expect(sim.pointerUp('about', 1)).toEqual({ kind: 'noop' })
 
-    // 2. Navigation (setActiveRoom) clears active drag across body, motion, and paneInput.
+    // 2. Navigation (setActiveRoom) clears active drag across the body and pane input.
     const ai = sim.getBody('agents')
-    expect(sim.pointerDownToy('agents', 3, basinRect.left + ai.x, basinRect.top + ai.y, 100)).toBe(
+    expect(sim.pointerDown('agents', 3, basinRect.left + ai.x, basinRect.top + ai.y)).toBe(
       true,
     )
     assertAllDraggingSynced(sim, 'agents')
     sim.setActiveRoom('stack')
     assertAllDraggingSynced(sim, null)
-    expect(sim.pointerUpToy('agents', 3, false, 120)).toEqual({ kind: 'noop' })
+    expect(sim.pointerUp('agents', 3)).toEqual({ kind: 'noop' })
 
-    // 3. Return home and verify click threshold, flick clamping, and pause-before-release flick cancel.
+    // 3. Return home and verify tap and release behavior.
     sim.setActiveRoom(null)
-    for (let i = 0; i < 180; i++) sim.step(1 / 60, i / 60)
+    for (let i = 0; i < 180; i++) sim.step(1 / 60)
 
     const order = sim.getBody('operations')
     const sx = basinRect.left + order.x
     const sy = basinRect.top + order.y
 
     // Sub-threshold movement is a click.
-    expect(sim.pointerDownToy('operations', 4, sx, sy, 200)).toBe(true)
-    sim.pointerMoveToy('operations', 4, sx + DRAG_THRESHOLD_PX - 2, sy, 215)
-    expect(sim.pointerUpToy('operations', 4, false, 225)).toEqual({
+    expect(sim.pointerDown('operations', 4, sx, sy)).toBe(true)
+    sim.pointerMove('operations', 4, sx + DRAG_THRESHOLD_PX - 2, sy)
+    expect(sim.pointerUp('operations', 4)).toEqual({
       kind: 'click',
       id: 'operations',
     })
     assertAllDraggingSynced(sim, null)
 
-    // Fast flick clamps to MAX_FLICK_SPEED.
-    expect(sim.pointerDownToy('operations', 5, sx, sy, 300)).toBe(true)
-    sim.pointerMoveToy('operations', 5, sx + 120, sy + 20, 316)
-    sim.pointerMoveToy('operations', 5, sx + 260, sy + 40, 330)
-    const flick = sim.pointerUpToy('operations', 5, false, 340)
-    expect(flick.kind).toBe('flick')
-    expect(Math.hypot(flick.vx ?? 0, flick.vy ?? 0)).toBeCloseTo(MAX_FLICK_SPEED, 1)
-    assertAllDraggingSynced(sim, null)
-
-    // Pause > 75ms before release cancels the flick velocity.
-    expect(sim.pointerDownToy('operations', 6, sx, sy, 500)).toBe(true)
-    sim.pointerMoveToy('operations', 6, sx + 80, sy, 520)
-    const paused = sim.pointerUpToy('operations', 6, false, 650)
-    expect(paused).toEqual({ kind: 'flick', id: 'operations', vx: 0, vy: 0 })
-    expect(sim.getBody('operations').vx).toBe(0)
-    expect(sim.getBody('operations').vy).toBe(0)
+    for (const holdFrames of [2, 80]) {
+      const { x, y } = order
+      const px = basinRect.left + x
+      expect(sim.pointerDown('operations', 5, px, sy)).toBe(true)
+      sim.pointerMove('operations', 5, px + 80, sy)
+      for (let frame = 0; frame < holdFrames; frame++) sim.step(1 / 60)
+      expect(order.x).toBeGreaterThan(x)
+      expect(order.y).toBe(y)
+      expect(sim.pointerUp('operations', 5)).toEqual({ kind: 'placed', id: 'operations' })
+      expect([order.vx, order.vy]).toEqual([0, 0])
+      assertAllDraggingSynced(sim, null)
+    }
   })
 
-  it('tracks stable pointerState without polluting PaneFrameInput and gates wake return values', () => {
-    const sim = new WorldSimulation(1280, 800)
-    sim.setBasinRect({ left: 0, top: 0, width: 1248, height: 694 })
-
-    const pointerRef = sim.getPointerState()
-    const paneInput: PaneFrameInput = sim.getPaneInput()
-    expect('pointerNx' in paneInput).toBe(false)
-    expect('pointerNy' in paneInput).toBe(false)
-    expect('pointerInside' in paneInput).toBe(false)
-    expect(pointerRef).toEqual({ nx: 0.5, ny: 0.5, inside: false })
-
-    // At home with motion enabled: entering & moving wakes; duplicate coords do not.
-    expect(sim.pointerMoveBasin(124.8, 69.4)).toBe(true)
-    expect(sim.getPointerState()).toBe(pointerRef)
-    expect(pointerRef.inside).toBe(true)
-    expect(pointerRef.nx).toBeCloseTo(0.1, 3)
-    expect(pointerRef.ny).toBeCloseTo(0.1, 3)
-    expect(sim.pointerMoveBasin(124.8, 69.4)).toBe(false)
-    expect(sim.pointerMoveBasin(624, 347)).toBe(true)
-    expect(sim.pointerLeaveBasin()).toBe(true)
-    expect(pointerRef.inside).toBe(false)
-    expect(sim.pointerLeaveBasin()).toBe(false)
-
-    // While docked: pointer moves and leaves never return true (never wake sleeping scene).
-    sim.setActiveRoom('about')
-    expect(sim.pointerMoveBasin(300, 200)).toBe(false)
-    expect(sim.pointerMoveBasin(500, 400)).toBe(false)
-    expect(sim.pointerLeaveBasin()).toBe(false)
-
-    // Under reduced motion at home: pointer moves and leaves never wake.
-    sim.setActiveRoom(null)
-    sim.setReducedMotion(true)
-    expect(sim.pointerMoveBasin(400, 300)).toBe(false)
-    expect(sim.pointerLeaveBasin()).toBe(false)
-  })
 })
 
 describe('A1 · WorldStage pointer capture, cancellation, docked press/release, and wake gating', () => {
+  it('shows a desktop dock preview, discards it on navigation and hides it after rotating to compact mode', () => {
+    setViewportSize(1280, 800)
+    const { renderStage, rerenderStage } = createStageHarness()
+    const { container, rerender } = renderStage('about')
+    const preview = () => container.querySelector<HTMLElement>('.peek.on')
+    const button = container.querySelector<HTMLButtonElement>('.toy-plotline button')!
+
+    fireEvent.mouseOver(container.querySelector('.toy-about button')!)
+    expect(preview()).toBeNull()
+    fireEvent.mouseOver(button)
+    expect(preview()?.textContent).toContain('Plotline')
+    expect(preview()?.dataset.side).toBe('top')
+    expect(preview()?.style.transform).toContain('translate3d(16.0px, 66.0px')
+    fireEvent.mouseOut(button)
+    expect(preview()).toBeNull()
+
+    fireEvent.mouseOver(button)
+    rerenderStage(rerender, 'agents')
+    expect(container.querySelector('.peek')).toBeNull()
+    fireEvent.mouseOver(button)
+    expect(preview()?.dataset.side).toBe('left')
+
+    setViewportSize(390, 844)
+    fireEvent(window, new Event('resize'))
+    expect(container.querySelector('.peek')).toBeNull()
+    fireEvent.mouseOver(button)
+    expect(preview()).toBeNull()
+  })
+
   it('captures only accepted pointers and handles dual-touch, pointercancel, and lostpointercapture', () => {
     createMatchMediaController(false)
     const harness = createStageHarness()
@@ -414,7 +329,7 @@ describe('A1 · WorldStage pointer capture, cancellation, docked press/release, 
     dispatchPointer(stackBtn, 'pointerup', { pointerId: 3, button: 0 })
     expect(harness.onSelectRoom).not.toHaveBeenCalled()
 
-    // 4. Ordinary home drag beyond threshold flicks without navigating.
+    // 4. Ordinary home drag beyond threshold moves the cup without navigating.
     dispatchPointer(aboutBtn, 'pointerdown', { pointerId: 4, button: 0, clientX: 120, clientY: 120 })
     dispatchPointer(aboutBtn, 'pointermove', { pointerId: 4, button: 0, clientX: 180, clientY: 140 })
     dispatchPointer(aboutBtn, 'pointerup', { pointerId: 4, button: 0, clientX: 180, clientY: 140 })
@@ -442,14 +357,14 @@ describe('A1 · WorldStage pointer capture, cancellation, docked press/release, 
     aboutBtn.setPointerCapture = setCapture
     aboutBtn.releasePointerCapture = releaseCapture
 
-    const aboutCreature = harness.getLatestCreatureProps('about')!
+    const cup = harness.getLatestPaneProps()!.input.cups.find(t => t.id === 'about')!
     dispatchPointer(aboutBtn, 'pointerdown', { pointerId: 11, button: 0, clientX: 100, clientY: 100 })
     expect(setCapture).toHaveBeenCalledWith(11)
-    expect(aboutCreature.getMotion('about').dragging).toBe(true)
+    expect(cup.dragging).toBe(true)
 
     unmount()
     expect(releaseCapture).toHaveBeenCalledWith(11)
-    expect(aboutCreature.getMotion('about').dragging).toBe(false)
+    expect(cup.dragging).toBe(false)
   })
 
   it('cancels active drag and releases capture on navigation during drag without phantom activation', () => {
@@ -534,7 +449,7 @@ describe('A1 · WorldStage pointer capture, cancellation, docked press/release, 
     expect(harness.onSelectRoom).toHaveBeenCalledTimes(3)
   })
 
-  it('passes compact, basinRadius, and pointerRef contracts and never wakes sleeping docked/reduced-motion scenes on pointer moves', () => {
+  it('passes compact and basinRadius contracts without waking on passive pointer moves', () => {
     const mm = createMatchMediaController(false)
     setViewportSize(859, 800)
     const harness = createStageHarness()
@@ -544,36 +459,14 @@ describe('A1 · WorldStage pointer capture, cancellation, docked press/release, 
     expect(pane.compact).toBe(true)
     expect(pane.basinRadius).toBe(BASIN_RADIUS_PX)
 
-    const aboutCreature = harness.getLatestCreatureProps('about')!
-    expect(aboutCreature.pointerRef.current).toEqual({ nx: 0.5, ny: 0.5, inside: false })
 
     const wakeSpy = vi.spyOn(pane.scheduler, 'wake')
     const shell = container.querySelector<HTMLDivElement>('.optical-basin-shell')!
-    shell.getBoundingClientRect = () =>
-      ({
-        left: 0,
-        top: 0,
-        width: 800,
-        height: 600,
-        right: 800,
-        bottom: 600,
-        x: 0,
-        y: 0,
-        toJSON: () => ({}),
-      }) as DOMRect
-
-    // Sync basin rect on pointer enter, then verify home pointer move updates pointerRef and wakes.
+    // Moving over the glass without grabbing a cup leaves the scene still.
     fireEvent.pointerEnter(shell)
     wakeSpy.mockClear()
     dispatchPointer(shell, 'pointermove', { clientX: 200, clientY: 150, isPrimary: true })
-    expect(aboutCreature.pointerRef.current.inside).toBe(true)
-    expect(aboutCreature.pointerRef.current.nx).toBeCloseTo(0.25, 3)
-    expect(aboutCreature.pointerRef.current.ny).toBeCloseTo(0.25, 3)
-    expect(wakeSpy).toHaveBeenCalledTimes(1)
-
-    // Identical pointer move does not wake redundantly.
-    dispatchPointer(shell, 'pointermove', { clientX: 200, clientY: 150, isPrimary: true })
-    expect(wakeSpy).toHaveBeenCalledTimes(1)
+    expect(wakeSpy).not.toHaveBeenCalled()
 
     // Viewport crossing 859 -> 860 switches compact policy consistently.
     setViewportSize(860, 800)
@@ -611,60 +504,26 @@ describe('A2 · Single cancellable room transition and non-stealing focus', () =
     const harness = createStageHarness()
 
     const { container } = render(
-      createElement(
-        StrictMode,
-        null,
-        createElement(WorldStage, {
-          lang: 'en',
-          resolvedTheme: 'light',
-          activeRoom: 'stack',
-          onSelectRoom: harness.onSelectRoom,
-          onGoHome: harness.onGoHome,
-          renderPane: () => createElement('div', { 'data-testid': 'pane-stub' }),
-          renderCreature: ({ id }) => createElement('span', { 'data-creature': id }),
-          renderSpecimen: (id) => createElement('span', { 'data-specimen': id }),
-          renderRoom: ({ room, active, settled, headingRef }) =>
-            createElement(
-              'div',
-              { 'data-room-body': room, 'data-settled': String(settled) },
-              createElement(
-                'h1',
-                {
-                  ref: (el: HTMLHeadingElement | null) => {
-                    headingRef(el)
-                    if (el && !el.dataset.focusTracked) {
-                      el.dataset.focusTracked = 'true'
-                      const nativeFocus = el.focus.bind(el)
-                      el.focus = (options?: FocusOptions) => {
-                        el.dataset.focusCount = String(Number(el.dataset.focusCount ?? '0') + 1)
-                        nativeFocus(options)
-                      }
-                    }
-                  },
-                  id: active ? 'room-heading' : undefined,
-                  tabIndex: active ? -1 : undefined,
-                },
-                room,
-              ),
-              createElement(
-                'button',
-                { type: 'button', 'data-testid': `inner-btn-${room}` },
-                `Action ${room}`,
-              ),
-            ),
-        }),
-      ),
+      <StrictMode>
+        <WorldStage
+          lang="en"
+          resolvedTheme="light"
+          activeRoom="stack"
+          onSelectRoom={harness.onSelectRoom}
+          onGoHome={harness.onGoHome}
+        />
+      </StrictMode>,
     )
 
     const stackSection = container.querySelector<HTMLElement>('section[data-room-id="stack"]')!
     const heading = stackSection.querySelector<HTMLHeadingElement>('#room-heading')!
-    const innerBtn = stackSection.querySelector<HTMLButtonElement>('[data-testid="inner-btn-stack"]')!
+    const innerBtn = stackSection.querySelector<HTMLButtonElement>('button')!
 
     // Deep link settled and focused once immediately on mount.
     expect(stackSection.classList.contains('active')).toBe(true)
     expect(stackSection.classList.contains('settled')).toBe(true)
     expect(document.activeElement).toBe(heading)
-    expect(heading.dataset.focusCount).toBe('1')
+    expect(harness.getHeadingFocusCount('stack')).toBe(1)
 
     // User immediately Tabs to an inner control; advancing timers must NOT re-focus #room-heading.
     innerBtn.focus()
@@ -673,7 +532,7 @@ describe('A2 · Single cancellable room transition and non-stealing focus', () =
       vi.advanceTimersByTime(600)
     })
     expect(document.activeElement).toBe(innerBtn)
-    expect(heading.dataset.focusCount).toBe('1')
+    expect(harness.getHeadingFocusCount('stack')).toBe(1)
   })
 
   it('cancels older timers on rapid A -> B -> home and A -> B -> A transitions', () => {
@@ -741,7 +600,7 @@ describe('A2 · Single cancellable room transition and non-stealing focus', () =
     // Start cross-side transition to stack (not settled yet before 480ms / camera settle).
     harness.rerenderStage(rerender, 'stack')
     const stackSection = container.querySelector<HTMLElement>('section[data-room-id="stack"]')!
-    const innerBtn = stackSection.querySelector<HTMLButtonElement>('[data-testid="inner-btn-stack"]')!
+    const innerBtn = stackSection.querySelector<HTMLButtonElement>('button')!
     expect(stackSection.classList.contains('active')).toBe(true)
     expect(stackSection.classList.contains('settled')).toBe(false)
 
@@ -828,90 +687,35 @@ describe('A2 · Single cancellable room transition and non-stealing focus', () =
     vi.useFakeTimers()
     createMatchMediaController(false)
 
-    const sim = new WorldSimulation(1280, 800)
-    let capturedOnSettle: ((room: RoomId) => void) | undefined
-    const origSetOnSettle = sim.setOnSettle.bind(sim)
-    vi.spyOn(sim, 'setOnSettle').mockImplementation((cb) => {
-      capturedOnSettle = cb
-      origSetOnSettle(cb)
-    })
+    const subscriptions = vi.spyOn(WorldSimulation.prototype, 'setOnSettle')
+    const harness = createStageHarness()
+    const { container, rerender } = harness.renderStage(null)
+    const settled = () => container.querySelector('.room.settled')?.getAttribute('data-room-id')
+    const navigate = (room: RoomId | null) => harness.rerenderStage(rerender, room)
 
-    const scheduler: FrameSchedulerHandle = new FrameScheduler({
-      requestFrame: () => 1,
-      cancelFrame: () => {},
-      isHidden: () => false,
-    })
-    const focusRoomHeading = vi.fn<(room: RoomId | null) => boolean>(() => true)
-    let latestSettled: RoomId | null = null
-
-    function LifecycleProbe({ activeRoom }: { readonly activeRoom: RoomId | null }) {
-      const viewportRef = useRef<HTMLElement | null>(null)
-      const worldRef = useRef<HTMLDivElement | null>(null)
-      const basinWrapRef = useRef<HTMLDivElement | null>(null)
-      const headlineRef = useRef<HTMLDivElement | null>(null)
-      const roomRefs = useRef<Partial<Record<RoomId, HTMLElement | null>>>({})
-      const itemRefs = useRef<Partial<Record<RoomId, HTMLDivElement | null>>>({})
-      const lensRefs = useRef<Partial<Record<RoomId, HTMLButtonElement | null>>>({})
-
-      const { settledRoom } = useWorldLifecycle({
-        sim,
-        scheduler,
-        activeRoom,
-        viewportRef,
-        worldRef,
-        basinWrapRef,
-        headlineRef,
-        roomRefs,
-        itemRefs,
-        lensRefs,
-        syncBasinRect: () => {},
-        focusRoomHeading,
-        onClearPeek: () => {},
-      })
-      latestSettled = settledRoom
-      return null
-    }
-
-    const { rerender } = render(createElement(LifecycleProbe, { activeRoom: null }))
-
-    // Start cross-side transition to 'about', then immediately switch to 'stack'.
-    rerender(createElement(LifecycleProbe, { activeRoom: 'about' }))
-    rerender(createElement(LifecycleProbe, { activeRoom: 'stack' }))
-
-    // Stale camera settle for 'about' must be ignored completely.
+    navigate('about')
+    const stale = subscriptions.mock.calls.at(-1)![0]!
+    navigate('stack')
+    const current = subscriptions.mock.calls.at(-1)![0]!
     act(() => {
-      capturedOnSettle?.('about')
+      stale('about')
+      current('about')
     })
-    expect(latestSettled).toBeNull()
-    expect(focusRoomHeading).not.toHaveBeenCalled()
+    expect(settled()).toBeUndefined()
+    expect(harness.getHeadingFocusCount('about')).toBe(0)
 
-    // Camera settle for the active target 'stack' commits immediately (before 480ms fallback).
-    act(() => {
-      capturedOnSettle?.('stack')
-    })
-    expect(latestSettled).toBe('stack')
-    expect(focusRoomHeading).toHaveBeenCalledTimes(1)
-    expect(focusRoomHeading).toHaveBeenCalledWith('stack')
+    act(() => current('stack'))
+    expect(settled()).toBe('stack')
+    act(() => { vi.advanceTimersByTime(600) })
+    expect(harness.getHeadingFocusCount('stack')).toBe(1)
 
-    // Advancing past the old 480ms timeout must not duplicate commits or focus calls.
-    act(() => {
-      vi.advanceTimersByTime(600)
-    })
-    expect(focusRoomHeading).toHaveBeenCalledTimes(1)
-
-    // Verify stale onSettle is also ignored after transitioning to Home.
-    rerender(createElement(LifecycleProbe, { activeRoom: 'about' }))
-    rerender(createElement(LifecycleProbe, { activeRoom: null }))
-    act(() => {
-      capturedOnSettle?.('about')
-    })
-    expect(latestSettled).toBe('stack') // still holding outgoing slide until 400ms
-    expect(focusRoomHeading).toHaveBeenCalledTimes(1)
-    act(() => {
-      vi.advanceTimersByTime(400)
-    })
-    expect(latestSettled).toBeNull()
-
-    scheduler.dispose()
+    navigate('about')
+    const outgoing = subscriptions.mock.calls.at(-1)![0]!
+    navigate(null)
+    act(() => outgoing('about'))
+    expect(settled()).toBe('stack')
+    expect(harness.getHeadingFocusCount('about')).toBe(0)
+    act(() => { vi.advanceTimersByTime(400) })
+    expect(settled()).toBeUndefined()
   })
 })

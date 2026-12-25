@@ -1,236 +1,112 @@
-import type { FrameContext, FramePhase, FrameSchedulerHandle, FrameTask } from './types'
+import type { FrameContext } from './types'
 
-const FRAME_PHASE_ORDER: readonly FramePhase[] = ['physics', 'toys', 'dom', 'webgl']
+const PHASES = ['physics', 'dom', 'webgl'] as const
+export type FramePhase = (typeof PHASES)[number]
+type Tick = (frame: FrameContext) => boolean
 
-const MIN_FRAME_DT = 0.001
-const MAX_FRAME_DT = 0.04
-const NOMINAL_RESUME_DT = 1 / 60
+const RESUME_DT = 1 / 60
 
-export interface FrameSchedulerOptions {
-  readonly reducedMotion?: boolean
+interface FrameSchedulerOptions {
   readonly requestFrame?: (cb: FrameRequestCallback) => number
   readonly cancelFrame?: (id: number) => void
   readonly isHidden?: () => boolean
 }
 
-export class FrameScheduler implements FrameSchedulerHandle {
-  private readonly buckets: Record<FramePhase, Map<string, FrameTask>> = {
-    physics: new Map(),
-    toys: new Map(),
-    dom: new Map(),
-    webgl: new Map(),
-  }
-
-  private readonly requestFrameImpl: ((cb: FrameRequestCallback) => number) | null
-  private readonly cancelFrameImpl: ((id: number) => void) | null
-  private readonly isHiddenImpl: (() => boolean) | null
-
+// A frame starts at the earliest requested phase and runs its dependents.
+// For example, rain can keep drawing after the camera and charms settle.
+export class FrameScheduler {
+  private readonly options: FrameSchedulerOptions
+  private readonly tasks = new Map<FramePhase, Tick>()
   private rafId: number | null = null
   private lastTime: number | null = null
-  private elapsed = 0
-  private reducedMotion: boolean
-  private inTick = false
-  private wokenDuringTick = false
-  private pendingWakeOnVisible = false
-  private visibilityAttached = false
+  private firstPhase: number = PHASES.length
+  private ticking = false
   private disposed = false
 
   constructor(options: FrameSchedulerOptions = {}) {
-    this.reducedMotion = options.reducedMotion ?? false
-    this.requestFrameImpl = options.requestFrame ?? null
-    this.cancelFrameImpl = options.cancelFrame ?? null
-    this.isHiddenImpl = options.isHidden ?? null
+    this.options = options
   }
 
-  register(task: FrameTask): () => void {
-    if (this.disposed) {
-      return () => {}
-    }
-
-    const bucket = this.buckets[task.phase]
-    bucket.set(task.id, task)
-    this.attachVisibility()
-    this.wake()
-
+  register(phase: FramePhase, tick: Tick) {
+    if (this.disposed) return () => {}
+    if (!this.tasks.size) globalThis.document?.addEventListener('visibilitychange', this.onVisibility)
+    this.tasks.set(phase, tick)
+    this.wake(phase)
     return () => {
-      if (bucket.get(task.id) === task) {
-        bucket.delete(task.id)
-      }
-      if (!this.hasTasks()) {
-        this.stopLoop()
-        this.detachVisibility()
-      }
+      if (this.tasks.get(phase) !== tick) return
+      this.tasks.delete(phase)
+      if (!this.tasks.size) this.stop()
     }
   }
 
-  wake(): void {
-    if (this.disposed || !this.hasTasks()) return
-    if (this.isDocumentHidden()) {
-      this.pendingWakeOnVisible = true
-      return
-    }
-    if (this.inTick) {
-      this.wokenDuringTick = true
-      return
-    }
-    if (this.rafId !== null) return
-    this.scheduleNextFrame()
+  wake(phase: FramePhase = 'physics') {
+    if (!this.tasks.size) return
+    this.firstPhase = Math.min(this.firstPhase, PHASES.indexOf(phase))
+    if (!this.ticking) this.schedule()
   }
 
-  setReducedMotion(reduced: boolean): void {
-    if (this.reducedMotion === reduced) return
-    this.reducedMotion = reduced
-    this.wake()
+  private schedule() {
+    if (this.firstPhase === PHASES.length || this.rafId !== null || this.hidden()) return
+    this.rafId = this.options.requestFrame
+      ? this.options.requestFrame(this.frame)
+      : globalThis.requestAnimationFrame?.(this.frame) ?? null
   }
 
-  isRunning(): boolean {
-    return this.rafId !== null
-  }
+  isRunning() { return this.rafId !== null }
 
-  dispose(): void {
-    if (this.disposed) return
+  dispose() {
     this.disposed = true
-    this.pendingWakeOnVisible = false
-    this.stopLoop()
-    this.detachVisibility()
-    for (const phase of FRAME_PHASE_ORDER) {
-      this.buckets[phase].clear()
-    }
+    this.tasks.clear()
+    this.stop()
   }
 
-  private hasTasks(): boolean {
-    for (const phase of FRAME_PHASE_ORDER) {
-      if (this.buckets[phase].size > 0) return true
-    }
-    return false
+  private hidden() {
+    return this.options.isHidden?.() ?? globalThis.document?.hidden ?? false
   }
 
-  private isDocumentHidden(): boolean {
-    if (this.isHiddenImpl) return this.isHiddenImpl()
-    return typeof document !== 'undefined' && document.hidden === true
-  }
-
-  private scheduleNextFrame(): void {
-    const req =
-      this.requestFrameImpl ??
-      (typeof globalThis.requestAnimationFrame === 'function'
-        ? (cb: FrameRequestCallback) => globalThis.requestAnimationFrame(cb)
-        : null)
-    if (!req) return
-    this.rafId = req(this.handleFrame)
-  }
-
-  private stopLoop(): void {
+  private pause() {
     if (this.rafId !== null) {
-      const cancel =
-        this.cancelFrameImpl ??
-        (typeof globalThis.cancelAnimationFrame === 'function'
-          ? (id: number) => globalThis.cancelAnimationFrame(id)
-          : null)
-      cancel?.(this.rafId)
+      if (this.options.cancelFrame) this.options.cancelFrame(this.rafId)
+      else globalThis.cancelAnimationFrame?.(this.rafId)
       this.rafId = null
     }
     this.lastTime = null
   }
 
-  private readonly handleVisibilityChange = (): void => {
-    if (this.disposed) return
-    if (this.isDocumentHidden()) {
-      if (this.rafId !== null || this.inTick) {
-        this.pendingWakeOnVisible = true
-      }
-      this.stopLoop()
-    } else {
-      // Reset lastTime on visibility resume so dt never spikes across hidden intervals.
-      this.lastTime = null
-      if (this.pendingWakeOnVisible && this.hasTasks()) {
-        this.pendingWakeOnVisible = false
-        this.wake()
-      }
-    }
+  private stop() {
+    this.firstPhase = PHASES.length
+    this.pause()
+    globalThis.document?.removeEventListener('visibilitychange', this.onVisibility)
   }
 
-  private attachVisibility(): void {
-    if (this.visibilityAttached || typeof document === 'undefined') return
-    document.addEventListener('visibilitychange', this.handleVisibilityChange)
-    this.visibilityAttached = true
+  private readonly onVisibility = () => {
+    if (this.hidden()) this.pause()
+    else this.schedule()
   }
 
-  private detachVisibility(): void {
-    if (!this.visibilityAttached || typeof document === 'undefined') return
-    document.removeEventListener('visibilitychange', this.handleVisibilityChange)
-    this.visibilityAttached = false
-  }
-
-  private runPhaseBuckets(ctx: FrameContext): boolean {
-    let keepRunning = false
-    for (const phase of FRAME_PHASE_ORDER) {
-      const bucket = this.buckets[phase]
-      if (bucket.size === 0) continue
-      for (const task of Array.from(bucket.values())) {
-        if (bucket.get(task.id) === task && task.tick(ctx)) {
-          keepRunning = true
-        }
-      }
-    }
-    return keepRunning
-  }
-
-  private readonly handleFrame = (now: number): void => {
+  private readonly frame = (now: number) => {
     this.rafId = null
-    if (this.disposed || !this.hasTasks()) {
-      this.lastTime = null
-      return
-    }
-    if (this.isDocumentHidden()) {
-      this.pendingWakeOnVisible = true
+    if (this.hidden() || !this.tasks.size) {
       this.lastTime = null
       return
     }
 
-    const rawDt =
-      this.lastTime === null ? NOMINAL_RESUME_DT : (now - this.lastTime) / 1000
-    const dt = Math.min(MAX_FRAME_DT, Math.max(MIN_FRAME_DT, rawDt))
+    const elapsed = this.lastTime === null ? RESUME_DT : (now - this.lastTime) / 1000
     this.lastTime = now
-    this.elapsed += dt
-
-    this.inTick = true
-    this.wokenDuringTick = false
-    let keepRunning = false
+    const dt = Math.min(0.04, Math.max(0.001, elapsed))
+    const frame: FrameContext = { now, dt }
+    const first = this.firstPhase
+    this.firstPhase = PHASES.length
+    this.ticking = true
     try {
-      keepRunning = this.runPhaseBuckets({
-        now,
-        dt,
-        elapsed: this.elapsed,
-        reducedMotion: this.reducedMotion,
-      })
+      for (let i = first; i < PHASES.length; i++) {
+        const phase = PHASES[i]!
+        if (this.tasks.get(phase)?.(frame)) this.wake(phase)
+      }
     } finally {
-      this.inTick = false
+      this.ticking = false
     }
-
-    if (this.disposed || !this.hasTasks()) {
-      this.lastTime = null
-      return
-    }
-
-    const shouldContinue = keepRunning || this.wokenDuringTick
-    if (this.isDocumentHidden()) {
-      this.pendingWakeOnVisible = shouldContinue
-      this.lastTime = null
-      return
-    }
-
-    if (shouldContinue) {
-      this.scheduleNextFrame()
-    } else {
-      // Auto-sleep at 0 fps until explicitly woken.
-      this.lastTime = null
-    }
+    if (this.firstPhase === PHASES.length) this.lastTime = null
+    else this.schedule()
   }
-}
-
-export function createFrameScheduler(
-  options?: FrameSchedulerOptions,
-): FrameSchedulerHandle {
-  return new FrameScheduler(options)
 }

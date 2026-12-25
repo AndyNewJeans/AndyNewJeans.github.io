@@ -1,9 +1,5 @@
-import type { ReactNode } from 'react'
-import type {
-  GlassSegmentedOption,
-  GlassSegmentedProps,
-  GlassSwitchProps,
-} from '@/adapters/liquid-glass/types'
+import { GlassSegmented, GlassSwitch } from '@/adapters/liquid-glass'
+import { focusContent } from '../focusContent'
 import { UI_COPY, t, type Lang } from '@/domain'
 import type { ResolvedTheme } from '@/platform'
 
@@ -13,64 +9,12 @@ export interface ChromeControlsProps {
   readonly onGoHome: () => void
   readonly onToggleTheme: () => void
   readonly onChangeLang: (lang: Lang) => void
-  readonly onSkipToContent: () => void
-  readonly renderLangControl?: (props: GlassSegmentedProps<Lang>) => ReactNode
-  readonly renderThemeSwitch?: (props: GlassSwitchProps) => ReactNode
 }
 
-const LANG_OPTIONS: readonly GlassSegmentedOption<Lang>[] = [
+const LANG_OPTIONS = [
   { value: 'en', label: 'EN' },
   { value: 'zh', label: '中' },
-]
-
-function DefaultSegmentedControl({
-  options,
-  value,
-  onValueChange,
-  'aria-label': ariaLabel,
-  className,
-}: GlassSegmentedProps<Lang>) {
-  return (
-    <div
-      role="radiogroup"
-      aria-label={ariaLabel}
-      className={`chrome-lang-fallback ${className ?? ''}`.trim()}
-    >
-      {options.map((opt) => {
-        const checked = opt.value === value
-        return (
-          <label
-            key={opt.value}
-            className={`chrome-lang-option ${checked ? 'is-selected' : ''}`}
-          >
-            <input
-              type="radio"
-              name="chrome-lang"
-              value={opt.value}
-              checked={checked}
-              onChange={() => onValueChange(opt.value)}
-              className="visually-hidden"
-            />
-            {opt.label}
-          </label>
-        )
-      })}
-    </div>
-  )
-}
-
-function DefaultThemeSwitch({ checked, onChange, label }: GlassSwitchProps) {
-  return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={checked}
-      aria-label={label}
-      className="chrome-switch-fallback"
-      onClick={() => onChange(!checked)}
-    />
-  )
-}
+] as const
 
 export function ChromeControls({
   lang,
@@ -78,34 +22,8 @@ export function ChromeControls({
   onGoHome,
   onToggleTheme,
   onChangeLang,
-  onSkipToContent,
-  renderLangControl,
-  renderThemeSwitch,
 }: ChromeControlsProps) {
   const isDark = resolvedTheme === 'dark'
-
-  const langProps: GlassSegmentedProps<Lang> = {
-    'aria-label': t(UI_COPY.langGroupAria, lang),
-    size: 'sm',
-    value: lang,
-    onValueChange: onChangeLang,
-    options: LANG_OPTIONS,
-    highlightClassName: 'bg-white shadow-xs dark:bg-neutral-700',
-    className: 'chrome-lang-tabs',
-  }
-
-  const switchProps: GlassSwitchProps = {
-    size: 'sm',
-    checked: isDark,
-    theme: resolvedTheme,
-    color: '#3a4f5e',
-    label: isDark ? t(UI_COPY.themeToLight, lang) : t(UI_COPY.themeToDark, lang),
-    onChange: (nextChecked) => {
-      if (nextChecked !== isDark) {
-        onToggleTheme()
-      }
-    },
-  }
 
   return (
     <header className="chrome-bar">
@@ -114,13 +32,12 @@ export function ChromeControls({
         className="skip-link visually-hidden"
         onClick={(event) => {
           event.preventDefault()
-          onSkipToContent()
+          focusContent()
         }}
       >
         {t(UI_COPY.skipToContent, lang)}
       </a>
 
-      {/* Minimal borderless wordmark home trigger */}
       <button
         id="logo"
         type="button"
@@ -132,11 +49,15 @@ export function ChromeControls({
       </button>
 
       <div className="chrome-actions">
-        {renderLangControl ? (
-          renderLangControl(langProps)
-        ) : (
-          <DefaultSegmentedControl {...langProps} />
-        )}
+        <GlassSegmented
+          aria-label={t(UI_COPY.langGroupAria, lang)}
+          size="sm"
+          value={lang}
+          onValueChange={onChangeLang}
+          options={LANG_OPTIONS}
+          highlightClassName="bg-white shadow-xs dark:bg-neutral-700"
+          className="chrome-lang-tabs"
+        />
 
         <div className="chrome-theme-control">
           <svg
@@ -153,11 +74,14 @@ export function ChromeControls({
           </svg>
 
           <div className="chrome-switch-wrap">
-            {renderThemeSwitch ? (
-              renderThemeSwitch(switchProps)
-            ) : (
-              <DefaultThemeSwitch {...switchProps} />
-            )}
+            <GlassSwitch
+              size="sm"
+              checked={isDark}
+              theme={resolvedTheme}
+              color="#3a4f5e"
+              label={t(isDark ? UI_COPY.themeToLight : UI_COPY.themeToDark, lang)}
+              onChange={checked => { if (checked !== isDark) onToggleTheme() }}
+            />
           </div>
 
           <svg

@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import type { ResolvedTheme } from '@/platform'
+import type { ResolvedTheme, UseCopyActionOptions } from '@/platform'
 
 export interface GlassSegmentedOption<T extends string> {
   readonly value: T
@@ -29,15 +29,7 @@ export interface GlassSwitchProps {
   readonly className?: string
 }
 
-export interface GlassCopyActionProps {
-  readonly idleLabel: ReactNode
-  readonly pendingLabel: ReactNode
-  readonly successLabel: ReactNode
-  readonly errorLabel?: ReactNode
-  readonly onCopy: () => Promise<void> | void
-  readonly onCopySuccess?: () => void
-  readonly onCopyError?: (error: unknown) => void
-  readonly resetAfter?: number
+export interface GlassCopyActionProps extends UseCopyActionOptions {
   readonly size?: 'sm' | 'md' | 'lg'
   readonly tint?: number
   readonly className?: string

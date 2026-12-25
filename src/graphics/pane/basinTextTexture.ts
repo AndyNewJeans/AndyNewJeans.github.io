@@ -20,18 +20,14 @@ function splitPieces(text: string, isCjk: boolean): string[] {
   const trimmed = text.trim()
   if (!trimmed) return []
   if (isCjk) {
-    // Split cleanly by clauses/punctuation first; if only 1-2 long chunks exist, split on spaces/boundaries
+    // Prefer complete phrases when punctuation provides a natural break.
     const clauses = trimmed.match(/[^，、；：。]+[，、；：。]?/g) ?? [trimmed]
     if (clauses.length >= 2) return clauses.map((c) => c.trim()).filter(Boolean)
-    return trimmed.split(/\s+/).filter(Boolean)
   }
   return trimmed.split(/\s+/).filter(Boolean)
 }
 
-/**
- * Balances subtitle lines by minimizing the widest wrapped line:
- * splits subtitle into `targetLines` (2 wide, 3 compact) with balanced line widths.
- */
+// Minimize the widest line while preserving word or phrase order.
 function balanceLines(
   ctx: CanvasRenderingContext2D,
   text: string,
@@ -48,29 +44,32 @@ function balanceLines(
     return { lines: [joined], maxWidth: ctx.measureText(joined).width }
   }
 
-  const measureGroup = (group: readonly string[]) =>
-    ctx.measureText(group.join(sep)).width
-
-  let bestLines: string[] = [pieces.join(sep)]
+  let bestLines: string[] = []
   let bestMaxW = Infinity
 
-  const search = (start: number, remaining: number, acc: string[][]) => {
+  // The same word range recurs in several possible three-line wraps.
+  const widths = new Map<string, number>()
+  function measure(line: string) {
+    const width = widths.get(line) ?? ctx.measureText(line).width
+    widths.set(line, width)
+    return width
+  }
+
+  function search(start: number, remaining: number, lines: string[], widest = 0) {
     if (remaining === 1) {
-      const groups = [...acc, pieces.slice(start)]
-      let maxW = 0
-      for (const g of groups) {
-        const w = measureGroup(g)
-        if (w > maxW) maxW = w
-      }
-      if (maxW < bestMaxW) {
-        bestMaxW = maxW
-        bestLines = groups.map((g) => g.join(sep))
+      const last = pieces.slice(start).join(sep)
+      const maxWidth = Math.max(widest, measure(last))
+      if (maxWidth < bestMaxW) {
+        bestMaxW = maxWidth
+        bestLines = [...lines, last]
       }
       return
     }
     const maxEnd = pieces.length - remaining + 1
     for (let end = start + 1; end <= maxEnd; end++) {
-      search(end, remaining - 1, [...acc, pieces.slice(start, end)])
+      const line = pieces.slice(start, end).join(sep)
+      const width = Math.max(widest, measure(line))
+      if (width < bestMaxW) search(end, remaining - 1, [...lines, line], width)
     }
   }
 
@@ -78,103 +77,79 @@ function balanceLines(
   return { lines: bestLines, maxWidth: bestMaxW }
 }
 
-// Measure the text with the same font and tracking used by the HTML fallback.
+const REFERENCE_SIZE = 100
+
+function headlineBox(width: number, height: number, compact: boolean) {
+  const landscape = height < 440 && width >= 440
+  if (compact && !landscape) {
+    return {
+      maxWidth: width * 0.78, maxHeight: height * 0.26, maxSubtitle: 18,
+      offset: -Math.min(62, height * 0.075), allowThirdLine: true,
+    }
+  }
+  return {
+    maxWidth: Math.min(540, width * 0.44), maxHeight: Math.min(220, height * 0.34),
+    maxSubtitle: 23, offset: landscape ? -16 : -6, allowThirdLine: false,
+  }
+}
+
+// Measure at one reference size using the same font and tracking as the HTML fallback.
+function measureHeadline(ctx: CanvasRenderingContext2D, spec: BasinHeadlineSpec, box: ReturnType<typeof headlineBox>) {
+  const tokens = getComputedStyle(document.documentElement)
+  const family = tokens.getPropertyValue('--font-sans').trim()
+  const weight = tokens.getPropertyValue('--type-stage-title-weight').trim()
+  const tracking = tokens.getPropertyValue('--type-stage-title-tracking').trim()
+
+  ctx.font = `500 ${REFERENCE_SIZE}px ${family}`
+  ctx.letterSpacing = '0px'
+  const cjkSubtitle = CJK_RE.test(spec.subtitle)
+  let subtitle = balanceLines(ctx, spec.subtitle, 2, cjkSubtitle)
+  if (box.allowThirdLine && !cjkSubtitle && subtitle.maxWidth * 16 > box.maxWidth * REFERENCE_SIZE) {
+    subtitle = balanceLines(ctx, spec.subtitle, 3, false)
+  }
+
+  ctx.font = `${weight} ${REFERENCE_SIZE}px ${family}`
+  ctx.letterSpacing = tracking
+  const width = spec.title ? ctx.measureText(spec.title).width : 0
+  const titleEm = Math.max(0.5, width / REFERENCE_SIZE)
+  const cjk = spec.lang === 'zh' || cjkSubtitle || CJK_RE.test(spec.title)
+  return { family, weight, tracking, titleEm, subtitle, cjk }
+}
+
 function computeBasinTextLayout(
   ctx: CanvasRenderingContext2D,
   cssW: number,
   cssH: number,
   spec: BasinHeadlineSpec,
   compact: boolean,
-): {
-  readonly lines: readonly TextLineLayout[]
-  readonly blockWidth: number
-  readonly blockHeight: number
-  readonly centerYOffset: number
-} {
-  const landscape = cssH < 440 && cssW >= 440
-  const compactLayout = compact && !landscape
-  const isCjk = spec.lang === 'zh' || CJK_RE.test(spec.subtitle) || CJK_RE.test(spec.title)
-  const tokens = getComputedStyle(document.documentElement)
-  const family = tokens.getPropertyValue('--font-sans').trim()
-  const weight = tokens.getPropertyValue('--type-stage-title-weight').trim()
-  const tracking = tokens.getPropertyValue('--type-stage-title-tracking').trim()
-  const maxBoxW = compactLayout ? cssW * 0.78 : Math.min(540, cssW * 0.44)
+) {
+  const box = headlineBox(cssW, cssH, compact)
+  const { family, weight, tracking, titleEm, subtitle, cjk } = measureHeadline(ctx, spec, box)
+  const maxTitle = REFERENCE_SIZE * (cjk ? 2.15 : 2.45)
+  const titleSize = subtitle.maxWidth
+    ? Math.max(REFERENCE_SIZE * 1.8, Math.min(maxTitle, (1.08 * subtitle.maxWidth) / titleEm))
+    : maxTitle
+  const width = Math.max(titleEm * titleSize, subtitle.maxWidth)
+  const titleBase = titleSize * 0.95
+  const firstBase = titleBase + titleSize * 0.3 + REFERENCE_SIZE * 1.05
+  const leading = REFERENCE_SIZE * (cjk ? 1.5 : 1.4)
+  const bases = subtitle.lines.map((_, i) => firstBase + i * leading)
+  const height = (bases.at(-1) ?? titleBase) + REFERENCE_SIZE * 0.28
+  const scale = Math.min(box.maxWidth / width, box.maxHeight / height, box.maxSubtitle / REFERENCE_SIZE)
 
-  // Measure in normalized unit space (S2 = 100px reference) then scale cleanly to basin clearing
-  const refS2 = 100
-  ctx.font = `500 ${refS2}px ${family}`
-  ctx.letterSpacing = '0px'
-  const cjkSubtitle = CJK_RE.test(spec.subtitle)
-  let balanced = balanceLines(ctx, spec.subtitle, 2, cjkSubtitle)
-  // Give longer previews an extra line before shrinking the text on phones.
-  if (compactLayout && !cjkSubtitle && balanced.maxWidth * 16 > maxBoxW * refS2) {
-    balanced = balanceLines(ctx, spec.subtitle, 3, false)
-  }
-
-  ctx.font = `${weight} ${refS2}px ${family}`
-  ctx.letterSpacing = tracking
-  const titleWidthAt100 = spec.title ? ctx.measureText(spec.title).width : 0
-  const titleEm = Math.max(0.5, titleWidthAt100 / refS2)
-
-  const titleRatio = isCjk ? 2.15 : 2.45
-  const refS1 = balanced.maxWidth
-    ? Math.max(refS2 * 1.8, Math.min(refS2 * titleRatio, (1.08 * balanced.maxWidth) / titleEm))
-    : refS2 * titleRatio
-
-  const refBlockW = Math.max(titleEm * refS1, balanced.maxWidth)
-  const subLead = isCjk ? 1.5 : 1.4
-  const base0 = refS1 * 0.95
-  const subBases: number[] = []
-  for (let i = 0; i < balanced.lines.length; i++) {
-    const prev = i === 0 ? base0 + refS1 * 0.3 + refS2 * 1.05 : (subBases[i - 1] ?? base0) + refS2 * subLead
-    subBases.push(prev)
-  }
-  const lastBase = subBases[subBases.length - 1] ?? base0
-  const refBlockH = lastBase + refS2 * 0.28
-
-  const maxBoxH = compactLayout ? cssH * 0.26 : Math.min(220, cssH * 0.34)
-  const maxS2 = compactLayout ? 18 : 23
-  const scale = Math.min(
-    maxBoxW / Math.max(1, refBlockW),
-    maxBoxH / Math.max(1, refBlockH),
-    maxS2 / refS2,
-  )
-
-  const s1 = refS1 * scale
-  const s2 = refS2 * scale
-  const titleFont = `${weight} ${s1.toFixed(2)}px ${family}`
-  const subFont = `500 ${s2.toFixed(2)}px ${family}`
-
-  const lines: TextLineLayout[] = []
+  const subFont = `500 ${(REFERENCE_SIZE * scale).toFixed(2)}px ${family}`
+  const lines: TextLineLayout[] = subtitle.lines.map((text, i) => ({
+    text, font: subFont, tracking: '0px', isTitle: false, base: bases[i]! * scale,
+  }))
   if (spec.title) {
-    lines.push({
+    lines.unshift({
       text: spec.title,
-      font: titleFont,
-      tracking,
-      isTitle: true,
-      base: base0 * scale,
-    })
-  }
-  for (let i = 0; i < balanced.lines.length; i++) {
-    const text = balanced.lines[i]
-    const b = subBases[i]
-    if (!text || b === undefined) continue
-    lines.push({
-      text,
-      font: subFont,
-      tracking: '0px',
-      isTitle: false,
-      base: b * scale,
+      font: `${weight} ${(titleSize * scale).toFixed(2)}px ${family}`,
+      tracking, isTitle: true, base: titleBase * scale,
     })
   }
 
-  return {
-    lines,
-    blockWidth: refBlockW * scale,
-    blockHeight: refBlockH * scale,
-    // Centered on desktop; lifted slightly on compact mobile above the lower items
-    centerYOffset: compactLayout ? -Math.min(62, cssH * 0.075) : landscape ? -16 : -6,
-  }
+  return { lines, blockWidth: width * scale, blockHeight: height * scale, centerYOffset: box.offset }
 }
 
 /**

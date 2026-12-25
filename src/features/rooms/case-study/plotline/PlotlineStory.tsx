@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { t, type Lang, type ProjectRoomDef } from '@/domain'
+import { RoomHeading } from '../../RoomHeading'
 import { CaseColophon } from '../CaseColophon'
 import { TourViewer } from './TourViewer'
 import icon from './images/icon.svg'
@@ -10,7 +11,6 @@ interface PlotlineProps {
   readonly project: ProjectRoomDef<'plotline'>
   readonly active: boolean
   readonly lang: Lang
-  readonly headingRef: ((el: HTMLHeadingElement | null) => void) | undefined
 }
 
 function ForecastCover({ lang, onOpen }: { lang: Lang; onOpen: () => void }) {
@@ -47,7 +47,7 @@ function ForecastCover({ lang, onOpen }: { lang: Lang; onOpen: () => void }) {
   )
 }
 
-export function PlotlineStory({ project, active, lang, headingRef }: PlotlineProps) {
+export function PlotlineStory({ project, active, lang }: PlotlineProps) {
   const [selected, setSelected] = useState<number | null>(null)
   if (!active && selected !== null) setSelected(null)
   const { content } = project
@@ -58,15 +58,9 @@ export function PlotlineStory({ project, active, lang, headingRef }: PlotlinePro
         <div className="case-title-lockup" data-reveal="">
           <img className="plot-icon" width="96" height="96" src={icon} alt="" />
           <div className="case-name">
-            <h1
-              ref={headingRef}
-              id={active ? 'room-heading' : undefined}
-              className="case-wordmark"
-              tabIndex={active ? -1 : undefined}
-              lang="en"
-            >
+            <RoomHeading active={active} className="case-wordmark" lang="en">
               {t(project.label, lang)}
-            </h1>
+            </RoomHeading>
             <p className="case-sub">{t(content.tagline, lang)}</p>
           </div>
         </div>

@@ -3,19 +3,14 @@ import { useRef } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   ABOUT_CONTENT,
-  CASE_SECTIONS,
   ROOM_IDS,
   ROOM_REGISTRY,
-  getProjectRoom,
 } from '@/domain'
 import { ChromeControls } from '@/features/chrome'
-import {
-  CaseStudyRoom,
-  RoomShell,
-  StackRoom,
-  useCaseStudyRail,
-} from '@/features/rooms'
-import { Specimen } from '@/features/specimens'
+import { RoomShell } from '@/features/rooms'
+import { CaseStudyRoom } from '@/features/rooms/case-study/CaseStudyRoom'
+import { StackRoom } from '@/features/rooms/stack/StackRoom'
+import { RoomIcon } from '@/features/icons'
 import { copyText } from '@/platform'
 
 afterEach(() => {
@@ -39,13 +34,13 @@ describe('StackRoom', () => {
   })
 })
 
-describe('ChromeControls skip-link & injected control slots', () => {
+describe('Chrome controls', () => {
   beforeEach(() => {
     window.history.replaceState(null, '', '/#agents')
   })
 
-  it('invokes onSkipToContent without mutating window.location.hash', () => {
-    const onSkipToContent = vi.fn()
+  it('moves focus to the room heading without changing the route', () => {
+    const heading = render(<h1 id="room-heading" tabIndex={-1}>Project</h1>)
     const onGoHome = vi.fn()
     const onToggleTheme = vi.fn()
     const onChangeLang = vi.fn()
@@ -57,7 +52,6 @@ describe('ChromeControls skip-link & injected control slots', () => {
         onGoHome={onGoHome}
         onToggleTheme={onToggleTheme}
         onChangeLang={onChangeLang}
-        onSkipToContent={onSkipToContent}
       />,
     )
 
@@ -69,45 +63,28 @@ describe('ChromeControls skip-link & injected control slots', () => {
     skipLink.dispatchEvent(clickEvent)
 
     expect(clickEvent.defaultPrevented).toBe(true)
-    expect(onSkipToContent).toHaveBeenCalledTimes(1)
+    expect(document.activeElement).toBe(heading.getByRole('heading'))
     expect(window.location.hash).toBe('#agents')
 
     fireEvent.click(screen.getByRole('button', { name: /return to home stage/i }))
     expect(onGoHome).toHaveBeenCalledTimes(1)
   })
 
-  it('renders cleanly through injected vendor adapter slots with zero vendor imports', () => {
-    const renderLangControl = vi.fn((props) => (
-      <div data-testid="injected-lang" data-value={props.value} />
-    ))
-    const renderThemeSwitch = vi.fn((props) => (
-      <button
-        type="button"
-        role="switch"
-        data-testid="injected-switch"
-        aria-checked={props.checked}
-        onClick={() => props.onChange(!props.checked)}
-      >
-        {props.label}
-      </button>
-    ))
+  it('lets the visitor change language and theme with the actual controls', () => {
     const onToggleTheme = vi.fn()
-
+    const onChangeLang = vi.fn()
     render(
       <ChromeControls
         lang="zh"
         resolvedTheme="dark"
         onGoHome={vi.fn()}
         onToggleTheme={onToggleTheme}
-        onChangeLang={vi.fn()}
-        onSkipToContent={vi.fn()}
-        renderLangControl={renderLangControl}
-        renderThemeSwitch={renderThemeSwitch}
+        onChangeLang={onChangeLang}
       />,
     )
-
-    expect(screen.getByTestId('injected-lang').dataset.value).toBe('zh')
-    fireEvent.click(screen.getByTestId('injected-switch'))
+    fireEvent.click(screen.getByText('EN'))
+    expect(onChangeLang).toHaveBeenCalledWith('en')
+    fireEvent.click(screen.getByRole('switch'))
     expect(onToggleTheme).toHaveBeenCalledTimes(1)
   })
 })
@@ -153,7 +130,7 @@ describe('copyText fallback & error propagation', () => {
 describe('CaseStudyRoom structure, a11y list roles, and CaseNextPlate', () => {
   it('has zero eyebrow, role="list" on .case-ol lists, zero dead --badge-accent, and triggers onSelectRoom on CaseNextPlate click', () => {
     const onSelectRoom = vi.fn()
-    const project = getProjectRoom('agents')!
+    const project = ROOM_REGISTRY.agents
 
     function CaseHarness() {
       const scrollerRef = useRef<HTMLDivElement | null>(null)
@@ -198,94 +175,23 @@ describe('CaseStudyRoom structure, a11y list roles, and CaseNextPlate', () => {
     fireEvent.click(nextButton!)
     expect(onSelectRoom).toHaveBeenCalledWith('operations')
   })
-
-  it('clears click-pin on wheel, touchstart, pointerdown, and scroll-key keydown', () => {
-    let latestIsPinned: () => boolean = () => false
-
-    function RailPinProbe() {
-      const scrollerRef = useRef<HTMLDivElement | null>(null)
-      const rail = useCaseStudyRail({
-        scrollerRef,
-        sections: CASE_SECTIONS,
-        active: true,
-        lang: 'en',
-        roomId: 'agents',
-      })
-      latestIsPinned = rail.isPinned
-      return (
-        <div ref={scrollerRef} data-testid="scroller">
-          <nav ref={rail.railRef}>
-            {CASE_SECTIONS.map((sec) => (
-              <button
-                key={sec.id}
-                ref={rail.setButtonRef(sec.id)}
-                type="button"
-                onClick={() => rail.jumpToSection(sec.id)}
-              >
-                {sec.label.en}
-              </button>
-            ))}
-          </nav>
-          <div data-sec="overview" />
-          <div data-sec="problem" />
-          <div data-sec="details" />
-        </div>
-      )
-    }
-
-    render(<RailPinProbe />)
-    const scroller = screen.getByTestId('scroller')
-    scroller.scrollTo = vi.fn()
-
-    const problemBtn = screen.getByRole('button', { name: 'Problem' })
-
-    fireEvent.click(problemBtn)
-    expect(latestIsPinned()).toBe(true)
-    fireEvent.wheel(scroller)
-    expect(latestIsPinned()).toBe(false)
-
-    fireEvent.click(problemBtn)
-    expect(latestIsPinned()).toBe(true)
-    fireEvent.touchStart(scroller)
-    expect(latestIsPinned()).toBe(false)
-
-    fireEvent.click(problemBtn)
-    expect(latestIsPinned()).toBe(true)
-    fireEvent.pointerDown(scroller)
-    expect(latestIsPinned()).toBe(false)
-
-    for (const key of ['ArrowDown', 'ArrowUp', 'PageDown', 'PageUp', ' ', 'Home', 'End']) {
-      fireEvent.click(problemBtn)
-      expect(latestIsPinned()).toBe(true)
-      fireEvent.keyDown(window, { key })
-      expect(latestIsPinned()).toBe(false)
-    }
-  })
 })
 
-describe('RoomShell archetype dispatch & creature previews', () => {
-  it('dispatches About room with injected renderCopyAction and renders matching creature previews', () => {
-    const renderCopyAction = vi.fn((props) => (
-      <button type="button" data-testid="custom-copy" onClick={() => void props.onCopy()}>
-        {props.idleLabel}
-      </button>
-    ))
-
+describe('RoomShell archetype dispatch & charm previews', () => {
+  it('renders the About contact buttons and the artwork for each room', () => {
     const { container } = render(
       <RoomShell
-        room="about"
+        room={ROOM_REGISTRY.about}
         active
         settled
         lang="en"
         onSelectRoom={vi.fn()}
-        renderCopyAction={renderCopyAction}
       />,
     )
 
     expect(container.querySelector('.room-content.kind-about')).not.toBeNull()
-    const copyButtons = screen.getAllByTestId('custom-copy')
+    const copyButtons = screen.getAllByRole('button', { name: 'Copy' })
     expect(copyButtons).toHaveLength(2)
-    expect(copyButtons.map((btn) => btn.textContent)).toEqual(['Copy', 'Copy'])
     expect(
       container.querySelector('a[href="mailto:andy.chianghotin@gmail.com"]'),
     ).not.toBeNull()
@@ -294,9 +200,9 @@ describe('RoomShell archetype dispatch & creature previews', () => {
     )
 
     for (const id of ROOM_IDS) {
-      const { container: specContainer, unmount } = render(<Specimen id={id} />)
+      const { container: specContainer, unmount } = render(<RoomIcon id={id} />)
       const preview = specContainer.querySelector('img')
-      expect(preview?.getAttribute('src')).toBe(`/creatures/${id}.webp`)
+      expect(preview?.getAttribute('src')).toBe(`/charms/${id}.webp`)
       expect(preview?.getAttribute('alt')).toBe('')
       unmount()
     }

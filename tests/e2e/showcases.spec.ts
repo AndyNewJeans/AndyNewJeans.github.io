@@ -182,7 +182,7 @@ test('toolkit keyboard preview survives mouse leave and cancels pending hover (D
   await expect(frontend.getByText('TypeScript')).toBeVisible()
 
   // Leaving Backend with the mouse must NOT dismiss the keyboard-owned Frontend preview
-  await page.locator('.stack-frog').hover()
+  await page.locator('.stack-charm').hover()
   await page.waitForTimeout(200)
   await expect(frontend).toBeFocused()
   await expect(frontend.getByText('TypeScript')).toBeVisible()

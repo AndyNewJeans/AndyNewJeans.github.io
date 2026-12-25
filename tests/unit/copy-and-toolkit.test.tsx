@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { GlassCopyAction } from '@/adapters/liquid-glass'
+import { GlassCopyAction, notifyError, notifySuccess } from '@/adapters/liquid-glass'
 import {
   CONTACT_EMAIL,
   CONTACT_EMAIL_URL,
@@ -11,11 +11,18 @@ import {
   GITHUB_HANDLE,
   GITHUB_URL,
   ROOM_REGISTRY,
+  UI_COPY,
 } from '@/domain'
 import { AboutRoom } from '@/features/rooms/about/AboutRoom'
-import { GithubCardTray } from '@/features/rooms/about/GithubCardTray'
+import { ContactTray } from '@/features/rooms/about/ContactTray'
 import { StackRoom } from '@/features/rooms/stack/StackRoom'
 import { copyText } from '@/platform'
+
+vi.mock(import('@/adapters/liquid-glass'), async importOriginal => ({
+  ...await importOriginal(),
+  notifySuccess: vi.fn(),
+  notifyError: vi.fn(),
+}))
 
 interface MatchMediaController {
   setMatches: (next: boolean) => void
@@ -87,6 +94,7 @@ afterEach(() => {
   cleanup()
   vi.useRealTimers()
   vi.restoreAllMocks()
+  vi.clearAllMocks()
   vi.unstubAllGlobals()
 })
 
@@ -203,37 +211,7 @@ describe('D1 · Pure clipboard transport (copyText)', () => {
   })
 })
 
-describe.each([
-  {
-    name: 'GlassCopyAction',
-    renderTray: (props: {
-      onCopySuccess: (value: string, kind?: 'github' | 'email') => void
-      onCopyError: (error: unknown, kind?: 'github' | 'email') => void
-    }) =>
-      render(
-        <GithubCardTray
-          lang="en"
-          renderCopyAction={(copyProps) => <GlassCopyAction {...copyProps} />}
-          onCopySuccess={props.onCopySuccess}
-          onCopyError={props.onCopyError}
-        />,
-      ),
-  },
-  {
-    name: 'DefaultCopyAction',
-    renderTray: (props: {
-      onCopySuccess: (value: string, kind?: 'github' | 'email') => void
-      onCopyError: (error: unknown, kind?: 'github' | 'email') => void
-    }) =>
-      render(
-        <GithubCardTray
-          lang="en"
-          onCopySuccess={props.onCopySuccess}
-          onCopyError={props.onCopyError}
-        />,
-      ),
-  },
-])('D1 · Unified copy lifecycle ($name)', ({ renderTray }) => {
+describe.each(['en', 'zh'] as const)('Contact tray feedback in %s', lang => {
   it('enforces double-press lockout during pending and success, emits single announcement & toast, and resets after 2200ms', async () => {
     vi.useFakeTimers()
 
@@ -249,9 +227,7 @@ describe.each([
       clipboard: { writeText },
     })
 
-    const onCopySuccess = vi.fn()
-    const onCopyError = vi.fn()
-    const { container } = renderTray({ onCopySuccess, onCopyError })
+    const { container } = render(<ContactTray lang={lang} />)
 
     const githubBar = container.querySelector<HTMLElement>('[data-copy-target="github"]')!
     const button = within(githubBar).getByRole('button')
@@ -268,7 +244,7 @@ describe.each([
     expect(button.getAttribute('data-state')).toBe('pending')
     expect(button.getAttribute('aria-busy')).toBe('true')
     expect(button.getAttribute('aria-disabled')).toBe('true')
-    expect(statusOutput.textContent).toBe('Copying')
+    expect(statusOutput.textContent).toBe(UI_COPY.copying[lang])
 
     // Click while pending after re-render is also locked out
     fireEvent.click(button)
@@ -283,15 +259,15 @@ describe.each([
     expect(button.getAttribute('data-state')).toBe('success')
     expect(button.getAttribute('aria-busy')).toBe('false')
     expect(button.getAttribute('aria-disabled')).toBe('true')
-    expect(statusOutput.textContent).toBe('Copied')
-    expect(onCopySuccess).toHaveBeenCalledTimes(1)
-    expect(onCopySuccess).toHaveBeenCalledWith(GITHUB_URL, 'github')
-    expect(onCopyError).not.toHaveBeenCalled()
+    expect(statusOutput.textContent).toBe(UI_COPY.copied[lang])
+    expect(notifySuccess).toHaveBeenCalledTimes(1)
+    expect(notifySuccess).toHaveBeenCalledWith(COPY_TARGETS.github.successToastTitle[lang], GITHUB_URL)
+    expect(notifyError).not.toHaveBeenCalled()
 
     // Click 3 while in success state is also locked out
     fireEvent.click(button)
     expect(writeText).toHaveBeenCalledTimes(1)
-    expect(onCopySuccess).toHaveBeenCalledTimes(1)
+    expect(notifySuccess).toHaveBeenCalledTimes(1)
 
     // Still locked at 2199ms, unlocks at 2200ms
     act(() => {
@@ -327,9 +303,7 @@ describe.each([
       value: vi.fn().mockReturnValue(false),
     })
 
-    const onCopySuccess = vi.fn()
-    const onCopyError = vi.fn()
-    const { container } = renderTray({ onCopySuccess, onCopyError })
+    const { container } = render(<ContactTray lang={lang} />)
 
     const emailBar = container.querySelector<HTMLElement>('[data-copy-target="email"]')!
     const button = within(emailBar).getByRole('button')
@@ -343,10 +317,9 @@ describe.each([
 
     expect(button.getAttribute('data-state')).toBe('error')
     expect(button.getAttribute('aria-disabled')).toBeNull()
-    expect(statusOutput.textContent).toBe('Copy failed')
-    expect(onCopyError).toHaveBeenCalledTimes(1)
-    expect(onCopyError.mock.calls[0]?.[0]).toBeInstanceOf(Error)
-    expect(onCopyError.mock.calls[0]?.[1]).toBe('email')
+    expect(statusOutput.textContent).toBe(UI_COPY.copyFailed[lang])
+    expect(notifyError).toHaveBeenCalledTimes(1)
+    expect(notifyError).toHaveBeenCalledWith(COPY_TARGETS.email.errorToastTitle[lang])
 
     // Advance 1000ms into error auto-reset window, then retry immediately
     act(() => {
@@ -362,9 +335,9 @@ describe.each([
     expect(writeText).toHaveBeenCalledTimes(2)
     expect(writeText).toHaveBeenLastCalledWith(CONTACT_EMAIL)
     expect(button.getAttribute('data-state')).toBe('success')
-    expect(statusOutput.textContent).toBe('Copied')
-    expect(onCopySuccess).toHaveBeenCalledTimes(1)
-    expect(onCopySuccess).toHaveBeenCalledWith(CONTACT_EMAIL, 'email')
+    expect(statusOutput.textContent).toBe(UI_COPY.copied[lang])
+    expect(notifySuccess).toHaveBeenCalledTimes(1)
+    expect(notifySuccess).toHaveBeenCalledWith(COPY_TARGETS.email.successToastTitle[lang], CONTACT_EMAIL)
 
     // Old error timer (at +1200ms) must NOT clobber the new success state
     act(() => {
@@ -391,9 +364,7 @@ describe.each([
       value: vi.fn().mockReturnValue(false),
     })
 
-    const onCopySuccess = vi.fn()
-    const onCopyError = vi.fn()
-    const { container } = renderTray({ onCopySuccess, onCopyError })
+    const { container } = render(<ContactTray lang={lang} />)
 
     const githubBar = container.querySelector<HTMLElement>('[data-copy-target="github"]')!
     const button = within(githubBar).getByRole('button')
@@ -405,11 +376,9 @@ describe.each([
     })
 
     expect(button.getAttribute('data-state')).toBe('error')
-    expect(statusOutput.textContent).toBe('Copy failed')
-    expect(onCopyError).toHaveBeenCalledTimes(1)
-    const receivedError = onCopyError.mock.calls[0]?.[0]
-    expect(receivedError).toBeInstanceOf(Error)
-    expect((receivedError as Error).message).toBe('Unable to copy text to clipboard')
+    expect(statusOutput.textContent).toBe(UI_COPY.copyFailed[lang])
+    expect(notifyError).toHaveBeenCalledTimes(1)
+    expect(notifyError).toHaveBeenCalledWith(COPY_TARGETS.github.errorToastTitle[lang])
 
     act(() => {
       vi.advanceTimersByTime(2199)
@@ -423,7 +392,7 @@ describe.each([
     expect(statusOutput.textContent).toBe('')
   })
 
-  it('invokes ZERO onCopySuccess or onCopyError callbacks when settled after unmount', async () => {
+  it('does not show a toast when a copy settles after unmount', async () => {
     let resolveWrite!: () => void
     const writeText = vi.fn(
       () =>
@@ -436,9 +405,7 @@ describe.each([
       clipboard: { writeText },
     })
 
-    const onCopySuccess = vi.fn()
-    const onCopyError = vi.fn()
-    const first = renderTray({ onCopySuccess, onCopyError })
+    const first = render(<ContactTray lang={lang} />)
 
     const githubBar = first.container.querySelector<HTMLElement>(
       '[data-copy-target="github"]',
@@ -451,8 +418,8 @@ describe.each([
       await Promise.resolve()
     })
 
-    expect(onCopySuccess).not.toHaveBeenCalled()
-    expect(onCopyError).not.toHaveBeenCalled()
+    expect(notifySuccess).not.toHaveBeenCalled()
+    expect(notifyError).not.toHaveBeenCalled()
 
     // Also verify rejected settlement after unmount fires zero error callbacks
     let rejectWrite!: (err: unknown) => void
@@ -471,7 +438,7 @@ describe.each([
       value: vi.fn().mockReturnValue(false),
     })
 
-    const second = renderTray({ onCopySuccess, onCopyError })
+    const second = render(<ContactTray lang={lang} />)
     const emailBar = second.container.querySelector<HTMLElement>(
       '[data-copy-target="email"]',
     )!
@@ -484,8 +451,8 @@ describe.each([
       await Promise.resolve()
     })
 
-    expect(onCopySuccess).not.toHaveBeenCalled()
-    expect(onCopyError).not.toHaveBeenCalled()
+    expect(notifySuccess).not.toHaveBeenCalled()
+    expect(notifyError).not.toHaveBeenCalled()
   })
 })
 

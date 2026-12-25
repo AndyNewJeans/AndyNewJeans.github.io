@@ -68,8 +68,7 @@
       },
       {
         "from": "features",
-        "allow": ["domain", "platform", "engine"],
-        "allowTypeOnly": ["adapters"]
+        "allow": ["domain", "platform", "engine", "adapters"]
       },
       {
         "from": "app",

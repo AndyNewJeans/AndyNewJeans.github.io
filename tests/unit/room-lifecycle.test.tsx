@@ -6,13 +6,15 @@ import {
   PROJECT_ROOM_IDS,
   getRoom,
   t,
-  type CaseSectionId,
+  type ProjectRoomId,
   type Lang,
   type RoomId,
 } from '@/domain'
-import { CaseStudyRoom, RoomShell, useCaseStudyRail } from '@/features/rooms'
+import { RoomShell } from '@/features/rooms'
+import { CaseStudyRoom } from '@/features/rooms/case-study/CaseStudyRoom'
+import { CaseStudyRail } from '@/features/rooms/case-study/rail/CaseStudyRail'
 import { ROOM_EXIT_HOLD_MS } from '@/features/roomMotion'
-import { useScrollReveal } from '@/features/rooms/hooks/useScrollReveal'
+import { useScrollReveal } from '@/features/rooms/case-study/useScrollReveal'
 
 class FakeResizeObserver {
   static instances: FakeResizeObserver[] = []
@@ -140,7 +142,76 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-describe('CaseStudyRoom & useCaseStudyRail active-only lifetime (C1)', () => {
+function RailFixture({ active = true, lang = 'en', projectId = 'agents' }: {
+  active?: boolean
+  lang?: Lang
+  projectId?: ProjectRoomId
+}) {
+  const scrollerRef = useRef<HTMLDivElement>(null)
+  return (
+    <div ref={scrollerRef} data-testid="scroller">
+      <CaseStudyRail
+        projectId={projectId}
+        lang={lang}
+        sections={CASE_SECTIONS}
+        active={active}
+        scrollerRef={scrollerRef}
+      />
+      <article className="case-story">
+        <div className="project-frame" />
+        {CASE_SECTIONS.map(section => <div key={section.id} data-sec={section.id} />)}
+      </article>
+    </div>
+  )
+}
+
+function renderRail() {
+  const { container, rerender } = render(<RailFixture />)
+  const scroller = screen.getByTestId('scroller')
+  scroller.scrollTo = vi.fn()
+  const railEl = screen.getByRole('navigation')
+  const [overviewBtn, problemBtn, detailsBtn] = screen.getAllByRole('button')
+  if (!overviewBtn || !problemBtn || !detailsBtn) throw new Error('Missing rail controls')
+  return {
+    rerender, scroller, railEl, overviewBtn, problemBtn, detailsBtn,
+    fillLine: railEl.querySelector<SVGLineElement>('.rail-fill')!,
+    runner: railEl.querySelector<HTMLElement>('.rail-runner')!,
+    demoFrame: container.querySelector<HTMLElement>('.project-frame')!,
+    overviewSec: container.querySelector<HTMLElement>('[data-sec="overview"]')!,
+    problemSec: container.querySelector<HTMLElement>('[data-sec="problem"]')!,
+    detailsSec: container.querySelector<HTMLElement>('[data-sec="details"]')!,
+  }
+}
+
+describe('Case study rail', () => {
+  it('lets scrolling take over a section jump after wheel, touch, pointer or scroll-key input', () => {
+    const raf = createRafController()
+    const { scroller, problemBtn, overviewBtn } = renderRail()
+    Object.defineProperty(scroller, 'scrollHeight', { configurable: true, value: 1600 })
+    fireEvent.resize(window)
+    const scroll = () => act(() => {
+      fireEvent.scroll(scroller)
+      raf.flushAll()
+    })
+
+    const interruptions = [
+      () => fireEvent.wheel(scroller),
+      () => fireEvent.touchStart(scroller),
+      () => fireEvent.pointerDown(scroller),
+      ...['ArrowDown', 'ArrowUp', 'PageDown', 'PageUp', ' ', 'Home', 'End'].map(
+        key => () => fireEvent.keyDown(window, { key }),
+      ),
+    ]
+    for (const interrupt of interruptions) {
+      fireEvent.click(problemBtn)
+      scroll()
+      expect(problemBtn.getAttribute('aria-current')).toBe('location')
+      interrupt()
+      scroll()
+      expect(overviewBtn.getAttribute('aria-current')).toBe('location')
+    }
+  })
+
   it('attaches zero ResizeObservers and zero window/scroller listeners while inactive', () => {
     vi.stubGlobal('ResizeObserver', FakeResizeObserver)
     const windowListeners = trackEventListeners(window)
@@ -260,70 +331,10 @@ describe('CaseStudyRoom & useCaseStudyRail active-only lifetime (C1)', () => {
 
     let currentScrollTop = 0
     let scrollTopReads = 0
-    let latestState: {
-      activeSection: CaseSectionId
-      fillLine: SVGLineElement | null
-      runner: HTMLSpanElement | null
-    } = {
-      activeSection: 'overview',
-      fillLine: null,
-      runner: null,
-    }
-
-    function CachedScrollProbe() {
-      const scrollerRef = useRef<HTMLDivElement | null>(null)
-      const rail = useCaseStudyRail({
-        scrollerRef,
-        sections: CASE_SECTIONS,
-        active: true,
-        lang: 'en',
-        roomId: 'agents',
-      })
-
-      latestState = {
-        activeSection: rail.activeSection,
-        fillLine: rail.fillLineRef.current,
-        runner: rail.runnerRef.current,
-      }
-
-      return (
-        <div ref={scrollerRef} data-testid="scroller">
-          <nav ref={rail.railRef} data-testid="rail">
-            <svg>
-              <line ref={rail.fillLineRef} y2="20" />
-            </svg>
-            <span ref={rail.runnerRef} />
-            {CASE_SECTIONS.map((sec) => (
-              <button
-                key={sec.id}
-                ref={rail.setButtonRef(sec.id)}
-                type="button"
-                data-btn={sec.id}
-                onClick={() => rail.jumpToSection(sec.id)}
-              >
-                {sec.label.en}
-              </button>
-            ))}
-          </nav>
-          <article className="case-story">
-            <div className="project-frame" />
-            <div data-sec="overview" />
-            <div data-sec="problem" />
-            <div data-sec="details" />
-          </article>
-        </div>
-      )
-    }
-
-    const { container } = render(<CachedScrollProbe />)
-    const scroller = screen.getByTestId('scroller')
-    const railEl = screen.getByTestId('rail')
-    const overviewBtn = container.querySelector<HTMLButtonElement>('[data-btn="overview"]')!
-    const problemBtn = container.querySelector<HTMLButtonElement>('[data-btn="problem"]')!
-    const detailsBtn = container.querySelector<HTMLButtonElement>('[data-btn="details"]')!
-    const overviewSec = container.querySelector<HTMLElement>('[data-sec="overview"]')!
-    const problemSec = container.querySelector<HTMLElement>('[data-sec="problem"]')!
-    const detailsSec = container.querySelector<HTMLElement>('[data-sec="details"]')!
+    const {
+      scroller, railEl, overviewBtn, problemBtn, detailsBtn,
+      overviewSec, problemSec, detailsSec, fillLine, runner,
+    } = renderRail()
 
     Object.defineProperty(scroller, 'clientHeight', { configurable: true, value: 600 })
     Object.defineProperty(scroller, 'scrollHeight', { configurable: true, value: 1600 })
@@ -365,7 +376,7 @@ describe('CaseStudyRoom & useCaseStudyRail active-only lifetime (C1)', () => {
     })
 
     const querySelectorSpy = vi.spyOn(scroller, 'querySelector')
-    const setAttrSpy = vi.spyOn(latestState.fillLine!, 'setAttribute')
+    const setAttrSpy = vi.spyOn(fillLine, 'setAttribute')
 
     scrollerRectSpy.mockClear()
     railRectSpy.mockClear()
@@ -391,8 +402,8 @@ describe('CaseStudyRoom & useCaseStudyRail active-only lifetime (C1)', () => {
     expect(scrollTopReads).toBe(1)
     expect(setAttrSpy).toHaveBeenCalledTimes(1)
     expect(setAttrSpy).toHaveBeenCalledWith('y2', '60.00')
-    expect(latestState.runner!.style.transform).toBe('translate3d(0, 60.00px, 0)')
-    expect(latestState.activeSection).toBe('problem')
+    expect(runner.style.transform).toBe('translate3d(0, 60.00px, 0)')
+    expect(problemBtn.getAttribute('aria-current')).toBe('location')
 
     // Scroll near bottom (scrollTop = 990 >= maxScroll - 14 -> progress = 2 -> center = 100px)
     scrollTopReads = 0
@@ -410,8 +421,8 @@ describe('CaseStudyRoom & useCaseStudyRail active-only lifetime (C1)', () => {
     expect(scrollTopReads).toBe(1)
     expect(setAttrSpy).toHaveBeenCalledTimes(1)
     expect(setAttrSpy).toHaveBeenCalledWith('y2', '100.00')
-    expect(latestState.runner!.style.transform).toBe('translate3d(0, 100.00px, 0)')
-    expect(latestState.activeSection).toBe('details')
+    expect(runner.style.transform).toBe('translate3d(0, 100.00px, 0)')
+    expect(detailsBtn.getAttribute('aria-current')).toBe('location')
   })
 
   it('invalidates cached stops and clears stale jump pins on content resize, language switch, window resize, and fonts.ready', async () => {
@@ -431,83 +442,11 @@ describe('CaseStudyRoom & useCaseStudyRail active-only lifetime (C1)', () => {
     let problemTop = 704 // stop = 500
     let detailsTop = 1104 // stop = 900
 
-    let api: {
-      activeSection: CaseSectionId
-      isPinned: () => boolean
-      jumpToSection: (id: CaseSectionId) => void
-      fillLine: SVGLineElement | null
-      runner: HTMLSpanElement | null
-    } = {
-      activeSection: 'overview',
-      isPinned: () => false,
-      jumpToSection: () => {},
-      fillLine: null,
-      runner: null,
-    }
+    const {
+      rerender, scroller, railEl, overviewBtn, problemBtn, detailsBtn,
+      overviewSec, problemSec, detailsSec, demoFrame, fillLine, runner,
+    } = renderRail()
 
-    function DynamicLayoutProbe({
-      lang,
-      roomId = 'agents',
-    }: {
-      readonly lang: Lang
-      readonly roomId?: RoomId
-    }) {
-      const scrollerRef = useRef<HTMLDivElement | null>(null)
-      const rail = useCaseStudyRail({
-        scrollerRef,
-        sections: CASE_SECTIONS,
-        active: true,
-        lang,
-        roomId,
-      })
-      api = {
-        activeSection: rail.activeSection,
-        isPinned: rail.isPinned,
-        jumpToSection: rail.jumpToSection,
-        fillLine: rail.fillLineRef.current,
-        runner: rail.runnerRef.current,
-      }
-      return (
-        <div ref={scrollerRef} data-testid="scroller">
-          <nav ref={rail.railRef} data-testid="rail">
-            <svg>
-              <line ref={rail.fillLineRef} y2="20" />
-            </svg>
-            <span ref={rail.runnerRef} />
-            {CASE_SECTIONS.map((sec) => (
-              <button
-                key={sec.id}
-                ref={rail.setButtonRef(sec.id)}
-                type="button"
-                data-btn={sec.id}
-                onClick={() => rail.jumpToSection(sec.id)}
-              >
-                {t(sec.label, lang)}
-              </button>
-            ))}
-          </nav>
-          <article className="case-story">
-            <div className="project-frame" data-testid="demo-frame" />
-            <div data-sec="overview" />
-            <div data-sec="problem" />
-            <div data-sec="details" />
-          </article>
-        </div>
-      )
-    }
-
-    const { container, rerender } = render(<DynamicLayoutProbe lang="en" />)
-    const scroller = screen.getByTestId('scroller')
-    const railEl = screen.getByTestId('rail')
-    const demoFrame = screen.getByTestId('demo-frame')
-    const overviewBtn = container.querySelector<HTMLButtonElement>('[data-btn="overview"]')!
-    const problemBtn = container.querySelector<HTMLButtonElement>('[data-btn="problem"]')!
-    const detailsBtn = container.querySelector<HTMLButtonElement>('[data-btn="details"]')!
-    const overviewSec = container.querySelector<HTMLElement>('[data-sec="overview"]')!
-    const problemSec = container.querySelector<HTMLElement>('[data-sec="problem"]')!
-    const detailsSec = container.querySelector<HTMLElement>('[data-sec="details"]')!
-
-    scroller.scrollTo = vi.fn()
     Object.defineProperty(scroller, 'clientHeight', { configurable: true, value: 600 })
     Object.defineProperty(scroller, 'scrollHeight', {
       configurable: true,
@@ -541,12 +480,9 @@ describe('CaseStudyRoom & useCaseStudyRail active-only lifetime (C1)', () => {
     })
 
     // Jump to 'details' -> pins activeSection='details', visual jumps to 100px, scrolls to details.
-    act(() => {
-      api.jumpToSection('details')
-    })
-    expect(api.isPinned()).toBe(true)
-    expect(api.activeSection).toBe('details')
-    expect(api.fillLine!.getAttribute('y2')).toBe('100.00')
+    fireEvent.click(detailsBtn)
+    expect(detailsBtn.getAttribute('aria-current')).toBe('location')
+    expect(fillLine.getAttribute('y2')).toBe('100.00')
     expect(scroller.scrollTo).toHaveBeenCalledWith({
       top: 1104 - 28,
       behavior: 'smooth',
@@ -557,8 +493,7 @@ describe('CaseStudyRoom & useCaseStudyRail active-only lifetime (C1)', () => {
     act(() => {
       observer.trigger([detailsBtn])
     })
-    expect(api.isPinned()).toBe(true)
-    expect(api.activeSection).toBe('details')
+    expect(detailsBtn.getAttribute('aria-current')).toBe('location')
 
     // Demo expands (+500px), pushing problem down to stop=1000 and details down to stop=1400.
     // Current scrollTop=0 is at 'overview'; ResizeObserver on .project-frame clears stale pin
@@ -571,28 +506,24 @@ describe('CaseStudyRoom & useCaseStudyRail active-only lifetime (C1)', () => {
       observer.trigger([demoFrame])
     })
 
-    expect(api.isPinned()).toBe(false)
-    expect(api.activeSection).toBe('overview')
-    expect(api.fillLine!.getAttribute('y2')).toBe('20.00')
-    expect(api.runner!.style.transform).toBe('translate3d(0, 20.00px, 0)')
+    expect(overviewBtn.getAttribute('aria-current')).toBe('location')
+    expect(fillLine.getAttribute('y2')).toBe('20.00')
+    expect(runner.style.transform).toBe('translate3d(0, 20.00px, 0)')
 
     // Jump to 'details' again, then switch language 'en' -> 'zh' with shorter zh layout where
     // scrollTop=600 now lands directly on 'problem' (stop = 600).
-    act(() => {
-      api.jumpToSection('details')
-    })
-    expect(api.isPinned()).toBe(true)
+    fireEvent.click(detailsBtn)
+    expect(detailsBtn.getAttribute('aria-current')).toBe('location')
 
     scrollHeight = 1800
     problemTop = 804 // stop = 600
     detailsTop = 1204 // stop = 1000
     currentScrollTop = 600
-    rerender(<DynamicLayoutProbe lang="zh" />)
+    rerender(<RailFixture lang="zh" />)
 
-    expect(api.isPinned()).toBe(false)
-    expect(api.activeSection).toBe('problem')
-    expect(api.fillLine!.getAttribute('y2')).toBe('60.00')
-    expect(api.runner!.style.transform).toBe('translate3d(0, 60.00px, 0)')
+    expect(problemBtn.getAttribute('aria-current')).toBe('location')
+    expect(fillLine.getAttribute('y2')).toBe('60.00')
+    expect(runner.style.transform).toBe('translate3d(0, 60.00px, 0)')
 
     // Fonts finish loading and shift layout so scrollTop=600 now lands at 'details' (stop = 600).
     scrollHeight = 1400
@@ -603,24 +534,21 @@ describe('CaseStudyRoom & useCaseStudyRail active-only lifetime (C1)', () => {
       await fontsPromise
     })
 
-    expect(api.activeSection).toBe('details')
-    expect(api.fillLine!.getAttribute('y2')).toBe('100.00')
+    expect(detailsBtn.getAttribute('aria-current')).toBe('location')
+    expect(fillLine.getAttribute('y2')).toBe('100.00')
 
     // Switching roomId while active re-measures stops, clears stale pins, and keeps observer count at 1.
-    act(() => {
-      api.jumpToSection('problem')
-    })
-    expect(api.isPinned()).toBe(true)
+    fireEvent.click(problemBtn)
+    expect(problemBtn.getAttribute('aria-current')).toBe('location')
 
     scrollHeight = 1600
     problemTop = 904 // stop = 700
     detailsTop = 1204 // stop = 1000
     currentScrollTop = 0
-    rerender(<DynamicLayoutProbe lang="zh" roomId="operations" />)
+    rerender(<RailFixture lang="zh" projectId="operations" />)
 
-    expect(api.isPinned()).toBe(false)
-    expect(api.activeSection).toBe('overview')
-    expect(api.fillLine!.getAttribute('y2')).toBe('20.00')
+    expect(overviewBtn.getAttribute('aria-current')).toBe('location')
+    expect(fillLine.getAttribute('y2')).toBe('20.00')
     expect(FakeResizeObserver.activeInstances()).toHaveLength(1)
   })
 
@@ -630,65 +558,9 @@ describe('CaseStudyRoom & useCaseStudyRail active-only lifetime (C1)', () => {
     const raf = createRafController()
 
     let currentScrollTop = 0
-    let api: {
-      activeSection: CaseSectionId
-      isPinned: () => boolean
-      jumpToSection: (id: CaseSectionId) => void
-      fillLine: SVGLineElement | null
-    } = {
-      activeSection: 'overview',
-      isPinned: () => false,
-      jumpToSection: () => {},
-      fillLine: null,
-    }
-
-    function ExitHarness({ active }: { readonly active: boolean }) {
-      const scrollerRef = useRef<HTMLDivElement | null>(null)
-      const rail = useCaseStudyRail({
-        scrollerRef,
-        sections: CASE_SECTIONS,
-        active,
-        lang: 'en',
-        roomId: 'plotline',
-      })
-      api = {
-        activeSection: rail.activeSection,
-        isPinned: rail.isPinned,
-        jumpToSection: rail.jumpToSection,
-        fillLine: rail.fillLineRef.current,
-      }
-      return (
-        <div ref={scrollerRef} data-testid="scroller">
-          <nav ref={rail.railRef} data-testid="rail">
-            <svg>
-              <line ref={rail.fillLineRef} y2="20" />
-            </svg>
-            <span ref={rail.runnerRef} />
-            {CASE_SECTIONS.map((sec) => (
-              <button
-                key={sec.id}
-                ref={rail.setButtonRef(sec.id)}
-                type="button"
-                data-btn={sec.id}
-              >
-                {sec.label.en}
-              </button>
-            ))}
-          </nav>
-          <div data-sec="overview" />
-          <div data-sec="problem" />
-          <div data-sec="details" />
-        </div>
-      )
-    }
-
-    const { container, rerender } = render(<ExitHarness active />)
-    const scroller = screen.getByTestId('scroller')
-    const railEl = screen.getByTestId('rail')
-    const overviewBtn = container.querySelector<HTMLButtonElement>('[data-btn="overview"]')!
-    const problemBtn = container.querySelector<HTMLButtonElement>('[data-btn="problem"]')!
-    const detailsBtn = container.querySelector<HTMLButtonElement>('[data-btn="details"]')!
-    scroller.scrollTo = vi.fn()
+    const {
+      rerender, scroller, railEl, overviewBtn, problemBtn, detailsBtn, fillLine,
+    } = renderRail()
 
     Object.defineProperty(scroller, 'clientHeight', { configurable: true, value: 600 })
     Object.defineProperty(scroller, 'scrollHeight', { configurable: true, value: 1600 })
@@ -711,50 +583,45 @@ describe('CaseStudyRoom & useCaseStudyRail active-only lifetime (C1)', () => {
 
     // Pin to 'details' and queue an un-flushed scroll rAF.
     act(() => {
-      api.jumpToSection('details')
+      fireEvent.click(detailsBtn)
       fireEvent.scroll(scroller)
     })
-    expect(api.isPinned()).toBe(true)
     expect(raf.pendingCount()).toBe(1)
 
     // Leaving immediately cancels rAF and clears pin while preserving outgoing visual for 400ms.
-    rerender(<ExitHarness active={false} />)
+    rerender(<RailFixture active={false} />)
     expect(raf.cancelSpy).toHaveBeenCalledTimes(1)
     expect(raf.pendingCount()).toBe(0)
-    expect(api.isPinned()).toBe(false)
-    expect(api.activeSection).toBe('details')
+    expect(detailsBtn.getAttribute('aria-current')).toBe('location')
 
     act(() => {
       vi.advanceTimersByTime(ROOM_EXIT_HOLD_MS - 1)
     })
-    expect(api.activeSection).toBe('details')
+    expect(detailsBtn.getAttribute('aria-current')).toBe('location')
 
     act(() => {
       vi.advanceTimersByTime(1)
     })
-    expect(api.activeSection).toBe('overview')
-    expect(api.fillLine!.getAttribute('y2')).toBe('20.00')
+    expect(overviewBtn.getAttribute('aria-current')).toBe('location')
+    expect(fillLine.getAttribute('y2')).toBe('20.00')
 
     // Re-enter, jump to 'details', exit, and re-enter BEFORE 400ms to confirm stale exit timer is cancelled.
-    rerender(<ExitHarness active />)
-    act(() => {
-      api.jumpToSection('details')
-    })
-    rerender(<ExitHarness active={false} />)
+    rerender(<RailFixture active />)
+    fireEvent.click(detailsBtn)
+    rerender(<RailFixture active={false} />)
 
     act(() => {
       vi.advanceTimersByTime(200)
     })
-    rerender(<ExitHarness active />)
-    act(() => {
-      api.jumpToSection('problem')
-    })
+    rerender(<RailFixture active />)
+    fireEvent.click(problemBtn)
+    expect(problemBtn.getAttribute('aria-current')).toBe('location')
 
     // Advancing past the original 400ms window must NOT clobber the active room state.
     act(() => {
       vi.advanceTimersByTime(ROOM_EXIT_HOLD_MS)
     })
-    expect(api.activeSection).toBe('problem')
+    expect(problemBtn.getAttribute('aria-current')).toBe('location')
   })
 
   it('aligns useScrollReveal exit reset timer to 400ms and clears timers on early re-entry or unmount', () => {
@@ -845,7 +712,7 @@ describe('RoomShell typed content dispatch & lifecycle semantics (C1 + C2)', () 
 
     for (const lang of ['en', 'zh'] as const) {
       const { unmount: unmountAbout } = render(
-        <RoomShell room="about" active settled lang={lang} onSelectRoom={vi.fn()} />,
+        <RoomShell room={aboutDef} active settled lang={lang} onSelectRoom={vi.fn()} />,
       )
       expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(
         t(aboutDef.content.headline, lang),
@@ -854,7 +721,7 @@ describe('RoomShell typed content dispatch & lifecycle semantics (C1 + C2)', () 
       unmountAbout()
 
       const { unmount: unmountStack } = render(
-        <RoomShell room="stack" active settled lang={lang} onSelectRoom={vi.fn()} />,
+        <RoomShell room={stackDef} active settled lang={lang} onSelectRoom={vi.fn()} />,
       )
       expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(
         t(stackDef.content.title, lang),
@@ -871,7 +738,7 @@ describe('RoomShell typed content dispatch & lifecycle semantics (C1 + C2)', () 
         const projectDef = getRoom(projectId)
         const { unmount: unmountProject } = render(
           <RoomShell
-            room={projectId}
+            room={projectDef}
             active
             settled
             lang={lang}
@@ -895,7 +762,7 @@ describe('RoomShell typed content dispatch & lifecycle semantics (C1 + C2)', () 
     const onSelectRoom = vi.fn<(room: RoomId) => void>()
     const { container, rerender } = render(
       <RoomShell
-        room="agents"
+        room={getRoom('agents')}
         active={false}
         settled={false}
         lang="en"
@@ -903,15 +770,13 @@ describe('RoomShell typed content dispatch & lifecycle semantics (C1 + C2)', () 
       />,
     )
 
-    const scroller = container.querySelector<HTMLDivElement>('.room-scroll')!
-    // Before first entry, project demo has not opened yet.
-    expect(container.querySelector('.project-frame')?.childElementCount).toBe(0)
+    expect(container.querySelector('.room-scroll')).toBeNull()
+    expect(container.querySelector('.project-frame')).toBeNull()
 
-    // Enter room -> demo opens, scrollTop resets to 0.
-    scroller.scrollTop = 360
     rerender(
-      <RoomShell room="agents" active settled lang="en" onSelectRoom={onSelectRoom} />,
+      <RoomShell room={getRoom('agents')} active settled lang="en" onSelectRoom={onSelectRoom} />,
     )
+    const scroller = container.querySelector<HTMLDivElement>('.room-scroll')!
     expect(scroller.scrollTop).toBe(0)
     expect(container.querySelector('.project-frame')?.childElementCount).toBeGreaterThan(0)
 
@@ -919,7 +784,7 @@ describe('RoomShell typed content dispatch & lifecycle semantics (C1 + C2)', () 
     scroller.scrollTop = 480
     rerender(
       <RoomShell
-        room="agents"
+        room={getRoom('agents')}
         active={false}
         settled={false}
         lang="en"
@@ -930,7 +795,7 @@ describe('RoomShell typed content dispatch & lifecycle semantics (C1 + C2)', () 
 
     // Re-enter room -> scrollTop resets to 0 while demo remains mounted.
     rerender(
-      <RoomShell room="agents" active settled lang="en" onSelectRoom={onSelectRoom} />,
+      <RoomShell room={getRoom('agents')} active settled lang="en" onSelectRoom={onSelectRoom} />,
     )
     expect(scroller.scrollTop).toBe(0)
     expect(container.querySelector('.project-frame')?.childElementCount).toBeGreaterThan(0)

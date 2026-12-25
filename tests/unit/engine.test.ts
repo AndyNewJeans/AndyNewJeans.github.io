@@ -5,24 +5,20 @@ import { ROOM_IDS, ROOM_REGISTRY, type RoomId } from '@/domain'
 import {
   DRAG_THRESHOLD_PX,
   FrameScheduler,
-  MAX_FLICK_SPEED,
+  CUP_RADIUS,
   WorldSimulation,
   computeBasinRect,
   computeMetrics,
   computePeekPosition,
   computeRoomRects,
-  computeToyBorderRadius,
-  getBasinBounds,
   getCameraTarget,
   getDockedPoint,
-  getHomePoint,
-  getToyShape,
+  getCharmHome,
   type FramePhase,
 } from '@/engine'
-import {
-  DockPeekCard,
-  WorldStage,
-} from '@/features/world'
+import { WorldStage } from '@/features/world'
+
+vi.mock('@/adapters/GlassPane', () => ({ GlassPane: () => null }))
 
 afterEach(() => {
   cleanup()
@@ -87,15 +83,15 @@ describe('engine layout math', () => {
     }
   })
 
-  it('clamps getHomePoint within getBasinBounds and lays out symmetric getDockedPoint slots', () => {
+  it('keeps the full charm inside the glass and lays out symmetric getDockedPoint slots', () => {
     const wide = computeMetrics(1280, 800)
     const compact = computeMetrics(390, 844)
 
     for (const m of [wide, compact]) {
       for (const id of ROOM_IDS) {
-        const shape = getToyShape(id, m)
-        const bounds = getBasinBounds(m, shape.w, shape.h)
-        const [hx, hy] = getHomePoint(id, m)
+        const { x: hx, y: hy, bounds, size } = getCharmHome(id, m)
+        expect(size).toBeGreaterThanOrEqual(44)
+        expect(hy + size / 2 + 18).toBeLessThanOrEqual(m.basinH)
         expect(hx).toBeGreaterThanOrEqual(bounds.left)
         expect(hx).toBeLessThanOrEqual(bounds.right)
         expect(hy).toBeGreaterThanOrEqual(bounds.top)
@@ -166,6 +162,7 @@ describe('engine layout math', () => {
     }
 
     const topPeek = computePeekPosition({ ...base, activeSide: 'top' })
+    expect(topPeek.width).toBe(244)
     expect(topPeek.side).toBe('top')
     expect(topPeek.left).toBeCloseTo(600 - 122, 5)
     expect(topPeek.top).toBeCloseTo(700 - 74 - 16, 5)
@@ -192,10 +189,6 @@ describe('engine layout math', () => {
     expect(bottomPeek.side).toBe('bottom')
     expect(bottomPeek.top).toBe(200 + 16)
 
-    expect(computeToyBorderRadius('about', 64, 64, 9999, true)).toBe(9999)
-    expect(computeToyBorderRadius('agents', 64, 64, 9999, true)).toBe(9999)
-    expect(computeToyBorderRadius('stack', 64, 64, 22, true)).toBe(Math.round(64 * 0.26))
-    expect(computeToyBorderRadius('stack', 152, 114, 22, false)).toBe(22)
   })
 })
 
@@ -242,62 +235,38 @@ describe('FrameScheduler', () => {
     const order: FramePhase[] = []
     let keepAwake = true
 
-    scheduler.register({
-      id: 'w',
-      phase: 'webgl',
-      tick: () => {
-        order.push('webgl')
-        return false
-      },
+    scheduler.register('webgl', () => {
+      order.push('webgl')
+      return false
     })
-    scheduler.register({
-      id: 'd',
-      phase: 'dom',
-      tick: () => {
-        order.push('dom')
-        return false
-      },
+    scheduler.register('dom', () => {
+      order.push('dom')
+      return false
     })
-    scheduler.register({
-      id: 't',
-      phase: 'toys',
-      tick: () => {
-        order.push('toys')
-        return false
-      },
-    })
-    scheduler.register({
-      id: 'p',
-      phase: 'physics',
-      tick: () => {
-        order.push('physics')
-        return keepAwake
-      },
+    scheduler.register('physics', () => {
+      order.push('physics')
+      return keepAwake
     })
 
     expect(scheduler.isRunning()).toBe(true)
     expect(clock.pendingCount()).toBe(1)
 
     clock.flushFrame(1000)
-    expect(order).toEqual(['physics', 'toys', 'dom', 'webgl'])
+    expect(order).toEqual(['physics', 'dom', 'webgl'])
     expect(scheduler.isRunning()).toBe(true)
 
     order.length = 0
     keepAwake = false
     clock.flushFrame(1016)
-    expect(order).toEqual(['physics', 'toys', 'dom', 'webgl'])
+    expect(order).toEqual(['physics', 'dom', 'webgl'])
     expect(scheduler.isRunning()).toBe(false)
     expect(clock.pendingCount()).toBe(0)
 
     // Waking after a 60s sleep resets lastTime so dt never spikes
     let resumeDt = -1
-    scheduler.register({
-      id: 'probe',
-      phase: 'physics',
-      tick: (ctx) => {
-        resumeDt = ctx.dt
-        return false
-      },
+    scheduler.register('physics', (ctx) => {
+      resumeDt = ctx.dt
+      return false
     })
     expect(scheduler.isRunning()).toBe(true)
     clock.flushFrame(61_016)
@@ -307,7 +276,51 @@ describe('FrameScheduler', () => {
     scheduler.dispose()
   })
 
-  it('clamps dt to [0.001, 0.04], respects setReducedMotion, and pauses on document.hidden', () => {
+  it('runs only the glass while rain is active and paints the world first on input', () => {
+    const clock = createManualClock()
+    const scheduler = new FrameScheduler(clock)
+    const order: FramePhase[] = []
+    scheduler.register('physics', () => { order.push('physics'); return false })
+    scheduler.register('dom', () => { order.push('dom'); return false })
+    scheduler.register('webgl', () => { order.push('webgl'); return true })
+    clock.flushFrame(1000)
+    expect(order).toEqual(['physics', 'dom', 'webgl'])
+    order.length = 0
+    for (let i = 1; i <= 60; i++) clock.flushFrame(1000 + i * 16)
+    expect(order).toEqual(Array(60).fill('webgl'))
+    order.length = 0
+    scheduler.wake()
+    scheduler.wake('webgl')
+    expect(clock.pendingCount()).toBe(1)
+    clock.flushFrame(2000)
+    expect(order).toEqual(['physics', 'dom', 'webgl'])
+    scheduler.dispose()
+  })
+
+  it('keeps a wake during a frame and releases the last subscription even after replacement', () => {
+    const clock = createManualClock()
+    const scheduler = new FrameScheduler(clock)
+    const draws: string[] = []
+    const unsubscribe = scheduler.register('dom', () => {
+      draws.push('first')
+      scheduler.wake()
+      return false
+    })
+    clock.flushFrame(100)
+    expect(clock.pendingCount()).toBe(1)
+    const off = scheduler.register('dom', () => { draws.push('replacement'); return false })
+    unsubscribe()
+    clock.flushFrame(120)
+    expect(draws).toEqual(['first', 'replacement'])
+    expect(clock.pendingCount()).toBe(0)
+    scheduler.wake()
+    off()
+    expect(clock.pendingCount()).toBe(0)
+    scheduler.wake()
+    expect(clock.pendingCount()).toBe(0)
+  })
+
+  it('clamps dt to [0.001, 0.04], resumes with a nominal frame, and pauses on document.hidden', () => {
     const clock = createManualClock()
     const scheduler = new FrameScheduler({
       requestFrame: clock.requestFrame,
@@ -315,26 +328,18 @@ describe('FrameScheduler', () => {
       isHidden: clock.isHidden,
     })
 
-    const samples: Array<{ dt: number; reducedMotion: boolean }> = []
-    scheduler.register({
-      id: 'loop',
-      phase: 'physics',
-      tick: (ctx) => {
-        samples.push({ dt: ctx.dt, reducedMotion: ctx.reducedMotion })
-        return true
-      },
+    const samples: number[] = []
+    scheduler.register('physics', (ctx) => {
+      samples.push(ctx.dt)
+      return true
     })
 
     clock.flushFrame(1000)
     clock.flushFrame(1000.1) // 0.0001s -> clamped to 0.001
     clock.flushFrame(6000.1) // 5s -> clamped to 0.04
 
-    expect(samples[1].dt).toBeCloseTo(0.001, 6)
-    expect(samples[2].dt).toBeCloseTo(0.04, 6)
-
-    scheduler.setReducedMotion(true)
-    clock.flushFrame(6016.1)
-    expect(samples[3].reducedMotion).toBe(true)
+    expect(samples[1]).toBeCloseTo(0.001, 6)
+    expect(samples[2]).toBeCloseTo(0.04, 6)
 
     // Simulate tab hidden
     clock.setHidden(true)
@@ -351,7 +356,7 @@ describe('FrameScheduler', () => {
     document.dispatchEvent(new Event('visibilitychange'))
     expect(scheduler.isRunning()).toBe(true)
     clock.flushFrame(99_000)
-    expect(samples[4].dt).toBeCloseTo(1 / 60, 4)
+    expect(samples[3]).toBeCloseTo(1 / 60, 4)
 
     scheduler.dispose()
     scheduler.wake()
@@ -360,42 +365,41 @@ describe('FrameScheduler', () => {
 })
 
 describe('WorldSimulation', () => {
-  it('orders bodies by ROOM_IDS and reports idle creatures as stationary', () => {
+  it('orders bodies by ROOM_IDS and keeps the suction centers aligned with their hinges', () => {
     const sim = new WorldSimulation(1280, 800)
     expect(sim.getBodies().map((b) => b.id)).toEqual([...ROOM_IDS])
 
     for (const id of ROOM_IDS) {
       const body = sim.getBody(id)
-      expect(body.phase).toBeCloseTo(ROOM_REGISTRY[id].toy.driftPhase, 10)
-      expect(body.speed).toBeCloseTo(ROOM_REGISTRY[id].toy.driftSpeed, 10)
+      const cup = sim.getPaneInput().cups[body.orderIndex]!
+      expect(cup.x).toBeCloseTo(body.x)
+      expect(cup.y).toBeCloseTo(body.y - body.size / 2 + body.size * CUP_RADIUS)
+      expect(cup.radius).toBeCloseTo(body.size * CUP_RADIUS)
+      expect(body.ring).toBe(0)
+      expect(body.face).toBe(0)
     }
 
     const pane = sim.getPaneInput()
-    expect(pane.toys.map((t) => t.id)).toEqual([...ROOM_IDS])
-    expect(pane.toys.every(toy => !toy.dragging)).toBe(true)
+    expect(pane.cups.map((t) => t.id)).toEqual([...ROOM_IDS])
+    expect(pane.cups.every(toy => !toy.dragging)).toBe(true)
   })
 
   it('converges camera & docked toys deterministically, fires onSettle once, and sleeps at 0fps', () => {
     const settledRooms: RoomId[] = []
-    const sim = new WorldSimulation(1280, 800, {
-      onSettle: (room) => settledRooms.push(room),
-    })
+    const sim = new WorldSimulation(1280, 800)
+    sim.setOnSettle(room => settledRooms.push(room))
 
     sim.setActiveRoom('agents')
     expect(sim.getPhase()).toBe('docked')
-    expect(sim.isDockSettled()).toBe(false)
 
-    let elapsed = 0
     let active = true
     let steps = 0
     while (active && steps < 300) {
-      elapsed += 1 / 60
-      active = sim.step(1 / 60, elapsed)
+      active = sim.step(1 / 60)
       steps++
     }
 
     expect(active).toBe(false)
-    expect(sim.isDockSettled()).toBe(true)
     expect(settledRooms).toEqual(['agents'])
 
     const [tx, ty] = getCameraTarget('agents', sim.getMetrics())
@@ -406,166 +410,199 @@ describe('WorldSimulation', () => {
       const [dx, dy] = getDockedPoint(body.orderIndex, 'agents', sim.getMetrics())
       expect(body.x).toBeCloseTo(dx, 5)
       expect(body.y).toBeCloseTo(dy, 5)
-      expect(body.w).toBe(sim.getMetrics().dockSize)
-      expect(body.h).toBe(sim.getMetrics().dockSize)
+      expect(body.size).toBe(sim.getMetrics().dockSize)
     }
 
     // Subsequent docked step stays asleep (0fps) and does not re-emit onSettle
-    expect(sim.step(1 / 60, elapsed + 1 / 60)).toBe(false)
+    expect(sim.step(1 / 60)).toBe(false)
     expect(settledRooms).toEqual(['agents'])
   })
 
-  it('gates sizeChanged strictly to width/height/borderRadius changes (zero idle spam)', () => {
+  it('distinguishes a click from static grip and sliding friction', () => {
     const sim = new WorldSimulation(1280, 800)
-
-    // Initial render states are marked dirty for first paint
-    for (const rs of sim.getToyRenderStates()) {
-      expect(rs.sizeChanged).toBe(true)
-    }
-
-    // Idle home frames: toys drift in position, NEVER change size/radius
-    let idleDirtyCount = 0
-    for (let i = 1; i <= 60; i++) {
-      sim.step(1 / 60, i / 60)
-      for (const rs of sim.getToyRenderStates()) {
-        if (rs.sizeChanged) idleDirtyCount++
-      }
-    }
-    expect(idleDirtyCount).toBe(0)
-
-    // Entering a room morphs sizes -> emits sizeChanged only on frames where rounded size changes
-    sim.setActiveRoom('about')
-    let morphDirtyEvents = 0
-    for (let i = 1; i <= 180; i++) {
-      sim.step(1 / 60, 1 + i / 60)
-      for (const rs of sim.getToyRenderStates()) {
-        if (rs.sizeChanged) morphDirtyEvents++
-      }
-    }
-    expect(morphDirtyEvents).toBeGreaterThan(0)
-
-    // Once settled in dock -> zero sizeChanged emissions
-    sim.step(1 / 60, 5)
-    for (const rs of sim.getToyRenderStates()) {
-      expect(rs.sizeChanged).toBe(false)
-    }
+    const rect = { left: 16, top: 82, width: 1248, height: 694 }
+    const body = sim.getBody('about')
+    const x = rect.left + body.x
+    const y = rect.top + body.y
+    expect(sim.pointerDown('about', 1, x, y)).toBe(true)
+    sim.pointerMove('about', 1, x + DRAG_THRESHOLD_PX - 2, y + 1)
+    expect(sim.pointerUp('about', 1)).toEqual({ kind: 'click', id: 'about' })
+    expect(sim.pointerDown('about', 2, x, y)).toBe(true)
+    sim.pointerMove('about', 2, x + 7, y)
+    sim.step(1 / 60)
+    expect(body.x).toBe(body.home.x)
+    sim.pointerMove('about', 2, x + 140, y)
+    sim.step(1 / 60)
+    expect(body.x).toBeGreaterThan(body.home.x)
+    expect(body.x).toBeLessThan(body.home.x + 45)
+    for (let i = 0; i < 50; i++) sim.step(1 / 60)
+    expect(Math.abs(body.home.x + 140 - body.x)).toBeLessThan(3)
+    expect(sim.pointerUp('about', 2)).toEqual({ kind: 'placed', id: 'about' })
   })
 
-  it('handles click vs drag threshold, flick clamping to MAX_FLICK_SPEED, and cached basinRect', () => {
+  it('peels from the leading edge, holds clear, then compresses and reseals in place', () => {
     const sim = new WorldSimulation(1280, 800)
-    const basinRect = { left: 16, top: 82, width: 1248, height: 694 }
-    sim.setBasinRect(basinRect)
+    const body = sim.getBody('plotline')
+    const cup = sim.getPaneInput().cups[body.orderIndex]!
+    const radius = cup.radius
+    sim.pointerDown('plotline', 1, body.x, body.y)
+    sim.step(1 / 60)
+    expect([body.lift, cup.radius]).toEqual([0, radius])
+    sim.pointerMove('plotline', 1, body.x - 110, body.y - 45)
+    sim.step(1 / 60)
+    expect(body.lift).toBeGreaterThan(0)
+    expect(cup.radius).toBeLessThan(radius)
+    expect(cup.x).toBeGreaterThan(body.x)
+    for (let i = 0; i < 90; i++) sim.step(1 / 60)
+    expect(body.lift).toBe(1)
+    expect(cup.radius).toBe(0)
+    const { x, y } = body
+    sim.pointerUp('plotline', 1)
+    let compressed = false
+    for (let i = 0; i < 60; i++) {
+      sim.step(1 / 60)
+      if (body.lift < 0 && cup.radius > radius) compressed = true
+      expect([body.x, body.y]).toEqual([x, y])
+    }
+    expect(compressed).toBe(true)
+    expect([body.lift, cup.radius]).toEqual([0, radius])
+  })
 
-    // Small movement (< DRAG_THRESHOLD_PX) is a click
+  it('keeps the initial grip while the hanging parts react to changes of direction', () => {
+    const sim = new WorldSimulation(1280, 800)
+    const body = sim.getBody('about')
+    const { x, y } = body
+    sim.pointerDown('about', 1, x, y)
+    sim.pointerMove('about', 1, x + 120, y)
+    for (let i = 0; i < 90; i++) sim.step(1 / 60)
+    expect([body.peelX, body.peelY, body.lift]).toEqual([1, 0, 1])
+    const heldX = body.x
+    sim.pointerMove('about', 1, x, y + 50)
+    for (let i = 0; i < 6; i++) sim.step(1 / 60)
+    expect(body.x).toBeLessThan(heldX)
+    expect([body.peelX, body.peelY, body.lift]).toEqual([1, 0, 1])
+    expect(body.ring).not.toBeCloseTo(body.face, 3)
+    sim.pointerUp('about', 1)
+    for (let i = 0; i < 60; i++) sim.step(1 / 60)
+    expect([body.peelX, body.peelY, body.lift]).toEqual([0, 0, 0])
+    sim.pointerDown('about', 2, body.x, body.y)
+    sim.pointerMove('about', 2, body.x, body.y + 50)
+    sim.step(1 / 60)
+    expect([body.peelX, body.peelY]).toEqual([0, 1])
+  })
+
+  it('reseats a cancelled vertical pull and clears motion on navigation', () => {
+    const sim = new WorldSimulation(390, 844)
+    const body = sim.getBody('about')
+    sim.pointerDown('about', 8, body.x, body.y)
+    sim.pointerMove('about', 8, body.x, body.y + 85)
+    for (let i = 0; i < 7; i++) sim.step(1 / 60)
+    expect(body.lift).toBeGreaterThan(0.8)
+    expect(Math.abs(body.ring)).toBeGreaterThan(0.001)
+    expect(sim.cancelDrag('about', 8)).toBe(true)
+    expect(body.pickedUp).toBe(false)
+    sim.setActiveRoom('agents')
+    sim.step(1 / 60)
+    expect([body.lift, body.ring, body.face]).toEqual([0, 0, 0])
+  })
+
+  it.each([30, 60, 120])('swings both hinges independently at %i Hz with no cup drift', fps => {
+    const sim = new WorldSimulation(1280, 800)
+    const body = sim.getBody('about')
+    sim.pointerDown('about', 1, body.x, body.y)
+    sim.pointerMove('about', 1, body.x + 190, body.y)
+    for (let i = 0; i < Math.ceil(fps / 10); i++) sim.step(1 / fps)
+    expect(body.x).toBeGreaterThan(body.home.x)
+    expect(body.ring).not.toBeCloseTo(body.face, 3)
+    sim.pointerUp('about', 1)
+    const { x, y } = body
+    const ring: number[] = []
+    const face: number[] = []
+    for (let i = 0; i < fps * 3; i++) {
+      sim.step(1 / fps)
+      ring.push(body.ring)
+      face.push(body.face)
+      expect([body.x, body.y]).toEqual([x, y])
+    }
+    for (const angles of [ring, face]) {
+      expect(Math.min(...angles)).toBeLessThan(-0.01)
+      expect(Math.max(...angles)).toBeGreaterThan(0.01)
+      expect(angles.at(-1)).toBe(0)
+    }
+    expect(sim.step(1 / fps)).toBe(false)
+  })
+
+  it('respects the basin rim and cannot push another cup out of its spot', () => {
+    const sim = new WorldSimulation(1280, 800)
+    const body = sim.getBody('about')
+    const bounds = body.home.bounds
+    const neighbor = sim.getBody('agents')
+    const { x, y } = neighbor
+    sim.pointerDown('about', 1, body.x, body.y)
+    sim.pointerMove('about', 1, -500, -500)
+    for (let i = 0; i < 60; i++) sim.step(1 / 60)
+    expect(body.x).toBeGreaterThanOrEqual(bounds.left)
+    expect(body.x).toBeLessThan(bounds.left + 3)
+    expect(body.y).toBeGreaterThanOrEqual(bounds.top)
+    sim.pointerMove('about', 1, x, y)
+    for (let i = 0; i < 60; i++) sim.step(1 / 60)
+    sim.pointerUp('about', 1)
+    expect([neighbor.x, neighbor.y]).toEqual([x, y])
+    expect(Math.hypot(body.x - x, body.y - y)).toBeGreaterThan(body.size * 0.7)
+  })
+
+  it('keeps manually placed cups draggable when their anchors change on resize', () => {
+    const sim = new WorldSimulation(1280, 800, { reducedMotion: true })
+    const move = (id: RoomId, dx: number, dy: number) => {
+      const { x, y } = sim.getBody(id)
+      sim.pointerDown(id, 1, x, y)
+      sim.pointerMove(id, 1, x + dx, y + dy)
+      sim.step(1 / 60)
+      sim.pointerUp(id, 1)
+    }
+    // This desktop offset would place About directly over Stack in portrait.
+    move('about', 575, 0)
+    move('agents', 0, -32)
     const about = sim.getBody('about')
-    const startX = basinRect.left + about.x
-    const startY = basinRect.top + about.y
-    expect(sim.pointerDownToy('about', 1, startX, startY, 100, basinRect)).toBe(true)
-    sim.pointerMoveToy('about', 1, startX + DRAG_THRESHOLD_PX - 2, startY + 1, 120)
-    expect(sim.pointerUpToy('about', 1)).toEqual({ kind: 'click', id: 'about' })
-
-    // Fast drag flick clamps velocity to MAX_FLICK_SPEED
-    expect(sim.pointerDownToy('about', 2, startX, startY, 200, basinRect)).toBe(true)
-    sim.pointerMoveToy('about', 2, startX + 80, startY + 20, 210)
-    sim.pointerMoveToy('about', 2, startX + 260, startY + 40, 225)
-    const flick = sim.pointerUpToy('about', 2)
-    expect(flick.kind).toBe('flick')
-    const speed = Math.hypot(flick.vx ?? 0, flick.vy ?? 0)
-    expect(speed).toBeCloseTo(MAX_FLICK_SPEED, 2)
-
-    const motion = sim.getToyMotion('about')
-    expect(motion.id).toBe('about')
-    expect(Math.hypot(motion.vx, motion.vy)).toBeCloseTo(MAX_FLICK_SPEED, 2)
-    expect(motion.dragging).toBe(false)
+    const agents = sim.getBody('agents')
+    expect(about.x - about.home.x).toBeCloseTo(575)
+    sim.resize(390, 844)
+    expect(about.x).toBe(about.home.x)
+    expect(agents.y).toBeLessThan(agents.home.y)
+    move('about', 42, 14)
+    expect(about.x - about.home.x).toBeCloseTo(42)
   })
 
-  it('bounces toys off basin walls with 0.58 restitution and separates pairwise overlaps', () => {
-    const sim = new WorldSimulation(1280, 800)
-    const m = sim.getMetrics()
-    const basinRect = { left: 0, top: 0, width: m.basinW, height: m.basinH }
-    sim.setBasinRect(basinRect)
-
-    // Drag 'about' right against the left wall and flick hard leftward
-    const bounds = getBasinBounds(m, sim.getBody('about').homeW, sim.getBody('about').homeH)
-    sim.pointerDownToy('about', 1, sim.getBody('about').x, sim.getBody('about').y, 0, basinRect)
-    sim.pointerMoveToy('about', 1, bounds.left + 15, bounds.top + 80, 20)
-    sim.pointerMoveToy('about', 1, bounds.left + 1, bounds.top + 80, 35)
-    const res = sim.pointerUpToy('about', 1)
-    expect(res.kind).toBe('flick')
-    expect(res.vx!).toBeLessThan(-100)
-
-    // Step once -> hits left wall and rebounds rightward with positive vx
-    const preVx = sim.getBody('about').vx
-    sim.step(0.02, 0.02)
-    const postBody = sim.getBody('about')
-    expect(postBody.x).toBeGreaterThanOrEqual(bounds.left)
-    expect(postBody.vx).toBeGreaterThan(0)
-    // Expected bounce is roughly -preVx * exp(-2.65*0.02) * 0.58
-    expect(postBody.vx).toBeCloseTo(-preVx * Math.exp(-2.65 * 0.02) * 0.58, 1)
-
-    // Pairwise collision: drag 'about' directly on top of 'agents' and release
-    const ai = sim.getBody('agents')
-    sim.pointerDownToy('about', 9, postBody.x, postBody.y, 100, basinRect)
-    sim.pointerMoveToy('about', 9, ai.x + 5, ai.y, 130)
-    sim.step(1 / 60, 0.04)
-    sim.pointerUpToy('about', 9, true)
-
-    const aAfter = sim.getBody('about')
-    const bAfter = sim.getBody('agents')
-    const ra = (aAfter.homeW + aAfter.homeH) * 0.26
-    const rb = (bAfter.homeW + bAfter.homeH) * 0.26
-    const minDist = ra + rb + 22
-    expect(Math.hypot(bAfter.x - aAfter.x, bAfter.y - aAfter.y)).toBeGreaterThanOrEqual(
-      minDist - 1,
-    )
-  })
-
-  it('keeps all five resting creatures at their anchors across responsive resizes', () => {
+  it('keeps all five resting charms at their anchors across responsive resizes', () => {
     const sim = new WorldSimulation(1360, 850)
     for (const [width, height] of [[390,844],[320,568],[960,600],[1280,800]] as const) {
       const m = sim.resize(width,height)
       for (const id of ROOM_IDS) {
         const body = sim.getBody(id)
-        expect([body.x,body.y]).toEqual(getHomePoint(id,m))
-        expect(body.w).toBe(body.h)
-        expect(body.w).toBeGreaterThanOrEqual(44)
+        const { x, y } = getCharmHome(id, m)
+        expect([body.x, body.y]).toEqual([x, y])
+        expect(body.size).toBeGreaterThanOrEqual(44)
       }
     }
   })
 
-  it('tracks the latest pointer position for the creatures and compact vs wide drift amplitudes', () => {
-    const sim = new WorldSimulation(1280, 800)
-    sim.setBasinRect({ left: 0, top: 0, width: 1248, height: 694 })
-
-    sim.pointerMoveBasin(124.8, 69.4) // enters at (0.1, 0.1)
-    const pointer = sim.getPointerState()
-    expect(pointer.inside).toBe(true)
-    expect(pointer.nx).toBeCloseTo(0.1, 3)
-
-    sim.pointerMoveBasin(374.4, 208.2)
-    sim.pointerMoveBasin(624.0, 347.0)
-    expect(pointer.nx).toBeCloseTo(0.5, 3)
-    expect(pointer.ny).toBeCloseTo(0.5, 3)
-    sim.pointerLeaveBasin()
-    expect(pointer.inside).toBe(false)
-
-    sim.step(1 / 60, 1)
-    const wideDriftX = Math.abs(
-      sim.getToyRenderState('about').renderX - sim.getBody('about').x,
-    )
-    expect(wideDriftX).toBeLessThanOrEqual(3.01)
-
-    sim.resize(390, 844)
-    sim.step(1 / 60, 1.5)
-    const compactDriftX = Math.abs(
-      sim.getToyRenderState('about').renderX - sim.getBody('about').x,
-    )
-    expect(compactDriftX).toBeLessThanOrEqual(1.61)
-    expect(compactDriftX).toBeGreaterThan(0)
+  it('disables suspension on a reduced motion change and hides cup optics in the dock', () => {
+    const sim = new WorldSimulation(390, 844)
+    const body = sim.getBody('plotline')
+    sim.pointerDown('plotline', 1, body.x, body.y)
+    sim.pointerMove('plotline', 1, body.x + 48, body.y)
+    sim.step(1 / 60)
+    expect(body.ring).not.toBe(0)
+    sim.setReducedMotion(true)
+    sim.step(1 / 60)
+    expect([body.lift, body.ring, body.face]).toEqual([0, 0, 0])
+    sim.setActiveRoom('plotline')
+    sim.step(1 / 60)
+    expect(sim.getPaneInput().cups.every(cup => !cup.radius)).toBe(true)
   })
 })
 
-describe('WorldStage & GlassBasin accessibility and DI integration', () => {
+describe('WorldStage and basin accessibility', () => {
   it('fixes nested button a11y, renders canonical ROOM_IDS order, and renders all 5 toys', () => {
     const onSelectRoom = vi.fn()
     const onGoHome = vi.fn()
@@ -575,23 +612,6 @@ describe('WorldStage & GlassBasin accessibility and DI integration', () => {
       resolvedTheme: 'light' as const,
       onSelectRoom,
       onGoHome,
-      renderPane: () => createElement('div', { 'data-testid': 'pane-stub' }),
-      renderCreature: ({ id, still }: { id: RoomId, still: boolean }) =>
-        createElement('span', { 'data-creature': id, 'data-still': still }),
-      renderSpecimen: (id: RoomId) =>
-        createElement('span', { 'data-testid': `specimen-${id}` }),
-      renderRoom: ({
-        room,
-        headingRef,
-      }: {
-        room: RoomId
-        headingRef: (el: HTMLHeadingElement | null) => void
-      }) =>
-        createElement(
-          'div',
-          null,
-          createElement('h2', { ref: headingRef, tabIndex: -1 }, room),
-        ),
     }
 
     const { container, rerender } = render(
@@ -616,10 +636,12 @@ describe('WorldStage & GlassBasin accessibility and DI integration', () => {
 
     for (const id of ROOM_IDS) {
       const button = container.querySelector(`.toy-${id} button`)!
-      expect(button.querySelector('[data-creature]')?.getAttribute('data-creature')).toBe(id)
+      expect(button.querySelector('.charm-face')?.getAttribute('src')).toBe('/charms/' + id + '.webp')
+      expect(button.querySelector('.charm-ring')).not.toBeNull()
+      expect(button.querySelector('.charm-cup')).not.toBeNull()
       expect(button.getAttribute('aria-label')).toContain(ROOM_REGISTRY[id].label.en)
     }
-    expect(container.querySelectorAll('[data-still="false"]')).toHaveLength(5)
+    expect(container.querySelectorAll('.is-home .window-charm')).toHaveLength(5)
 
     // Switch to a room -> sibling return button renders outside <nav>, stage-center hidden & inert
     rerender(createElement(WorldStage, { ...props, activeRoom: 'agents' }))
@@ -632,107 +654,52 @@ describe('WorldStage & GlassBasin accessibility and DI integration', () => {
     fireEvent.click(returnBtn!)
     expect(onGoHome).toHaveBeenCalledTimes(1)
 
-    expect(container.querySelectorAll('[data-still="true"]')).toHaveLength(5)
+    expect(container.querySelectorAll('.is-docked .window-charm')).toHaveLength(5)
     expect(stageCenter.getAttribute('aria-hidden')).toBe('true')
     expect((stageCenter as HTMLElement).inert).toBe(true)
 
     const sections = Array.from(container.querySelectorAll<HTMLElement>('section.room'))
     expect(sections).toHaveLength(ROOM_IDS.length)
-    expect(sections[0].inert).toBe(true)
-    expect(sections[1].inert).toBe(false) // agents is index 1
-  })
-
-  it('hides DockPeekCard in compact mode and renders clamped preview in desktop mode', () => {
-    const peek = {
-      id: 'plotline' as const,
-      x: 420,
-      y: 260,
-      basinLeft: 100,
-      basinRight: 1180,
-      basinTop: 680,
-      basinBottom: 780,
-      visible: true,
-    }
-
-    const { container, rerender } = render(
-      createElement(DockPeekCard, {
-        peek,
-        activeRoom: 'about',
-        compact: true,
-        viewportW: 390,
-        viewportH: 844,
-        lang: 'en',
-        renderSpecimen: (id) => createElement('span', null, id),
-      }),
-    )
-    expect(container.querySelector('.peek')).toBeNull()
-
-    rerender(
-      createElement(DockPeekCard, {
-        peek,
-        activeRoom: 'about',
-        compact: false,
-        viewportW: 1280,
-        viewportH: 800,
-        lang: 'zh',
-        renderSpecimen: (id) => createElement('span', null, id),
-      }),
-    )
-    const card = container.querySelector<HTMLElement>('.peek')
-    expect(card).not.toBeNull()
-    expect(card?.classList.contains('on')).toBe(true)
-    expect(card?.dataset.side).toBe('top')
-    expect(card?.textContent).toContain('Plotline')
+    expect(sections[0]?.inert).toBe(true)
+    expect(sections[1]?.inert).toBe(false) // agents is index 1
   })
 
   it.each([[1360,850],[390,844],[844,390],[320,658]])(
-    'preserves the grab point on a flat %i x %i basin', (w,h) => {
+    'follows the grab point within the sliding tolerance on a %i x %i basin', (w,h) => {
       const sim = new WorldSimulation(w, h)
       const m = sim.getMetrics()
       const rect = {left: 12, top: 55, width: m.basinW, height: m.basinH}
-      const bee = sim.getBody('agents')
-      sim.pointerDownToy('agents', 1, rect.left + bee.x + 6, rect.top + bee.y - 8, 0, rect)
-      sim.pointerMoveToy('agents', 1, rect.left + rect.width/2 + 6, rect.top + rect.height/2 - 8, 16)
-      sim.pointerMoveBasin(rect.left + 1, rect.top + 1)
-      for (let i = 1; i <= 60; i++) sim.step(1/60, i/60)
-      const toy = sim.getToyRenderState('agents')
-      expect(toy.renderX).toBeCloseTo(rect.width/2)
-      expect(toy.renderY).toBeCloseTo(rect.height/2)
+      const agent = sim.getBody('agents')
+      sim.pointerDown('agents', 1, rect.left + agent.x + 6, rect.top + agent.y - 8)
+      sim.pointerMove('agents', 1, rect.left + rect.width/2 + 6, rect.top + rect.height/2 - 8)
+      for (let i = 1; i <= 60; i++) sim.step(1/60)
+      const toy = sim.getBody('agents')
+      expect(Math.hypot(toy.x - rect.width / 2, toy.y - rect.height / 2)).toBeLessThan(3)
     },
   )
 
-  it('keeps creatures anchored during pointer movement and springs back home after a drag', () => {
+  it('keeps charms anchored at rest and springs back home after a drag', () => {
     const sim = new WorldSimulation(1280, 800)
-    const m = sim.getMetrics()
-    sim.setBasinRect({ left: 0, top: 0, width: m.basinW, height: m.basinH })
-
-    // Pointer tracking for the eyes should never push the gecko.
     const about = sim.getBody('about')
-    const baseVx = about.vx
-    sim.pointerMoveBasin(about.x - 105, about.y)
-    sim.pointerMoveBasin(about.x - 65, about.y)
-    sim.step(0.03, 0.03)
-    expect(sim.getBody('about').vx).toBe(baseVx)
-    for (let i = 1; i <= 60; i++) sim.step(1 / 60, i / 60)
+    for (let i = 1; i <= 60; i++) sim.step(1 / 60)
     for (const body of sim.getBodies()) {
-      const state = sim.getToyRenderState(body.id)
-      expect([state.renderX, state.renderY]).toEqual([body.homeX, body.homeY])
+      expect([body.x, body.y]).toEqual([body.home.x, body.home.y])
     }
 
     // Displace 'about' then triggerReturnHome -> converges back to exact home point
-    sim.pointerDownToy('about', 1, about.x, about.y, 0)
-    sim.pointerMoveToy('about', 1, about.x + 120, about.y + 80, 30)
-    sim.pointerUpToy('about', 1, true)
+    sim.pointerDown('about', 1, about.x, about.y)
+    sim.pointerMove('about', 1, about.x + 120, about.y + 80)
+    sim.step(1 / 60)
+    expect(about.x).not.toBe(about.home.x)
+    sim.cancelDrag('about', 1)
     sim.triggerReturnHome()
     expect(sim.getPhase()).toBe('returning')
 
-    let t = 0.016
     for (let i = 0; i < 200 && sim.getPhase() === 'returning'; i++) {
-      t += 1 / 60
-      sim.step(1 / 60, t)
+      sim.step(1 / 60)
     }
     expect(sim.getPhase()).toBe('home')
-    expect(sim.getBody('about').x).toBeCloseTo(about.homeX, 1)
-    expect(sim.getBody('about').y).toBeCloseTo(about.homeY, 1)
+    expect(sim.getBody('about').x).toBeCloseTo(about.home.x, 1)
+    expect(sim.getBody('about').y).toBeCloseTo(about.home.y, 1)
   })
 })

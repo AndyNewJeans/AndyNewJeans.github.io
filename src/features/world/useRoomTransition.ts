@@ -1,7 +1,8 @@
-import { type RefObject, useEffectEvent, useLayoutEffect, useReducer, useRef } from 'react'
+import { useLayoutEffect, useReducer, useRef } from 'react'
 import { ROOM_REGISTRY, type RoomId } from '@/domain'
 import { ROOM_EXIT_HOLD_MS } from '../roomMotion'
-import type { FrameSchedulerHandle, WorldSimulation } from '@/engine'
+import type { World } from './types'
+import { focusContent } from '../focusContent'
 
 const DELAY = { sameSide: 70, camera: 480, exit: ROOM_EXIT_HOLD_MS }
 
@@ -33,29 +34,14 @@ function navigate(state: Navigation, action: Action): Navigation {
   return { room, settled: state.settled, waiting: sameSide ? 'sameSide' : 'camera' }
 }
 
-export interface TransitionOptions {
-  readonly activeRoom: RoomId | null
-  readonly sim: WorldSimulation
-  readonly scheduler: FrameSchedulerHandle
-  readonly roomRefs: RefObject<Partial<Record<RoomId, HTMLElement | null>>>
-  readonly focusRoomHeading: (room: RoomId | null) => boolean
-  readonly onClearPeek: () => void
-}
-
-export function useRoomTransition({
-  activeRoom,
-  compact,
-  reducedMotion,
-  sim,
-  scheduler,
-  roomRefs,
-  focusRoomHeading,
-  onClearPeek,
-}: TransitionOptions & { compact: boolean; reducedMotion: boolean }) {
+export function useRoomTransition(
+  { sim, scheduler, dom }: World,
+  activeRoom: RoomId | null,
+  compact: boolean,
+  reducedMotion: boolean,
+) {
   const [state, dispatch] = useReducer(navigate, activeRoom, settled)
   const lastFocus = useRef<Navigation | null>(null)
-  const clearPeek = useEffectEvent(onClearPeek)
-  const focus = useEffectEvent(focusRoomHeading)
 
   // Reconcile before paint. Changes to orientation alone never restart a slide.
   if (activeRoom !== state.room) {
@@ -66,7 +52,6 @@ export function useRoomTransition({
 
   useLayoutEffect(() => {
     sim.setActiveRoom(activeRoom)
-    if (!activeRoom) clearPeek()
     scheduler.wake()
   }, [activeRoom, sim, scheduler])
 
@@ -88,11 +73,11 @@ export function useRoomTransition({
 
     if (!room || lastFocus.current === state) return undefined
     lastFocus.current = state
-    const section = roomRefs.current[room]
+    const section = dom.rooms[room].section.current
     const current = document.activeElement
-    if (!section || current === section || !section.contains(current)) focus(room)
+    if (!section || current === section || !section.contains(current)) focusContent()
     return undefined
-  }, [state, sim, roomRefs])
+  }, [state, sim, dom])
 
   return state.settled
 }

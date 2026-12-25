@@ -17,16 +17,16 @@ function sha256CspHash(scriptContent: string): string {
 
 function buildCspPolicy(scriptHash: string, isDev: boolean, includeGoogleFonts: boolean): string {
   const scriptSrc = isDev ? `'self' 'unsafe-inline' ${scriptHash}` : `'self' ${scriptHash}`
-  const styleSrc = includeGoogleFonts
-    ? "'self' 'unsafe-inline' https://fonts.googleapis.com"
-    : "'self' 'unsafe-inline'"
+  const styles = "style-src 'self' 'unsafe-inline'"
+  const fontDirectives = includeGoogleFonts
+    ? [styles + ' https://fonts.googleapis.com', "font-src 'self' https://fonts.gstatic.com"]
+    : [styles]
   const connectSrc = isDev ? "'self' ws: wss:" : "'self'"
 
   const directives = [
     "default-src 'self'",
     `script-src ${scriptSrc}`,
-    `style-src ${styleSrc}`,
-    ...(includeGoogleFonts ? ["font-src 'self' https://fonts.gstatic.com"] : []),
+    ...fontDirectives,
     "img-src 'self' data: blob:",
     `connect-src ${connectSrc}`,
     "worker-src 'self' blob:",
@@ -98,13 +98,11 @@ function bootScriptAndCspPlugin(): Plugin {
   }
 }
 
+const reactPackages = ['react', 'react-dom', 'scheduler']
+
 function resolveManualChunk(id: string): string | undefined {
   const normalized = id.replace(/\\/g, '/')
-  if (
-    normalized.includes('/node_modules/react/') ||
-    normalized.includes('/node_modules/react-dom/') ||
-    normalized.includes('/node_modules/scheduler/')
-  ) {
+  if (reactPackages.some(name => normalized.includes(`/node_modules/${name}/`))) {
     return 'vendor-react'
   }
   if (normalized.includes('/node_modules/@ui-sdk/') && !normalized.includes('/toast')) {

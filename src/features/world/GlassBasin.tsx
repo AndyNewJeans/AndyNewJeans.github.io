@@ -1,111 +1,32 @@
-import {
-  useMemo,
-  type PointerEvent as ReactPointerEvent,
-  type ReactNode,
-  type RefObject,
-} from 'react'
-import { ROOM_IDS, ROOM_REGISTRY, UI_COPY, t, type Lang, type RoomId } from '@/domain'
-import type {
-  BasinPointerState,
-  FrameSchedulerHandle,
-  PaneFrameInput,
-  ToyMotionSnapshot,
-} from '@/engine'
-import type { ResolvedTheme } from '@/platform'
-import type { WorldStageProps } from './types'
-import { ToyVessel } from './ToyVessel'
-import type { WorldPaneRenderProps } from './types'
+import { useMemo } from 'react'
+import { GlassPane } from '@/adapters/GlassPane'
+import { ROOM_LIST, ROOM_REGISTRY, UI_COPY, t } from '@/domain'
+import type { LayoutMetrics } from '@/engine'
+import { WindowCharm } from './WindowCharm'
+import type { World, WorldStageProps } from './types'
+import type { useBasinInput } from './useBasinInput'
 
-export interface GlassBasinProps {
-  readonly lang: Lang
-  readonly resolvedTheme: ResolvedTheme
-  readonly activeRoom: RoomId | null
-  readonly hoveredRoom: RoomId | null
-  readonly draggingId: RoomId | null
+interface GlassBasinProps extends Omit<WorldStageProps, 'onSelectRoom'> {
+  readonly world: World
+  readonly viewport: LayoutMetrics
   readonly reducedMotion: boolean
-  readonly compact: boolean
-  readonly basinRadius: number
-  readonly basinWrapRef: RefObject<HTMLDivElement | null>
-  readonly headlineRef: RefObject<HTMLDivElement | null>
-  readonly stageNavRef: RefObject<HTMLElement | null>
-  readonly paneInputRef: RefObject<PaneFrameInput>
-  readonly pointerStateRef: RefObject<Readonly<BasinPointerState>>
-  readonly scheduler: FrameSchedulerHandle
-  readonly getMotion: (id: RoomId) => ToyMotionSnapshot
-  readonly setItemRef: (id: RoomId, el: HTMLDivElement | null) => void
-  readonly setLensRef: (id: RoomId, el: HTMLButtonElement | null) => void
-  readonly renderPane: (props: WorldPaneRenderProps) => ReactNode
-  readonly renderCreature: WorldStageProps['renderCreature']
-  readonly onGoHome: () => void
-  readonly onDoubleClickBasin: () => void
-  readonly onBasinPointerEnter: () => void
-  readonly onBasinPointerMove: (event: ReactPointerEvent<HTMLDivElement>) => void
-  readonly onBasinPointerLeave: () => void
-  readonly onToyPointerDown: (
-    id: RoomId,
-    event: ReactPointerEvent<HTMLButtonElement>,
-  ) => void
-  readonly onToyPointerMove: (
-    id: RoomId,
-    event: ReactPointerEvent<HTMLButtonElement>,
-  ) => void
-  readonly onToyPointerUp: (
-    id: RoomId,
-    event: ReactPointerEvent<HTMLButtonElement>,
-  ) => void
-  readonly onToyPointerCancel: (
-    id: RoomId,
-    event: ReactPointerEvent<HTMLButtonElement>,
-  ) => void
-  readonly onToyLostPointerCapture: (
-    id: RoomId,
-    event: ReactPointerEvent<HTMLButtonElement>,
-  ) => void
-  readonly onToyActivateKey: (id: RoomId) => void
-  readonly onToyHoverStart: (id: RoomId, target: HTMLButtonElement) => void
-  readonly onToyHoverEnd: (id: RoomId) => void
-  readonly onToyFocusChange: (id: RoomId, focused: boolean) => void
+  readonly input: ReturnType<typeof useBasinInput>
 }
 
 export function GlassBasin({
-  lang,
-  resolvedTheme,
-  activeRoom,
-  hoveredRoom,
-  draggingId,
+  world: { dom, sim, scheduler },
+  viewport,
   reducedMotion,
-  compact,
-  basinRadius,
-  basinWrapRef,
-  headlineRef,
-  stageNavRef,
-  paneInputRef,
-  pointerStateRef,
-  scheduler,
-  getMotion,
-  setItemRef,
-  setLensRef,
-  renderPane,
-  renderCreature,
+  lang,
+  activeRoom,
+  resolvedTheme,
   onGoHome,
-  onDoubleClickBasin,
-  onBasinPointerEnter,
-  onBasinPointerMove,
-  onBasinPointerLeave,
-  onToyPointerDown,
-  onToyPointerMove,
-  onToyPointerUp,
-  onToyPointerCancel,
-  onToyLostPointerCapture,
-  onToyActivateKey,
-  onToyHoverStart,
-  onToyHoverEnd,
-  onToyFocusChange,
+  input,
 }: GlassBasinProps) {
   const isDocked = activeRoom !== null
 
   const previewRoom =
-    !isDocked && !draggingId && hoveredRoom ? ROOM_REGISTRY[hoveredRoom] : null
+    !isDocked && !input.dragging && input.hovered ? ROOM_REGISTRY[input.hovered] : null
 
   const centerTitle = t(previewRoom ? previewRoom.label : UI_COPY.heroTitle, lang)
   const centerSub = t(
@@ -119,28 +40,27 @@ export function GlassBasin({
 
   return (
     <div
-      ref={basinWrapRef}
+      ref={dom.basin}
       className={`optical-basin-shell ${isDocked ? 'is-docked' : 'is-home'}`}
       onDoubleClick={event => {
         if (!isDocked && !(event.target as Element).closest('.glass-block-item, button')) {
-          onDoubleClickBasin()
+          sim.triggerReturnHome()
+          scheduler.wake()
         }
       }}
-      onPointerEnter={onBasinPointerEnter}
-      onPointerMove={onBasinPointerMove}
-      onPointerLeave={onBasinPointerLeave}
+      onPointerLeave={input.hidePeek}
     >
       <div className="optical-basin relative isolate h-full w-full overflow-hidden">
-        {renderPane({
-          theme: resolvedTheme,
-          docked: isDocked,
-          reducedMotion,
-          compact,
-          basinRadius,
-          headline: headlineSpec,
-          inputRef: paneInputRef,
-          scheduler,
-        })}
+        <GlassPane
+          theme={resolvedTheme}
+          docked={isDocked}
+          reducedMotion={reducedMotion}
+          compact={viewport.compact}
+          basinRadius={viewport.basinRadius}
+          headline={headlineSpec}
+          input={sim.getPaneInput()}
+          scheduler={scheduler}
+        />
 
         {isDocked && (
           <button
@@ -152,7 +72,7 @@ export function GlassBasin({
         )}
 
         <div
-          ref={headlineRef}
+          ref={dom.headline}
           className="stage-center"
           aria-hidden={isDocked}
           inert={isDocked}
@@ -162,42 +82,22 @@ export function GlassBasin({
         </div>
 
         <nav
-          ref={stageNavRef}
           id="stage-nav"
           tabIndex={-1}
           className="glass-blocks-layer"
           aria-label={t(UI_COPY.stageNavAria, lang)}
         >
-          {ROOM_IDS.map((id) => (
-            <ToyVessel
-              key={id}
-              room={ROOM_REGISTRY[id]}
+          {ROOM_LIST.map(room => (
+            <WindowCharm
+              key={room.id}
+              room={room}
               lang={lang}
-              selected={activeRoom === id}
-              dragging={draggingId === id}
-              setItemRef={setItemRef}
-              setLensRef={setLensRef}
-              onPointerDown={onToyPointerDown}
-              onPointerMove={onToyPointerMove}
-              onPointerUp={onToyPointerUp}
-              onPointerCancel={onToyPointerCancel}
-              onLostPointerCapture={onToyLostPointerCapture}
-              onActivateKey={onToyActivateKey}
-              onHoverStart={onToyHoverStart}
-              onHoverEnd={onToyHoverEnd}
-              onFocusChange={onToyFocusChange}
-            >
-              {renderCreature({
-                id,
-                night: resolvedTheme === 'dark',
-                still: isDocked || reducedMotion,
-                engaged: hoveredRoom === id,
-                inputRef: paneInputRef,
-                pointerRef: pointerStateRef,
-                getMotion,
-                scheduler,
-              })}
-            </ToyVessel>
+              refs={dom.rooms[room.id]}
+              docked={isDocked}
+              dragging={input.dragging === room.id}
+              selected={activeRoom === room.id}
+              events={input.bind(room.id)}
+            />
           ))}
         </nav>
       </div>

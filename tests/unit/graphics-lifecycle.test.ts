@@ -1,10 +1,10 @@
 import { act, cleanup, render } from '@testing-library/react'
-import { createElement, createRef } from 'react'
+import { createElement } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { createFrameScheduler } from '@/engine/frameScheduler'
-import type { FrameContext, PaneFrameInput } from '@/engine/types'
-import { PaneRenderer } from '@/graphics/pane/PaneRenderer'
-import { GlassPane } from '@/graphics/pane/GlassPane'
+import { FrameScheduler } from '@/engine/frameScheduler'
+import type { FrameContext, PaneFrameInput } from '@/engine'
+import { PaneRenderer } from '@/graphics/pane'
+import { GlassPane } from '@/adapters/GlassPane'
 import { paintBasinHeadlineCanvas } from '@/graphics/pane/basinTextTexture'
 import {
   GPUAllocationError,
@@ -410,14 +410,12 @@ function installCanvasMocks(
 const SAMPLE_FRAME: FrameContext = {
   now: 16,
   dt: 1 / 60,
-  elapsed: 1 / 60,
-  reducedMotion: false,
 }
 
 const SAMPLE_INPUT: PaneFrameInput = {
   basinWidth: 800,
   basinHeight: 600,
-  toys: [],
+  cups: [],
 }
 
 afterEach(() => {
@@ -483,10 +481,82 @@ describe('WebGL2 context & RenderTarget safety', () => {
     })
 
     expect(() => createProgram(harness.gl, 'vs', 'fs', [])).toThrow(TypeError)
+    expect(harness.totalLiveHandles()).toBe(0)
+    expect(harness.doubleDeletes).toEqual([])
+  })
+
+  it('releases a linked program if a uniform lookup throws', () => {
+    const harness = createFakeGL()
+    vi.spyOn(harness.gl, 'getUniformLocation').mockImplementationOnce(() => {
+      throw new TypeError('uniform lookup failed')
+    })
+    expect(() => createProgram(harness.gl, 'vs', 'fs', ['uSize'])).toThrow('uniform lookup failed')
+    expect(harness.totalLiveHandles()).toBe(0)
+    expect(harness.doubleDeletes).toEqual([])
   })
 })
 
 describe('PaneRenderer unified GPU lifetime & fallback', () => {
+  it('disposes the pass if copying the finished image into the visible canvas fails', () => {
+    const harness = createFakeGL()
+    const canvas = document.createElement('canvas')
+    const { presentCtx } = installCanvasMocks(canvas, harness)
+    const renderer = new PaneRenderer(canvas)
+    renderer.resize(800, 600, 1)
+    presentCtx.drawImage.mockImplementationOnce(() => { throw new TypeError('copy failed') })
+    expect(() => renderer.stepAndRender(SAMPLE_FRAME, SAMPLE_INPUT)).toThrow('copy failed')
+    expect(harness.totalLiveHandles()).toBe(0)
+    expect(harness.doubleDeletes).toEqual([])
+  })
+
+  it('releases every handle when the headline texture upload fails after a valid frame', () => {
+    const harness = createFakeGL()
+    const canvas = document.createElement('canvas')
+    const { presentCtx } = installCanvasMocks(canvas, harness)
+    const onWebGLStateChange = vi.fn()
+    const renderer = new PaneRenderer(canvas, { onWebGLStateChange })
+    renderer.resize(800, 600, 1)
+    renderer.stepAndRender(SAMPLE_FRAME, SAMPLE_INPUT)
+    harness.controls.throwOnTexImage2D = new GPUAllocationError('text upload failed')
+    renderer.markFontsReady()
+    expect(renderer.stepAndRender(SAMPLE_FRAME, SAMPLE_INPUT)).toBe(false)
+    expect(renderer.isSupported()).toBe(false)
+    expect(onWebGLStateChange.mock.calls).toEqual([[true], [false]])
+    expect(presentCtx.drawImage).toHaveBeenCalledTimes(1)
+    expect(harness.totalLiveHandles()).toBe(0)
+    renderer.dispose()
+    expect(harness.doubleDeletes).toEqual([])
+  })
+
+  it('repaints a moved cup once with reduced motion, then sleeps until the next change', () => {
+    const harness = createFakeGL()
+    const canvas = document.createElement('canvas')
+    const { presentCtx } = installCanvasMocks(canvas, harness)
+    const renderer = new PaneRenderer(canvas, { initialMode: { reducedMotion: true } })
+    const cup = { id: 'about' as const, x: 122.4, y: 162, radius: 24.24, dragging: false }
+    const input = { ...SAMPLE_INPUT, cups: [cup] }
+    const step = () => renderer.stepAndRender(SAMPLE_FRAME, input)
+    renderer.resize(800, 600, 1)
+    step()
+    for (let i = 0; i < 15; i++) expect(step()).toBe(false)
+    expect(presentCtx.drawImage).toHaveBeenCalledTimes(1)
+    cup.x += 120
+    expect(step()).toBe(false)
+    expect(step()).toBe(false)
+    expect(presentCtx.drawImage).toHaveBeenCalledTimes(2)
+    renderer.dispose()
+  })
+
+  it('cleans up a partial mesh if WebGL throws during buffer upload', () => {
+    const harness = createFakeGL()
+    const canvas = document.createElement('canvas')
+    installCanvasMocks(canvas, harness)
+    vi.spyOn(harness.gl, 'bufferData').mockImplementationOnce(() => { throw new TypeError('buffer bug') })
+    expect(() => new PaneRenderer(canvas)).toThrow('buffer bug')
+    expect(harness.totalLiveHandles()).toBe(0)
+    expect(harness.doubleDeletes).toEqual([])
+  })
+
   it('reuses the canopy between rain frames and refreshes immediately on resize and theme changes', () => {
     const harness = createFakeGL()
     const { gl } = harness
@@ -495,7 +565,7 @@ describe('PaneRenderer unified GPU lifetime & fallback', () => {
     const renderer = new PaneRenderer(canvas)
     renderer.resize(800, 600, 1)
     const step = (frame: number) => renderer.stepAndRender(
-      { ...SAMPLE_FRAME, now: frame * 1000 / 60, elapsed: frame / 60 },
+      { ...SAMPLE_FRAME, now: frame * 1000 / 60 },
       SAMPLE_INPUT,
     )
     for (let i = 1; i <= 60; i++) step(i)
@@ -621,7 +691,7 @@ describe('PaneRenderer unified GPU lifetime & fallback', () => {
 
     let rafId = 1
     const rafQueue = new Map<number, FrameRequestCallback>()
-    const scheduler = createFrameScheduler({
+    const scheduler = new FrameScheduler({
       isHidden: () => false,
       requestFrame: (cb) => {
         const id = rafId++
@@ -645,18 +715,10 @@ describe('PaneRenderer unified GPU lifetime & fallback', () => {
     expect(onWebGLStateChange).toHaveBeenCalledWith(false)
 
     let peerTicks = 0
-    scheduler.register({
-      id: 'pane',
-      phase: 'webgl',
-      tick: (ctx) => renderer.stepAndRender(ctx, SAMPLE_INPUT),
-    })
-    scheduler.register({
-      id: 'physics-peer',
-      phase: 'physics',
-      tick: () => {
-        peerTicks++
-        return peerTicks < 3
-      },
+    scheduler.register('webgl', (ctx) => renderer.stepAndRender(ctx, SAMPLE_INPUT))
+    scheduler.register('physics', () => {
+      peerTicks++
+      return peerTicks < 3
     })
 
     const flush = (time: number) => {
@@ -686,7 +748,7 @@ describe('PaneRenderer unified GPU lifetime & fallback', () => {
 
     let rafId = 1
     const rafQueue = new Map<number, FrameRequestCallback>()
-    const scheduler = createFrameScheduler({
+    const scheduler = new FrameScheduler({
       isHidden: () => false,
       requestFrame: (cb) => {
         const id = rafId++
@@ -703,19 +765,11 @@ describe('PaneRenderer unified GPU lifetime & fallback', () => {
     expect(renderer.isSupported()).toBe(true)
 
     let peerTicks = 0
-    scheduler.register({
-      id: 'physics-peer',
-      phase: 'physics',
-      tick: () => {
-        peerTicks++
-        return peerTicks < 3
-      },
+    scheduler.register('physics', () => {
+      peerTicks++
+      return peerTicks < 3
     })
-    scheduler.register({
-      id: 'pane',
-      phase: 'webgl',
-      tick: (ctx) => renderer.stepAndRender(ctx, SAMPLE_INPUT),
-    })
+    scheduler.register('webgl', (ctx) => renderer.stepAndRender(ctx, SAMPLE_INPUT))
 
     const flush = (time: number) => {
       const entries = Array.from(rafQueue.entries())
@@ -947,7 +1001,7 @@ describe('PaneRenderer unified GPU lifetime & fallback', () => {
 
     let rafId = 1
     const rafQueue = new Map<number, FrameRequestCallback>()
-    const scheduler = createFrameScheduler({
+    const scheduler = new FrameScheduler({
       isHidden: () => false,
       requestFrame: (cb) => {
         const id = rafId++
@@ -959,8 +1013,7 @@ describe('PaneRenderer unified GPU lifetime & fallback', () => {
       },
     })
 
-    const inputRef = createRef<PaneFrameInput>()
-    inputRef.current = { basinWidth: 828, basinHeight: 600, toys: [] }
+    const input: PaneFrameInput = { basinWidth: 828, basinHeight: 600, cups: [] }
 
     const { container, unmount } = render(
       createElement(GlassPane, {
@@ -970,7 +1023,7 @@ describe('PaneRenderer unified GPU lifetime & fallback', () => {
         compact: false,
         basinRadius: 26,
         headline: { title: 'Andy', subtitle: 'Builder', lang: 'en' },
-        inputRef,
+        input,
         scheduler,
       }),
     )
@@ -1057,7 +1110,7 @@ describe('basinTextTexture compact layout policy', () => {
     const compactAt859 = renderHeadline(827, 800, true)
 
     // Desktop mode at window 860px (inner 828px) uses desktop centering (-6px),
-    // whereas compact mode at window 859px shifts the headline upward (-60px) above lower toys.
+    // whereas compact mode at window 859px shifts the headline upward (-60px) above lower cups.
     const desktopTitleY = desktopAt860[0]!.y
     const compactTitleY = compactAt859[0]!.y
     expect(desktopTitleY - compactTitleY).toBeGreaterThan(40)

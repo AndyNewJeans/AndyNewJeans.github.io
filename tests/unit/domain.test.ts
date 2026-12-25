@@ -14,7 +14,6 @@ import {
   STACK_COPY,
   UI_COPY,
   getNextRoomId,
-  getProjectRoom,
   getRoom,
   isRoomId,
   t,
@@ -22,7 +21,6 @@ import {
   type BilingualText,
   type ProjectRoomDef,
   type ProjectRoomId,
-  type RoomId,
   type StackRoomDef,
 } from '@/domain'
 
@@ -51,13 +49,8 @@ describe('domain room registry & invariants', () => {
     }
   })
 
-  it('narrows getRoom(id) at compile time and runtime across all five rooms and both languages', () => {
+  it('exposes the biography in both languages', () => {
     const aboutRoom: AboutRoomDef = getRoom('about')
-    const stackRoom: StackRoomDef = getRoom('stack')
-    const agentsRoom: ProjectRoomDef<'agents'> = getRoom('agents')
-    const operationsRoom: ProjectRoomDef<'operations'> = getRoom('operations')
-    const plotlineRoom: ProjectRoomDef<'plotline'> = getRoom('plotline')
-
     expect(aboutRoom.id).toBe('about')
     expect(aboutRoom.kind).toBe('about')
     expect(aboutRoom.side).toBe('top')
@@ -70,7 +63,10 @@ describe('domain room registry & invariants', () => {
         expect(t(paragraph, lang).trim().length).toBeGreaterThan(0)
       }
     }
+  })
 
+  it('exposes all toolkit categories in both languages', () => {
+    const stackRoom: StackRoomDef = getRoom('stack')
     expect(stackRoom.id).toBe('stack')
     expect(stackRoom.kind).toBe('stack')
     expect(stackRoom.side).toBe('bottom')
@@ -82,36 +78,31 @@ describe('domain room registry & invariants', () => {
         expect(t(cat.title, lang).trim().length).toBeGreaterThan(0)
       }
     }
+  })
 
-    const projectRooms: readonly [
-      ProjectRoomDef<'agents'>,
-      ProjectRoomDef<'operations'>,
-      ProjectRoomDef<'plotline'>,
-    ] = [agentsRoom, operationsRoom, plotlineRoom]
-
-    for (const project of projectRooms) {
-      expect(project.kind).toBe('project')
-      if (project.id !== 'plotline') {
-        expect(project.content.built.length).toBeGreaterThan(0)
-        expect(project.content.craft.length).toBeGreaterThan(0)
+  it.each(PROJECT_ROOM_IDS)('has both translations and the appropriate sections for %s', id => {
+    const project: ProjectRoomDef = getRoom(id)
+    expect(project.kind).toBe('project')
+    if (project.id !== 'plotline') {
+      expect(project.content.built.length).toBeGreaterThan(0)
+      expect(project.content.craft.length).toBeGreaterThan(0)
+    }
+    expect(project.content.stack.length).toBeGreaterThan(0)
+    for (const lang of ['en', 'zh'] as const) {
+      expect(t(project.content.tagline, lang).trim().length).toBeGreaterThan(0)
+      expect(t(project.content.thesis, lang).trim().length).toBeGreaterThan(0)
+      expect(t(project.content.role, lang).trim().length).toBeGreaterThan(0)
+      if (project.id === 'plotline') {
+        expect(t(project.label, lang)).toBe('Plotline')
+        continue
       }
-      expect(project.content.stack.length).toBeGreaterThan(0)
-      for (const lang of ['en', 'zh'] as const) {
-        expect(t(project.content.tagline, lang).trim().length).toBeGreaterThan(0)
-        expect(t(project.content.thesis, lang).trim().length).toBeGreaterThan(0)
-        expect(t(project.content.role, lang).trim().length).toBeGreaterThan(0)
-        if (project.id === 'plotline') {
-          expect(t(project.label, lang)).toBe('Plotline')
-          continue
-        }
-        expect(t(project.content.titleLead, lang).trim().length).toBeGreaterThan(0)
-        expect(t(project.content.titleAccent, lang).trim().length).toBeGreaterThan(0)
-        expect(t(project.content.problem, lang).trim().length).toBeGreaterThan(0)
-        expect(t(project.content.solution, lang).trim().length).toBeGreaterThan(0)
-        for (const item of [...project.content.built, ...project.content.craft]) {
-          expect(t(item.lead, lang).trim().length).toBeGreaterThan(0)
-          expect(t(item.rest, lang).trim().length).toBeGreaterThan(0)
-        }
+      expect(t(project.content.titleLead, lang).trim().length).toBeGreaterThan(0)
+      expect(t(project.content.titleAccent, lang).trim().length).toBeGreaterThan(0)
+      expect(t(project.content.problem, lang).trim().length).toBeGreaterThan(0)
+      expect(t(project.content.solution, lang).trim().length).toBeGreaterThan(0)
+      for (const item of [...project.content.built, ...project.content.craft]) {
+        expect(t(item.lead, lang).trim().length).toBeGreaterThan(0)
+        expect(t(item.rest, lang).trim().length).toBeGreaterThan(0)
       }
     }
   })
@@ -125,18 +116,14 @@ describe('domain room registry & invariants', () => {
     expect(isRoomId('')).toBe(false)
     expect(isRoomId('__proto__')).toBe(false)
 
-    expect(getProjectRoom('about')).toBeUndefined()
-    expect(getProjectRoom('stack')).toBeUndefined()
-
+    expect(getRoom('about').kind).toBe('about')
+    expect(getRoom('stack').kind).toBe('stack')
     const projectIds: readonly ProjectRoomId[] = PROJECT_ROOM_IDS
     for (const id of projectIds) {
-      const roomId: RoomId = id
-      const project = getProjectRoom(roomId)
-      expect(project).toBeDefined()
-      expect(project?.id).toBe(id)
-      expect(project?.kind).toBe('project')
-      expect(project).toBe(getRoom(id))
-      expect(project?.content.stack.length).toBeGreaterThan(0)
+      const project = getRoom(id)
+      expect(project.id).toBe(id)
+      expect(project.kind).toBe('project')
+      expect(project.content.stack.length).toBeGreaterThan(0)
     }
   })
 
@@ -148,26 +135,11 @@ describe('domain room registry & invariants', () => {
     expect(getNextRoomId('stack')).toBe('about')
   })
 
-  it('preserves drift seeds and square creature proportions', () => {
-    expect(ROOM_REGISTRY.about.toy.driftPhase).toBeCloseTo(0.3, 10)
-    expect(ROOM_REGISTRY.about.toy.driftSpeed).toBeCloseTo(0.56, 10)
-
-    expect(ROOM_REGISTRY.stack.toy.driftPhase).toBeCloseTo(1.45, 10)
-    expect(ROOM_REGISTRY.stack.toy.driftSpeed).toBeCloseTo(0.7, 10)
-
-    expect(ROOM_REGISTRY['agents'].toy.driftPhase).toBeCloseTo(2.6, 10)
-    expect(ROOM_REGISTRY['agents'].toy.driftSpeed).toBeCloseTo(0.84, 10)
-
-    expect(ROOM_REGISTRY['operations'].toy.driftPhase).toBeCloseTo(3.75, 10)
-    expect(ROOM_REGISTRY['operations'].toy.driftSpeed).toBeCloseTo(0.56, 10)
-
-    expect(ROOM_REGISTRY.plotline.toy.driftPhase).toBeCloseTo(4.9, 10)
-    expect(ROOM_REGISTRY.plotline.toy.driftSpeed).toBeCloseTo(0.7, 10)
-
-    for (const room of ROOM_LIST) {
-      for (const shape of [room.toy.wideShape, room.toy.compactShape]) {
-        expect(shape.w).toBe(shape.h)
-        expect(shape.w).toBeGreaterThanOrEqual(44)
+  it('places every charm on the pane in both orientations', () => {
+    for (const { anchors } of ROOM_LIST) {
+      for (const coordinate of [...anchors.wide, ...anchors.portrait]) {
+        expect(coordinate).toBeGreaterThan(0)
+        expect(coordinate).toBeLessThan(1)
       }
     }
   })

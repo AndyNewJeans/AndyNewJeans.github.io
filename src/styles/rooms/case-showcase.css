@@ -165,7 +165,7 @@
     align-self: end;
   }
 
-  .demo-creature {
+  .demo-charm {
     width: 11cqw;
     margin: 0 0 1.2cqw -1.1cqw;
     filter: drop-shadow(0 4px 12px #f6cf4838);
@@ -367,7 +367,7 @@
       align-items: center;
     }
 
-    .demo-creature {
+    .demo-charm {
       width: 14cqw;
       margin: 0;
     }
@@ -417,7 +417,7 @@
       radial-gradient(at 16% 12%, #edfffe, #abdff2 58%, #79b9dd);
   }
 
-  [data-room-id='operations'] .demo-creature {
+  [data-room-id='operations'] .demo-charm {
     width: 14cqw;
     filter: drop-shadow(0 5px 5px #08395540);
   }

@@ -1,5 +1,7 @@
 # Portfolio architecture audit
 
+> This audit records the earlier design. See the [current module guide](../README.md#where-to-make-changes) for the code as it works today.
+
 24 December 2026 · working tree based on `df210f4` · before implementation
 
 The highest priority is to give each state transition one owner. The current UI is the acceptance baseline. Retain the room slides, fixed basin, rain, toy motion, bilingual copy, focus behavior, reduced motion, light and dark modes, toolkit previews, project demos and toast layout. Keep the existing module directions in `.fallowrc.json` and leave the vendored glass kit untouched.

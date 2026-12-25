@@ -1,4 +1,4 @@
-import { GPUAllocationError, createProgram } from '@/graphics/gl'
+import { createProgram, createResources } from '@/graphics/gl'
 import vertex from './shaders/foliage.vert?raw'
 import fragment from './shaders/foliage.frag?raw'
 
@@ -65,62 +65,47 @@ export function growCanopy() {
 
 // Reuse one curved mesh for all leaves. Vertex IDs index a 7 by 13 grid.
 export function createFoliage(gl: WebGL2RenderingContext) {
-  const program = createProgram(gl, vertex, fragment, [
-    'uAspect',
-    'uTime',
-    'uDark',
-  ] as const)
-  const vao = gl.createVertexArray()
-  const instances = gl.createBuffer()
-  const indices = gl.createBuffer()
-  let disposed = false
-  const dispose = () => {
-    if (disposed) return
-    disposed = true
-    if (instances) gl.deleteBuffer(instances)
-    if (indices) gl.deleteBuffer(indices)
-    if (vao) gl.deleteVertexArray(vao)
-    program.dispose()
-  }
-  if (!vao || !instances || !indices) {
-    dispose()
-    throw new GPUAllocationError('Cannot allocate foliage mesh')
-  }
+  return createResources(({ keep, handle }) => {
+    const program = keep(createProgram(gl, vertex, fragment, ['uAspect', 'uTime', 'uDark'] as const))
+    const error = 'Cannot allocate foliage mesh'
+    const vao = handle(gl.createVertexArray(), v => gl.deleteVertexArray(v), error)
+    const instances = handle(gl.createBuffer(), buffer => gl.deleteBuffer(buffer), error)
+    const indices = handle(gl.createBuffer(), buffer => gl.deleteBuffer(buffer), error)
 
-  const leaves = growCanopy()
-  const cells: number[] = []
-  for (let row = 0; row < 12; row++) {
-    for (let col = 0; col < 6; col++) {
-      const i = row * 7 + col
-      cells.push(i, i + 1, i + 7, i + 7, i + 1, i + 8)
+    const leaves = growCanopy()
+    const cells: number[] = []
+    for (let row = 0; row < 12; row++) {
+      for (let col = 0; col < 6; col++) {
+        const i = row * 7 + col
+        cells.push(i, i + 1, i + 7, i + 7, i + 1, i + 8)
+      }
     }
-  }
-  gl.bindVertexArray(vao)
-  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, indices)
-  gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(cells), gl.STATIC_DRAW)
-  gl.bindBuffer(gl.ARRAY_BUFFER, instances)
-  gl.bufferData(gl.ARRAY_BUFFER, leaves, gl.STATIC_DRAW)
-  for (let i = 0; i < 2; i++) {
-    gl.enableVertexAttribArray(i)
-    gl.vertexAttribPointer(i, 4, gl.FLOAT, false, 32, i * 16)
-    gl.vertexAttribDivisor(i, 1)
-  }
-  gl.bindBuffer(gl.ARRAY_BUFFER, null)
-  gl.bindVertexArray(null)
+    gl.bindVertexArray(vao)
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, indices)
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(cells), gl.STATIC_DRAW)
+    gl.bindBuffer(gl.ARRAY_BUFFER, instances)
+    gl.bufferData(gl.ARRAY_BUFFER, leaves, gl.STATIC_DRAW)
+    for (let i = 0; i < 2; i++) {
+      gl.enableVertexAttribArray(i)
+      gl.vertexAttribPointer(i, 4, gl.FLOAT, false, 32, i * 16)
+      gl.vertexAttribDivisor(i, 1)
+    }
+    gl.bindBuffer(gl.ARRAY_BUFFER, null)
+    gl.bindVertexArray(null)
 
-  return {
-    dispose,
-    draw(aspect: number, time: number, dark: number) {
-      program.use()
-      gl.bindVertexArray(vao)
-      const u = program.uniforms
-      gl.uniform1f(u.uAspect, aspect)
-      gl.uniform1f(u.uTime, time)
-      gl.uniform1f(u.uDark, dark)
-      gl.enable(gl.DEPTH_TEST)
-      gl.clear(gl.DEPTH_BUFFER_BIT)
-      gl.drawElementsInstanced(gl.TRIANGLES, cells.length, gl.UNSIGNED_SHORT, 0, leaves.length / 8)
-      gl.disable(gl.DEPTH_TEST)
-    },
-  }
+    return {
+      draw(aspect: number, time: number, dark: number) {
+        program.use()
+        gl.bindVertexArray(vao)
+        const u = program.uniforms
+        gl.uniform1f(u.uAspect, aspect)
+        gl.uniform1f(u.uTime, time)
+        gl.uniform1f(u.uDark, dark)
+        gl.enable(gl.DEPTH_TEST)
+        gl.clear(gl.DEPTH_BUFFER_BIT)
+        gl.drawElementsInstanced(gl.TRIANGLES, cells.length, gl.UNSIGNED_SHORT, 0, leaves.length / 8)
+        gl.disable(gl.DEPTH_TEST)
+      },
+    }
+  })
 }

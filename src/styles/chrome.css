@@ -88,32 +88,6 @@
       box-shadow var(--dur-med) ease;
   }
 
-  .chrome-lang-fallback {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    padding: 4px;
-    border-radius: 999px;
-  }
-
-  .chrome-lang-option {
-    height: 28px;
-    padding: 0 12px;
-    border: 0;
-    border-radius: 999px;
-    background: transparent;
-    color: var(--ink-muted);
-    font-family: var(--font-sans);
-    font-size: 12px;
-    font-weight: 600;
-    cursor: pointer;
-  }
-
-  .chrome-lang-option.is-selected {
-    background: var(--surface);
-    color: var(--ink);
-  }
-
   .chrome-theme-control {
     display: inline-flex;
     align-items: center;
@@ -172,14 +146,5 @@
     clip-path: inset(50%) !important;
     white-space: nowrap !important;
     border: 0 !important;
-  }
-
-  .chrome-switch-fallback {
-    width: 44px;
-    height: 22px;
-    border: 1px solid var(--line-strong);
-    border-radius: 999px;
-    background: var(--surface-pill);
-    cursor: pointer;
   }
 }

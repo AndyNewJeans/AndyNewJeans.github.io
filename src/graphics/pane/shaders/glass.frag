@@ -10,6 +10,7 @@ uniform sampler2D uNormal;
 uniform sampler2D uRain;
 uniform sampler2D uText;
 uniform vec2 uResolution;
+uniform vec4 uCups[CUP_COUNT];
 uniform float uRadius;
 uniform float uDark;
 uniform vec2 uSize;
@@ -53,6 +54,21 @@ vec4 sampleFrostedText(vec2 uv, float frostPx) {
 
 void main() {
   vec2 uv = vUv;
+  // A clear rubber cup magnifies the wire through its center. Its compressed
+  // lip bends the light back in the opposite direction and seals out rain.
+  float seal = 0.0;
+  for (int i = 0; i < uCups.length(); i++) {
+    vec4 cup = uCups[i];
+    vec2 d = vUv - cup.xy;
+    vec2 local = d * cup.zw;
+    float rr = dot(local, local);
+    if (cup.z == 0.0 || rr >= 0.94) continue;
+    seal = 1.0 - smoothstep(0.77, 0.94, rr);
+    float dome = 0.37 * (1.0 - smoothstep(0.05, 0.68, rr));
+    float flange = 0.125 * smoothstep(0.50, 0.72, rr);
+    uv -= d * (dome - flange) * seal;
+    break;
+  }
   float aspect = uSize.x / uSize.y;
   vec2 metric = vec2(aspect, 1.0);
   vec2 plane = (uv - 0.5) * metric;
@@ -67,7 +83,7 @@ void main() {
   float bevel = 1.0 - smoothstep(0.0, 9.0, edgePx);
   vec2 edgeBend = inward * (3.5 * bevel * bevel);
 
-  vec4 rain = texture(uRain, vUv);
+  vec4 rain = texture(uRain, vUv) * (1.0 - seal);
   // Resolve the greeting out of the frost one line at a time using the
   // existing ink texture. Resizing and switching fonts keep the same clock.
   float reveal = 1.0;
@@ -88,7 +104,7 @@ void main() {
   vec2 slope = rain.gb - drop;
   vec2 deflection = clamp(slope * 8.5, -1.2, 1.2);
 
-  vec4 reliefMap = texture(uNormal, vUv);
+  vec4 reliefMap = texture(uNormal, uv);
   vec2 grain = reliefMap.rg * 2.0 - 1.0;
   vec2 surface = mix(grain, deflection, drop * 0.88);
   vec2 refractingSlope = mix(grain, deflection * 1.45, drop * 0.92);

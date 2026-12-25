@@ -1,12 +1,5 @@
-import { ROOM_IDS, ROOM_REGISTRY, type RoomId, type RoomSide, type ToyShape } from '@/domain'
-import type { LayoutMetrics } from './types'
-
-export interface BasinBounds {
-  readonly left: number
-  readonly right: number
-  readonly top: number
-  readonly bottom: number
-}
+import { ROOM_IDS, ROOM_REGISTRY, type RoomId, type RoomSide } from '@/domain'
+import type { CharmHome, LayoutMetrics } from './types'
 
 export interface WorldRect {
   readonly left: number
@@ -25,58 +18,42 @@ export interface PeekAnchorInput {
   readonly activeSide: RoomSide
   readonly viewportW: number
   readonly viewportH: number
-  readonly cardW?: number
-  readonly cardH?: number
 }
 
 export interface PeekPosition {
+  readonly width: number
   readonly left: number
   readonly top: number
   readonly side: RoomSide
 }
 
+// The center of each suction cup sits one radius below the top of the control.
+export const CUP_RADIUS = 0.14
 export const BASIN_RADIUS_PX = 26
 export const COMPACT_BREAKPOINT_PX = 860
 export const COMPACT_MEDIA_QUERY = `(max-width: ${COMPACT_BREAKPOINT_PX - 1}px)`
-const DEFAULT_PEEK_CARD_W = 244
-const DEFAULT_PEEK_CARD_H = 74
 
 export function isCompactViewport(width: number): boolean {
   return width < COMPACT_BREAKPOINT_PX
 }
 
-export function getToyShape(id: RoomId, m: LayoutMetrics): ToyShape {
-  const toy = ROOM_REGISTRY[id].toy
-  const shape = m.compact ? toy.compactShape : toy.wideShape
-  // A landscape phone has room for the desktop arrangement with smaller models.
+// The layout owns the hit target and its travel limits. Only the artwork
+// differs between square project icons and the two cut-out charms.
+function charmSize(id: RoomId, m: LayoutMetrics): number {
+  const project = ROOM_REGISTRY[id].kind === 'project'
+  const wide = project ? 175 : 184
   if (m.basinH < 460 && m.basinW >= 460) {
-    const size = Math.round(Math.max(52, toy.wideShape.w * m.basinH / 715))
-    return { ...shape, w: size, h: size }
+    return Math.round(Math.max(52, wide * m.basinH / 715))
   }
+  const size = m.compact ? (project ? 110 : 112) : wide
   const scale = m.compact
     ? Math.min(1, m.basinH / 675, m.basinW / 350)
     : Math.min(1, m.basinH / 700, m.basinW / 1020)
-  return { ...shape, w: Math.round(shape.w * scale), h: Math.round(shape.h * scale) }
+  return Math.round(size * scale)
 }
 
 function getEffectiveRoomSide(room: RoomId, compact: boolean): RoomSide {
   return compact ? 'top' : ROOM_REGISTRY[room].side
-}
-
-export function computeToyBorderRadius(
-  id: RoomId,
-  width: number,
-  height: number,
-  homeRadius: number,
-  docked: boolean,
-): number {
-  if (ROOM_REGISTRY[id].toy.wideShape.radius >= 999) {
-    return 9999
-  }
-  if (docked) {
-    return Math.round(Math.min(width, height) * 0.26)
-  }
-  return homeRadius
 }
 
 export function computeMetrics(w: number, h: number): LayoutMetrics {
@@ -141,29 +118,31 @@ export function getCameraTarget(room: RoomId | null, m: LayoutMetrics): [number,
   }
 }
 
-export function getBasinBounds(m: LayoutMetrics, bw: number, bh: number): BasinBounds {
-  // Keep lifted toys and their labels inside the rounded glass.
-  const padX = m.compact ? 14 : 22
-  const padTop = padX
-  const padBottom = padTop + 18
-  return {
-    left: padX + bw * 0.5,
-    right: m.basinW - padX - bw * 0.5,
-    top: padTop + bh * 0.5,
-    bottom: m.basinH - padBottom - bh * 0.5,
-  }
+// The caption disappears whenever the hanging face crosses the greeting.
+export function coversHeadline(x: number, y: number, m: LayoutMetrics): boolean {
+  const centerY = m.basinH / 2 - (m.compact ? Math.min(62, m.basinH * 0.075) : 6)
+  return Math.abs(x - m.basinW / 2) < Math.min(320, m.basinW * 0.36) &&
+    Math.abs(y - centerY) < Math.min(m.basinH * 0.17, 112)
 }
 
-export function getHomePoint(id: RoomId, m: LayoutMetrics): [number, number] {
-  const toy = ROOM_REGISTRY[id].toy
+export function getCharmHome(id: RoomId, m: LayoutMetrics): CharmHome {
+  const { anchors } = ROOM_REGISTRY[id]
   const portrait = m.compact && (m.basinH >= 460 || m.basinW < 460)
-  const [nx, ny] = portrait ? toy.compactAnchor : toy.wideAnchor
-  const shape = getToyShape(id, m)
-  const bounds = getBasinBounds(m, shape.w, shape.h)
-  return [
-    Math.max(bounds.left, Math.min(bounds.right, nx * m.basinW)),
-    Math.max(bounds.top, Math.min(bounds.bottom, ny * m.basinH)),
-  ]
+  const [nx, ny] = portrait ? anchors.portrait : anchors.wide
+  const size = charmSize(id, m)
+  const inset = (m.compact ? 14 : 22) + size / 2
+  const bounds = {
+    left: inset,
+    right: m.basinW - inset,
+    top: inset,
+    bottom: m.basinH - inset - 18, // caption below the face
+  }
+  return {
+    x: Math.max(bounds.left, Math.min(bounds.right, nx * m.basinW)),
+    y: Math.max(bounds.top, Math.min(bounds.bottom, ny * m.basinH)),
+    size,
+    bounds,
+  }
 }
 
 export function getDockedPoint(
@@ -230,20 +209,11 @@ export function computeRoomRects(m: LayoutMetrics): Record<RoomId, WorldRect> {
         width: m.w,
         height,
       }
-    } else if (side === 'left') {
-      const width = Math.max(320, m.w - m.dockV - m.rimGap)
-      const height = Math.max(300, m.h - m.topChrome)
-      rects[id] = {
-        left: basinLeft - m.rimGap - width,
-        top: -m.h * 0.5 + m.topChrome,
-        width,
-        height,
-      }
     } else {
       const width = Math.max(320, m.w - m.dockV - m.rimGap)
       const height = Math.max(300, m.h - m.topChrome)
       rects[id] = {
-        left: basinRight + m.rimGap,
+        left: side === 'left' ? basinLeft - m.rimGap - width : basinRight + m.rimGap,
         top: -m.h * 0.5 + m.topChrome,
         width,
         height,
@@ -254,8 +224,8 @@ export function computeRoomRects(m: LayoutMetrics): Record<RoomId, WorldRect> {
 }
 
 export function computePeekPosition(input: PeekAnchorInput): PeekPosition {
-  const cardW = input.cardW ?? DEFAULT_PEEK_CARD_W
-  const cardH = input.cardH ?? DEFAULT_PEEK_CARD_H
+  const cardW = 244
+  const cardH = 74 // reserve room for two lines of preview text
   const margin = 16
   const topMin = 66
 
@@ -274,6 +244,7 @@ export function computePeekPosition(input: PeekAnchorInput): PeekPosition {
   const maxLeft = Math.max(margin, input.viewportW - cardW - margin)
   const maxTop = Math.max(topMin, input.viewportH - cardH - margin)
   return {
+    width: cardW,
     left: Math.max(margin, Math.min(maxLeft, left)),
     top: Math.max(topMin, Math.min(maxTop, top)),
     side: input.activeSide,

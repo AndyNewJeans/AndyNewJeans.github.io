@@ -3,7 +3,7 @@ precision highp float;
 in vec2 vUv;
 uniform vec2 uSize;
 uniform float uTime;
-uniform vec4 uCreature;
+uniform vec4 uDraggedCup;
 out vec4 fragColor;
 
 // Layering and proportions informed by the Heartfelt rain study in Hankz's glass lesson:
@@ -60,9 +60,9 @@ vec2 field(vec2 p) {
 
 void main() {
   vec2 px = vUv * uSize;
-  if (uCreature.z > 0.0) {
-    vec2 d = px - uCreature.xy;
-    px -= d * 0.68 * (1.0 - smoothstep(0.3, 1.4, length(d / uCreature.zw)));
+  if (uDraggedCup.z > 0.0) {
+    vec2 d = px - uDraggedCup.xy;
+    px -= d * 0.68 * (1.0 - smoothstep(0.3, 1.4, length(d / uDraggedCup.zw)));
   }
   vec2 point = (px - uSize * 0.5) * (2.05 / uSize.y);
   vec2 rain = field(point);

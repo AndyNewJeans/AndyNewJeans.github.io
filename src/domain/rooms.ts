@@ -7,7 +7,7 @@ import type {
   ProjectSummary,
   RoomSide,
   StackContent,
-  ToySpec,
+  CharmAnchors,
 } from './types'
 
 export const PROJECT_ROOM_IDS = ['agents', 'operations', 'plotline'] as const
@@ -30,7 +30,7 @@ interface RoomDefBase<
   readonly label: BilingualText
   readonly previewSub: BilingualText
   readonly accentHex: string
-  readonly toy: ToySpec
+  readonly anchors: CharmAnchors
 }
 
 export interface AboutRoomDef extends RoomDefBase<'about', 'about', 'top'> {
@@ -49,17 +49,7 @@ export type ProjectRoomDef<Id extends ProjectRoomId = ProjectRoomId> = {
 
 export type RoomDef = AboutRoomDef | StackRoomDef | ProjectRoomDef
 
-type RoomDefFor<K extends RoomId> = K extends 'about'
-  ? AboutRoomDef
-  : K extends 'stack'
-    ? StackRoomDef
-    : K extends ProjectRoomId
-      ? ProjectRoomDef<K>
-      : never
-
-export type RoomRegistry = {
-  readonly [K in RoomId]: RoomDefFor<K>
-}
+type RoomRegistry = { readonly [Room in RoomDef as Room['id']]: Room }
 
 export const ROOM_REGISTRY: RoomRegistry = {
   about: {
@@ -72,13 +62,9 @@ export const ROOM_REGISTRY: RoomRegistry = {
       zh: '香港 (UTC+8) · 远程全栈开发',
     },
     accentHex: '#35536B',
-    toy: {
-      wideShape: { w: 184, h: 184, radius: 9999 },
-      compactShape: { w: 110, h: 110, radius: 9999 },
-      wideAnchor: [0.16, 0.22],
-      compactAnchor: [0.27, 0.17],
-      driftPhase: 0.3,
-      driftSpeed: 0.56,
+    anchors: {
+      wide: [0.16, 0.22],
+      portrait: [0.27, 0.17],
     },
     content: ABOUT_CONTENT,
   },
@@ -92,13 +78,9 @@ export const ROOM_REGISTRY: RoomRegistry = {
       zh: '让智能体调用工具、运行代码，为团队发布应用。',
     },
     accentHex: '#35536B',
-    toy: {
-      wideShape: { w: 169, h: 169, radius: 9999 },
-      compactShape: { w: 102, h: 102, radius: 9999 },
-      wideAnchor: [0.2, 0.75],
-      compactAnchor: [0.25, 0.65],
-      driftPhase: 2.6,
-      driftSpeed: 0.84,
+    anchors: {
+      wide: [0.2, 0.75],
+      portrait: [0.25, 0.65],
     },
     content: {
       titleLead: { en: 'AI Agent', zh: 'AI 智能体' },
@@ -177,13 +159,9 @@ export const ROOM_REGISTRY: RoomRegistry = {
       zh: '离线填写日报，联网后交给后台核对。',
     },
     accentHex: '#2D6A58',
-    toy: {
-      wideShape: { w: 200, h: 200, radius: 20 },
-      compactShape: { w: 114, h: 114, radius: 14 },
-      wideAnchor: [0.5, 0.765],
-      compactAnchor: [0.75, 0.65],
-      driftPhase: 3.75,
-      driftSpeed: 0.56,
+    anchors: {
+      wide: [0.5, 0.75],
+      portrait: [0.75, 0.65],
     },
     content: {
       titleLead: { en: 'Operations &', zh: '运营与' },
@@ -265,13 +243,9 @@ export const ROOM_REGISTRY: RoomRegistry = {
       zh: '预测用电需求，找出传感器读数中的异常。',
     },
     accentHex: '#08776F',
-    toy: {
-      wideShape: { w: 164, h: 164, radius: 26 },
-      compactShape: { w: 100, h: 100, radius: 20 },
-      wideAnchor: [0.8, 0.75],
-      compactAnchor: [0.5, 0.85],
-      driftPhase: 4.9,
-      driftSpeed: 0.7,
+    anchors: {
+      wide: [0.8, 0.75],
+      portrait: [0.5, 0.85],
     },
     content: {
       tagline: {
@@ -296,13 +270,9 @@ export const ROOM_REGISTRY: RoomRegistry = {
       zh: 'TS · React · Next.js · Node · FastAPI · AI',
     },
     accentHex: '#2D6A58',
-    toy: {
-      wideShape: { w: 178, h: 178, radius: 22 },
-      compactShape: { w: 110, h: 110, radius: 18 },
-      wideAnchor: [0.84, 0.22],
-      compactAnchor: [0.73, 0.17],
-      driftPhase: 1.45,
-      driftSpeed: 0.7,
+    anchors: {
+      wide: [0.84, 0.22],
+      portrait: [0.73, 0.17],
     },
     content: {
       title: STACK_COPY.title,
@@ -320,11 +290,6 @@ export function isRoomId(value: string): value is RoomId {
 
 export function getRoom<K extends RoomId>(id: K): RoomRegistry[K] {
   return ROOM_REGISTRY[id]
-}
-
-export function getProjectRoom(id: RoomId): ProjectRoomDef | undefined {
-  const room = ROOM_REGISTRY[id]
-  return room.kind === 'project' ? room : undefined
 }
 
 export function getNextRoomId(id: RoomId): RoomId {

@@ -169,19 +169,8 @@ function CopyLabelTrack({
  * Single-pill tactile Liquid Glass copy action built directly on <GlassLayer />,
  * seated concentrically inside recessed tray sockets without detached droplet overflow.
  */
-export function GlassCopyAction({
-  idleLabel,
-  pendingLabel,
-  successLabel,
-  errorLabel,
-  onCopy,
-  onCopySuccess,
-  onCopyError,
-  resetAfter = 2200,
-  size = 'sm',
-  tint = 0.72,
-  className = '',
-}: GlassCopyActionProps) {
+export function GlassCopyAction(props: GlassCopyActionProps) {
+  const { idleLabel, size = 'sm', tint = 0.72, className = '' } = props
   const s = SIZES[size]
   const [labelWidth, setLabelWidth] = useState<number>()
 
@@ -189,16 +178,7 @@ export function GlassCopyAction({
   const sizerRef = useRef<HTMLSpanElement>(null)
 
   const { status, label, announcement, isBusy, isLocked, touched, trigger } =
-    useCopyAction({
-      idleLabel,
-      pendingLabel,
-      successLabel,
-      errorLabel,
-      onCopy,
-      onCopySuccess,
-      onCopyError,
-      resetAfter,
-    })
+    useCopyAction(props)
 
   useEffect(() => {
     const el = sizerRef.current
