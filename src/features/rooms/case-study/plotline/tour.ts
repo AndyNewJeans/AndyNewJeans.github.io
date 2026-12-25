@@ -1,4 +1,5 @@
 import type { ProductTour, TourScreen } from '../tour/types'
+import { PlotlineStory } from './PlotlineStory'
 import { ForecastCover } from './ForecastCover'
 import icon from './images/icon.svg'
 import forecast from './images/forecast.webp'
@@ -100,5 +101,23 @@ export const plotline = {
   icon,
   screens,
   Cover: ForecastCover,
-  closingTitle: { en: 'One workflow, two views', zh: '一套流程，两个视图' },
+  Story: PlotlineStory,
+  chapters: [
+    { id: 'explore', label: { en: 'Signals', zh: '读数' } },
+    { id: 'models', label: { en: 'Models', zh: '模型' } },
+    { id: 'alerts', label: { en: 'Faults', zh: '故障' } },
+    { id: 'builder', label: { en: 'Builder', zh: '流程' } },
+    { id: 'details', label: { en: 'Notes', zh: '回顾' } },
+  ],
+  intro: {
+    platform: { en: 'Local web app', zh: '本地网页应用' },
+    problem: {
+      en: 'If a valve sticks today, a forecast can treat the spike as part of tomorrow’s routine.',
+      zh: '今天阀门卡住造成的用电尖峰，明天可能被模型当成了日常规律。',
+    },
+    solution: {
+      en: 'Put each forecast beside the original readings so an engineer can check what it picked up.',
+      zh: '把预测接在实测曲线后面，方便工程师看出模型延续了哪些变化。',
+    },
+  },
 } satisfies ProductTour

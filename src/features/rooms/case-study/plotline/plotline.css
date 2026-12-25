@@ -1,195 +1,262 @@
 @layer app {
-  [data-room-id='plotline'] {
-    --project-color: #08776f;
-    --accent: var(--project-color);
+  [data-room-id='plotline'] { --project-color: #176ca6; --accent: var(--project-color); }
+  [data-theme='dark'] [data-room-id='plotline'] { --project-color: #74dbe7; }
+  [data-room-id='plotline'] .case-story .product-head .case-wordmark {
+    font-weight: 640;
+    letter-spacing: -.052em;
+    color: color-mix(in srgb, var(--ink) 76%, var(--project-color));
   }
-
-  [data-theme='dark'] [data-room-id='plotline'] {
-    --project-color: #71e6d1;
-  }
-
   .plot-cover {
-    /* Keep the page heading before the tour button in the reading order. */
-    order: -1;
-    position: relative;
-    isolation: isolate;
-    display: grid;
-    grid-template-columns: 37% 63%;
-    align-items: center;
-    min-height: 58cqw;
-    padding: 5cqw 0 5cqw 7cqw;
-    border-radius: clamp(20px, 3cqw, 28px);
+    position: absolute;
+    inset: 0;
     overflow: hidden;
-    color: white;
-    background:
-      radial-gradient(ellipse 44% 62% at 82% 38%, #126867, transparent 96%),
-      radial-gradient(ellipse 62% 74% at 69% 90%, #133b77, transparent 90%),
-      #091625;
-    box-shadow: inset 0 1px 0 #ffffff30, var(--shadow-card);
+    background: white;
+    color: #101316;
   }
+  .plot-camera {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 104%;
+    transform-origin: 50% 50%;
+    transform: translate(-50%,-50%) scale(2.36) translate(-24.8%,-6.5%);
+    animation: plot-view 12s cubic-bezier(.65,0,.23,1) infinite;
+  }
+  .plot-camera img { display: block; width: 100%; height: auto; }
+  .plot-camera svg { position: absolute; top: 0; left: 0; width: 100%; }
+  .plot-tip { filter: drop-shadow(0 3px 7px #0d151921); }
+  .plot-unveil { animation: plot-unveil 12s ease-in-out infinite; }
+  .plot-sample { animation: plot-inspect 12s ease-in-out infinite; transform-origin: 1025px 349px; }
+  @keyframes plot-view {
+    0%,23%,93%,100% { transform: translate(-50%,-50%) scale(2.36) translate(-24.8%,-6.5%); }
+    39%,62% { transform: translate(-50%,-50%) scale(.96) translate(0,0); }
+    80% { transform: translate(-50%,-50%) scale(2.28) translate(-24%,-6.3%); }
+  }
+  @keyframes plot-inspect {
+    0%,18%,97%,100% { opacity: 1; transform: scale(1); }
+    22%,88% { opacity: 0; transform: scale(.97); }
+  }
+  @keyframes plot-unveil {
+    0%,52%,84%,100% { width: 266px; }
+    57%,62% { width: 0; }
+  }
+}
 
-  .plot-cover::before {
+@layer app {
+  .plot-part h2::before {
     content: '';
-    position: absolute;
-    inset: 0;
-    z-index: -1;
-    background:
-      linear-gradient(#80dbff1c 1px, transparent 1px) 0 0 / 4.75cqw 4.75cqw,
-      linear-gradient(90deg, #80dbff1c 1px, transparent 1px) 0 0 / 4.75cqw 4.75cqw;
-    mask-image: linear-gradient(110deg, transparent 14%, #000 85%);
-  }
-
-  .plot-waves {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    z-index: -1;
-    stroke: #5eead478;
-    stroke-width: 1.6;
-  }
-
-  .plot-waves path:nth-child(2) {
-    stroke: #2684ffad;
-  }
-
-  .plot-waves circle {
-    fill: #b7fff4;
-    stroke-width: 8;
-    stroke: #5eead42e;
-  }
-
-  .plot-pitch > svg {
-    width: 7.7cqw;
-    margin-bottom: 2.4cqw;
-  }
-
-  .plot-pitch p {
-    font-size: 6.22cqw;
-    font-weight: 750;
-    line-height: 1.065;
-    letter-spacing: -0.055em;
-    word-spacing: 0.035em;
-  }
-
-  .plot-pitch p:lang(zh) {
-    letter-spacing: 0;
-    line-height: 1.23;
-  }
-
-  .plot-pitch p span {
     display: block;
-    color: #6ceeda;
+    width: clamp(41px,4.7cqw,48px);
+    height: 10px;
+    margin-bottom: clamp(13px, 1.66cqw, 18px);
+    background: linear-gradient(90deg, #286cf5, #11b897);
+    clip-path: polygon(0 43%, 20% 43%, 27% 0,35% 70%,44% 14%,51% 43%,100% 43%,100% 67%,49% 67%,44% 46%,35% 100%,27% 37%,22% 67%,0 67%);
   }
-
-  .plot-laptop {
+  .plot-signals, .model-triptych, .plot-lens, .plot-views, .plot-flow {
     position: relative;
-    width: 84%;
-    margin: 0 auto 0 2%;
-    padding: 1.35cqw 0.9cqw 1.75cqw;
-    border-radius: 1.65cqw 1.65cqw 0 0;
-    background: #050a12;
-    box-shadow:
-      0 0 0 0.12cqw #071827,
-      0 -0.13cqw 0 0.23cqw #8ba8b9,
-      0.24cqw 0 0 0.3cqw #3f5e73,
-      0 3cqw 5cqw #0013278a;
-    transform: perspective(105cqw) rotateY(-13deg) rotateX(5deg) rotateZ(-5deg);
-  }
-
-  .plot-laptop img {
+    display: block;
     width: 100%;
-    border-radius: 0.62cqw;
+    margin-top: clamp(36px, 5.9cqw, 60px);
   }
-
-  .plot-laptop::before,
-  .plot-laptop::after {
+  .plot-key, .model-key {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: clamp(12px,3.4cqw,36px);
+    font-size: clamp(13px,1.67cqw,16px);
+    line-height: 1.4;
+    letter-spacing: -.01em;
+  }
+  .plot-key span, .model-key span {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+  }
+  .plot-key span::before, .model-key span::before {
     content: '';
+    width: 1.65em;
+    border-top: .15em solid;
+  }
+  .plot-key span::before { border-color: #2966d2; }
+  .plot-key span:nth-child(2)::before { border-color: #159997; }
+  .plot-key span:last-child::before { border-color: #a15b18; }
+  .plot-lines {
+    display: block;
+    margin-top: 3.15cqw;
+    width: 100%;
+    aspect-ratio: 1060/352;
+    position: relative;
+    overflow: hidden;
+    isolation: isolate;
+  }
+  .plot-lines img, .plot-glass img {
+    width: 109.434%;
     position: absolute;
+    max-width: none;
+    left: -6.132%;
+    top: -56.82%;
+    height: auto;
   }
+  .plot-lines svg, .plot-fault svg {
+    width: 100%;
+    position: absolute;
+    left: 0;
+    top: 0;
+  }
+  .plot-lines svg text { fill: #202528; font: 500 20px var(--font-sans); }
+  .plot-lines .signal-north { animation: signal-pulse .62s .75s backwards; }
+  .plot-lines .signal-south { animation: signal-pulse .62s 1.42s backwards; }
+  .plot-mobile-label { display: none; }
+  [data-theme='light'] .plot-lines { background: var(--bg); }
+  [data-theme='light'] .plot-lines img { mix-blend-mode: multiply; }
+  [data-theme='dark'] .plot-lines { border: 9px solid #fff; border-radius: 1.5cqw; background: #fff; box-sizing: content-box; width: calc(100% - 18px); }
+  @keyframes signal-pulse { from { opacity: 0; translate: 0 8px; } }
 
-  .plot-laptop::before {
-    top: 0.35cqw;
-    left: 49.5%;
-    width: 0.55cqw;
-    height: 0.55cqw;
+  .plot-models > div:first-child { text-align: center; }
+  .plot-models h2::before { margin-inline: auto; }
+  .plot-models p { margin-inline: auto; max-width: 37em; }
+  .model-triptych {
+    display: grid;
+    grid-template-columns: repeat(3,1fr);
+    gap: 4cqw 4.8cqw;
+  }
+  .model-key { grid-column: 1/-1; }
+  .model-key span + span::before { border-top-style: dashed; }
+  .model-view {
+    --model: #6068df;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    font-size: clamp(14px, 1.68cqw, 16px);
+    color: var(--ink);
+  }
+  .model-view:nth-child(3) { --model: #179690; }
+  .model-view:last-child { --model: #a76319; }
+  [data-theme='dark'] .model-view { --model: #acb7ff; }
+  [data-theme='dark'] .model-view:nth-child(3) { --model: #64dbd6; }
+  [data-theme='dark'] .model-view:last-child { --model: #f5ba72; }
+  .model-view svg { width: 100%; overflow: visible; }
+  .model-view strong {
+    font-weight: 550;
+    margin: 1.12em 0 .34em;
+    font-size: clamp(17px, 2.1cqw, 21px);
+    letter-spacing: -.03em;
+  }
+  .model-view > span { color: var(--ink-muted); text-wrap: balance; }
+  .model-future {
+    clip-path: inset(0 -6px 0 0) fill-box;
+    animation: future-draw 1.16s .46s ease-in-out both;
+  }
+  .model-view:nth-child(3) .model-future { animation-delay: .66s; }
+  .model-view:nth-child(4) .model-future { animation-delay: .86s; }
+  .plot-callout { stroke-dasharray: 1; animation: plot-circle .62s 2s ease-out both; }
+  @keyframes future-draw {
+    from { clip-path: inset(-10px 100% -10px 0) fill-box; }
+    to { clip-path: inset(-10px -6px -10px 0) fill-box; }
+  }
+  @keyframes plot-circle { from { stroke-dashoffset: 1; } }
+
+  .plot-lens { display: flex; justify-content: space-between; align-items: center; }
+  .plot-fault {
+    display: block;
+    position: relative;
+    width: 74%;
+    box-shadow: 0 .95cqw 2.4cqw -.7cqw #19181036, 0 1px 2px #0001;
+    border-radius: 1.25cqw;
+    overflow: hidden;
+  }
+  .plot-fault img { width: 100%; }
+  .plot-flag-marker { animation: signal-pulse .38s .38s backwards; }
+  .plot-detail {
+    display: block;
+    position: absolute;
+    width: 26%;
+    right: 0;
+    top: 8%;
+    animation: plot-magnify .75s .85s cubic-bezier(.22,.75,.3,1) backwards;
+  }
+  @keyframes plot-magnify {
+    from { opacity: 0; transform: translate(-68%, 9%) scale(.48); }
+  }
+  .plot-glass {
+    display: block;
+    position: relative;
+    overflow: hidden;
+    aspect-ratio: 1;
     border-radius: 50%;
-    background: #305572;
-    box-shadow: inset 0 0 0 0.12cqw #192434;
+    border: clamp(4px, .67cqw, 7px) solid #fff;
+    box-shadow: 0 1.35cqw 3.7cqw -.85cqw #372f2b45, 0 0 0 1px #0a0a0a10;
+    background: white;
+  }
+  .plot-glass img { width: 1160%; left: -946%; top: -252%; }
+  .plot-detail > span:last-child {
+    display: block;
+    margin-top: .95em;
+    font-size: clamp(15px, 2.25cqw, 22px);
+    color: var(--ink);
+    letter-spacing: -.025em;
+    font-weight: 500;
   }
 
-  .plot-laptop::after {
-    top: 99%;
-    left: -8%;
-    width: 116%;
-    height: 1.6cqw;
-    border-radius: 0.2cqw 0.2cqw 6% 6% / 0.3cqw 0.3cqw 85% 85%;
-    background:
-      radial-gradient(ellipse 53% 100% at 50% 0, #668195, #b2c6d0 92%, transparent 98%) center top / 18% 45% no-repeat,
-      linear-gradient(transparent 38%, #172f48a8 98%),
-      linear-gradient(90deg, #849cae, #f3ffff 3%, #9bb3c3 8%, #d3e5f2 86%, #faffff 98%, #698399);
-    box-shadow: 0 1.4cqw 2cqw #031226ad;
+  .plot-flow svg { width: 100%; overflow: visible; }
+  .plot-flow svg:last-child { display: none; }
+  .plot-flow circle { animation: plot-stream 1.25s ease-in-out backwards; }
+  @keyframes plot-stream { from { offset-distance: 0%; } }
+  .plot-handoff { margin-top: clamp(52px, 9cqw, 96px); }
+  .plot-views { aspect-ratio: 1.59; }
+  .plot-views button {
+    position: absolute;
+    display: block;
+    border-radius: 1.4cqw;
+    background: white;
+    box-shadow: 0 1.25cqw 3cqw -.84cqw #19181040, 0 1px 2px #0001;
+    transition: transform .32s ease-out;
   }
-
-  @container (width < 560px) {
-    .plot-cover {
-      grid-template-columns: 1fr;
-      gap: 8cqw;
-      padding: 9cqw 5cqw 13cqw;
-      text-align: center;
-      background:
-        radial-gradient(ellipse 75% 54% at 78% 73%, #106261, transparent 96%),
-        radial-gradient(ellipse 70% 50% at 24% 88%, #15417a, transparent 90%),
-        #091625;
-    }
-    .plot-pitch > svg {
-      width: 13cqw;
-      margin: 0 auto 3cqw;
-    }
-    .plot-pitch p {
-      font-size: 9.2cqw;
-    }
-    .plot-pitch button {
-      margin-top: 5cqw;
-    }
-    .plot-laptop {
-      width: 84%;
-      margin: 0 0 0 5.5%;
-      transform: perspective(150cqw) rotateY(-7deg) rotateX(3deg) rotateZ(-3deg);
-      padding: 2.1cqw 1.4cqw 2.5cqw;
-      border-radius: 2.2cqw 2.2cqw 0 0;
-    }
-    .plot-laptop::before {
-      top: 0.65cqw;
-      width: 0.8cqw;
-      height: 0.8cqw;
-    }
-    .plot-laptop::after {
-      height: 2.5cqw;
-    }
+  .plot-views button:is(:hover,:focus-visible) { z-index: 2; transform: translateY(-.7cqw); }
+  .plot-views img { display: block; width: 100%; height: auto; border-radius: inherit; }
+  .plot-editor { left: 0; top: 0; width: 80%; }
+  .plot-run { right: 0; bottom: 0; width: 52%; }
+  .plot-views button span {
+    display: block; position: absolute;
+    top: -1em; left: 1.7cqw;
+    font-weight: 600;
+    font-size: clamp(12px,1.5cqw,15px);
+    line-height: 1.2;
+    padding: .4em .9em;
+    border-radius: 1em;
+    color: #fff; background: #292d38;
   }
+  .plot-views .plot-run span { background: #146963; }
+}
 
-  @media (min-width: 530px) and (max-height: 540px) {
-    .plot-cover {
-      grid-template-columns: 49% 51%;
-      min-height: clamp(140px, 100dvh - 188px, 320px);
-      text-align: left;
-      gap: 0;
-      padding: 1cqw 3cqw 1cqw 6cqw;
-    }
-    .plot-pitch > svg {
-      display: none;
-    }
-    .plot-pitch p {
-      font-size: min(4.5cqw, 8.6dvh);
-    }
-    .plot-pitch button {
-      margin-top: 2.8dvh;
-    }
-    .plot-laptop {
-      width: min(80%, 59dvh);
-      margin: auto;
-      transform: perspective(105cqw) rotateY(-9deg) rotateX(4deg) rotateZ(-2deg);
-    }
+@layer app {
+  @container (width < 610px) {
+    .plot-key { font-size: clamp(10px, 2.75cqw, 13.5px); gap: 3.5cqw; }
+    .plot-key span { gap: 1.5cqw; }
+    .plot-key span::before { width: 1em; }
+    .plot-lines { margin-top: 24px; aspect-ratio: 460/352; }
+    .plot-lines img { width: 252.174%; left: -144.565%; }
+    .plot-lines svg { width: 230.435%; max-width: none; left: -130.435%; }
+    .plot-lines svg text { font-size: 17px; }
+    .plot-lines .signal-north text { transform: translateX(13px); }
+    .plot-mobile-label { display: block; margin-top: 12px; font-size: 13px; color: var(--ink-muted); }
+    .plot-models > div:first-child { text-align: left; }
+    .plot-models h2::before, .plot-models p { margin-inline: 0; }
+    .model-triptych { display: flex; flex-direction: column; gap: 8cqw; }
+    .model-view { display: grid; text-align: left; grid-template-columns: 57% 38%; gap: 5% 5%; }
+    .model-view svg { grid-row: 1 / 3; }
+    .model-view strong { margin: 0; align-self: end; font-size: clamp(15px, 4.35cqw, 19px); }
+    .model-view > span { align-self: start; font-size: clamp(12.5px, 3.75cqw, 16px); }
+    .plot-fault { width: 100%; border-radius: 2.6cqw; }
+    .plot-lens { margin-bottom: 17cqw; }
+    .plot-detail { width: 35%; top: 50%; left: 35%; }
+    .plot-detail > span:last-child { margin-top: .45em; }
+    @keyframes plot-magnify-phone { from { opacity: 0; transform: translate(94%,-50%) scale(.5); } }
+    .plot-detail { animation-name: plot-magnify-phone; }
+    .plot-flow svg:first-child { display: none; }
+    .plot-flow svg:last-child { display: block; }
+    .plot-views { display: flex; flex-direction: column; gap: 38px; aspect-ratio: auto; margin-top: 46px; }
+    .plot-views button { position: relative; width: 100%; border-radius: 2.5cqw; }
+    .plot-views button span { left: 3cqw; }
   }
 }

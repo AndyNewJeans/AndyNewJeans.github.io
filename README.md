@@ -42,7 +42,7 @@ pnpm test:e2e
 | Layout, hit areas or dock placement | `src/engine/layout.ts` calculates each charm's size, home and travel bounds from the viewport. |
 | Pickup, friction or swing | `src/engine/gestures.ts` handles the grip and drag threshold. `suspension.ts` controls the seal, ring and face. `src/styles/charms.css` draws the lift and tilt. |
 | Room slides, focus or input | `src/features/world/useRoomTransition.ts` coordinates navigation and focus. `useBasinInput.ts` handles pointer capture, keyboard activation and previews. |
-| Case studies or toolkit | `src/features/rooms/` groups each page with its behavior. The project rail and shared screenshot viewer live under `case-study/`. Daybook uses `operations/` and Plotline uses `plotline/` for bilingual copy and images. |
+| Case studies or toolkit | `src/features/rooms/` groups each page with its behavior. The rail and shared viewer live under `case-study/`. Daybook (`operations/`) and Plotline (`plotline/`) each supply a cover and story. In `tour.ts`, `chapters` orders the rail and `screens` orders the gallery. A story opens a screenshot by ID. |
 | Rain, text or glass | `src/graphics/pane/` contains droplet physics in `water.ts`, text layout in `basinTextTexture.ts` and the GLSL programs in `shaders/`. |
 | Theme, language, history, clock or clipboard | `src/platform/` owns browser integrations. `src/adapters/liquid-glass/` wraps the glass controls. |
 

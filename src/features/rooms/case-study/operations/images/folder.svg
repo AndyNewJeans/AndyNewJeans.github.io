@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 270 232" fill="none">
+  <defs>
+    <linearGradient id="cover" x1="0" y1="0" x2=".08" y2="1">
+      <stop stop-color="#ffe291"/><stop offset="1" stop-color="#efb44c"/>
+    </linearGradient>
+    <pattern id="cells" width="37" height="15" patternUnits="userSpaceOnUse">
+      <path d="M0 15V0h37" stroke="#bad3c1" stroke-width="1.2"/>
+    </pattern>
+  </defs>
+  <g transform="rotate(4 135 116)">
+    <path fill="#daa34b" d="M11 55q0-12 12-12h65q9 0 15 7l9 7h135q12 0 12 12v136H11Z"/>
+    <g transform="translate(37 32) rotate(-10 87 95)">
+      <rect width="174" height="171" rx="2" fill="#fcfff9" stroke="#bba678" />
+      <path fill="url(#cells)" d="M0 16h174v154H0z"/>
+      <path fill="#177961" d="M0 0h174v20H0z"/>
+    </g>
+    <g transform="translate(94 26) rotate(10 65 78)">
+      <rect width="133" height="165" fill="#fffcf1" stroke="#dcd4b5"/>
+      <path d="M9 13h50M9 26h83" stroke="#1c423b" stroke-width="4"/>
+      <path d="M9 35h114M9 49h114M9 63h114" stroke="#b5b1a2" stroke-dasharray="2 2"/>
+      <path d="M102 14h17" stroke="#c85d37" stroke-width="4"/>
+    </g>
+    <path d="M10 85Q8 72 22 72h226q13 0 12 13l-6 115q-1 13-14 13H31q-14 0-15-13Z" fill="url(#cover)" stroke="#f7ce7e"/>
+    <path d="M12 82q1-8 10-8h226q9 0 10 8" stroke="#ffedc1"/>
+    <rect x="32" y="94" width="99" height="25" rx="2" fill="#fffae9"/>
+    <text x="82" y="111" text-anchor="middle" font-family="monospace" font-weight="bold" font-size="13.4" fill="#65522f">Reports.zip</text>
+  </g>
+</svg>

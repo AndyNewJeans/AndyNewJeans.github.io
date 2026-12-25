@@ -1,36 +1,60 @@
-import { TourButton } from '../tour/TourButton'
-import type { CoverProps } from '../tour/types'
+import type { ReactNode } from 'react'
 import entry from './images/entry.webp'
+import offline from './images/offline.webp'
+import review from './images/review.webp'
 import './daybook.css'
 
-export function DaybookCover({ lang, onOpen }: CoverProps) {
-  const zh = lang === 'zh'
+export function Paper() {
   return (
-    <div className="daybook-cover">
-      <div className="daybook-pitch">
-        <p>
-          {zh ? '多出的' : 'Where did the extra'}{' '}
-          <strong>{zh ? '280 港元' : 'HK$280'}</strong>{' '}
-          {zh ? '从哪儿来？' : 'come from?'}
-        </p>
-        <TourButton lang={lang} onOpen={onOpen} />
-      </div>
-      <div className="daybook-desk" aria-hidden="true">
-        <div className="daybook-phone">
-          <img src={entry} width="1620" height="1215" alt="" />
+    <span className="day-paper">
+      <img alt="" src={review} width="1980" height="1269" draggable={false} />
+    </span>
+  )
+}
+
+type Still = 'keypad' | 'receipt' | 'offline' | 'submit'
+
+export function Phone({ still, children }: { readonly still: Still; readonly children?: ReactNode }) {
+  return (
+    <span className="day-phone" data-still={still}>
+      <span className="day-display">
+        <span className="day-status">
+          <span>9:41</span>
+          <svg viewBox="0 0 64 14" fill="currentColor">
+            <path d="M0 9h3v4H0zm4.5-2h3v6h-3zM9 4h3v9H9zm4.5-3h3v12h-3z"/>
+            {still !== 'offline' && <path d="M20 4q9-8 18 0l-2.2 2.3q-7-5.9-13.6 0zM23.5 7.5q5.5-5 11 0l-2.2 2.2q-3.3-2.5-6.6 0zM27 11q2-2.2 4 0l-2 2.6Z"/>}
+            <rect x="41" y="2" width="20" height="10" rx="2.5" stroke="currentColor" fill="none"/>
+            <rect x="43" y="4" width="15" height="6" rx="1.1"/>
+            <path d="M63 5q2 2 0 4"/>
+          </svg>
+        </span>
+        <span className="day-screen">
+          <img alt="" src={still === 'offline' || still === 'submit' ? offline : entry}
+               loading={still === 'keypad' ? 'eager' : 'lazy'} width="1620" height="1215" draggable={false} />
+          {children}
+        </span>
+        <span className="day-home" />
+      </span>
+    </span>
+  )
+}
+
+export function DaybookCover() {
+  return (
+    <div className="daybook-cover" aria-hidden="true">
+      <div className="day-camera">
+        <div className="day-stack">
+          <Paper />
+          <svg className="day-pen" viewBox="0 0 118 44" fill="none">
+            <path d="M92 6C77 0 16 6 6 22S43 43 77 38C123 32 124 10 87 9c-13-1-34 1-38 2"
+              stroke="#e14f1a" strokeWidth="2.9" strokeLinecap="round" pathLength="1" />
+          </svg>
         </div>
-        <div className="daybook-slip">
-          <div>
-            <strong>Willow Kitchen</strong>
-            <small>18 SEP 2026 · VISA</small>
-            <p>{zh ? '日报' : 'Report'} <b>4,620</b></p>
-            <p>{zh ? '结算' : 'Settled'} <b>4,900</b></p>
-            <p>{zh ? '差额' : 'Diff.'} <b>+280</b></p>
-            <svg viewBox="0 0 132 54" fill="none" stroke="currentColor" strokeLinecap="round" strokeWidth="4">
-              <path d="M99 7C67-3 3 9 3 29c0 25 103 29 124 3C144 11 76 0 40 11" />
-            </svg>
-          </div>
-        </div>
+        <Phone still="keypad">
+          <span className="day-amount on-row" />
+          <span className="day-amount on-pad" />
+          <span className="day-tap" />
+        </Phone>
       </div>
     </div>
   )

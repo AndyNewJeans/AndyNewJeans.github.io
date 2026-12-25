@@ -52,7 +52,9 @@ function connectRail({ scroller, rail, fill, runner, sections, select, resize }:
     paint(computeScrollProgress(top, cache.maxScroll, cache.stops))
     if (performance.now() < pinnedUntil) return
     pinnedUntil = 0
-    const nearest = top >= cache.maxScroll - 24 ? sections.length - 1 : Math.round(progress)
+    const nearest = top >= cache.maxScroll - 24
+      ? sections.length - 1
+      : sections[0]?.id === 'overview' ? Math.round(progress) : Math.floor(progress + .12)
     const section = sections[nearest]
     if (section) select(section.id)
   }

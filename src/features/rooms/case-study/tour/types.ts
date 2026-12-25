@@ -13,13 +13,22 @@ export interface TourScreen extends CaseSectionSpec {
 
 export interface CoverProps {
   readonly lang: Lang
-  readonly screens: ProductTour['screens']
-  readonly onOpen: () => void
+}
+
+export interface StoryProps {
+  readonly lang: Lang
+  readonly open: (id: TourScreen['id']) => void
 }
 
 export interface ProductTour {
   readonly icon: string
   readonly screens: readonly [TourScreen, ...TourScreen[]]
-  readonly closingTitle: BilingualText
+  readonly chapters: readonly CaseSectionSpec[]
+  readonly intro: {
+    readonly platform: BilingualText
+    readonly problem: BilingualText
+    readonly solution: BilingualText
+  }
+  readonly Story: ComponentType<StoryProps>
   readonly Cover: ComponentType<CoverProps>
 }

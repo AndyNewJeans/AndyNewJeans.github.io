@@ -74,7 +74,7 @@ function computeSectionStops(
   const denom = Math.max(1, sections.length - 1)
 
   const stops = sections.map((sec, idx) => {
-    if (idx === 0) return 0
+    if (idx === 0 && sec.id === 'overview') return 0
     const el = scroller.querySelector<HTMLElement>(`[data-sec="${sec.id}"]`)
     if (!el) return (idx / denom) * maxScroll
     const rawTop =

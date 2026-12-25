@@ -164,14 +164,11 @@ export const ROOM_REGISTRY: RoomRegistry = {
       portrait: [0.75, 0.65],
     },
     content: {
-      tagline: {
-        en: 'Restaurant staff record daily sales on a phone. Accountants check them against payment records.',
-        zh: '餐厅员工用手机填日报，会计在电脑上核对收款记录。',
-      },
+      tagline: { en: 'Daily sales reports for restaurants', zh: '餐厅营业日报与对账' },
       role: { en: 'Full-stack developer', zh: '全栈开发' },
       thesis: {
-        en: 'I built a Next.js PWA that saves drafts on the device. Each save carries a revision number so a stale draft can’t silently overwrite a newer one. On the backend, scheduled Playwright jobs collect payment records. FastAPI builds a second version of the report so accounting can compare it with the original.',
-        zh: '我用 Next.js 开发了这款 PWA，把草稿保存在设备上。每次保存都带上版本号，避免旧草稿直接覆盖新内容。后端定时运行 Playwright 收集收款记录，FastAPI 据此生成核实版日报，方便会计与原件对照。',
+        en: 'I designed two views for the same report. At the till, most of the work is entering numbers. At the desk, it’s checking where they came from. The screenshots use sample data.',
+        zh: '同一份日报，我做了两个视图。收银台需要快速录入数字，会计则要核对每笔数字的来源。以下截图均使用模拟数据。',
       },
       stack: ['Next.js', 'TypeScript', 'Python', 'FastAPI', 'MongoDB', 'MinIO', 'Playwright'],
     },
@@ -191,14 +188,11 @@ export const ROOM_REGISTRY: RoomRegistry = {
       portrait: [0.5, 0.85],
     },
     content: {
-      tagline: {
-        en: 'A local workspace for building engineers to forecast power demand and investigate unusual readings.',
-        zh: '为楼宇工程师打造的本地时序分析工具，用来预测用电需求、排查传感器异常。',
-      },
+      tagline: { en: 'Forecasting power demand in buildings', zh: '楼宇用电预测与设备异常分析' },
       role: { en: 'Full-stack developer', zh: '全栈开发' },
       thesis: {
-        en: 'I built two views of the same project. In Creator, I can test each step before sharing an analysis. In User, an engineer can run it on a new dataset. Both views use types generated from FastAPI, which streams progress back as local workers run the models.',
-        zh: '我为同一个项目做了两个视图。在 Creator 里，我可以逐步验证分析流程，再把它分享出去。工程师在 User 里换一份数据就能重跑。两个视图共用由 FastAPI 生成的接口类型，本地任务运行时，后端会实时推送进度。',
+        en: 'I built Plotline to explore sensor data and run models locally. For this example I simulated three weeks of hourly readings from three air handling units on a campus.',
+        zh: '我做了 Plotline，让工程师在本地查看传感器数据、运行模型。这次用校园里三台空调机组，模拟了连续三周的每小时读数。',
       },
       stack: ['React', 'TypeScript', 'Python', 'FastAPI', 'SQLite'],
     },

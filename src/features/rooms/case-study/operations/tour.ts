@@ -1,4 +1,5 @@
 import type { ProductTour } from '../tour/types'
+import { DaybookStory } from './DaybookStory'
 import { DaybookCover } from './DaybookCover'
 import icon from './images/icon.svg'
 import reconciliation from './images/reconciliation.webp'
@@ -10,7 +11,25 @@ import history from './images/history.webp'
 export const daybook = {
   icon,
   Cover: DaybookCover,
-  closingTitle: { en: 'How the two versions stay separate', zh: '为什么保留两份日报' },
+  Story: DaybookStory,
+  chapters: [
+    { id: 'entry', label: { en: 'Entry', zh: '填报' } },
+    { id: 'offline', label: { en: 'Offline', zh: '离线' } },
+    { id: 'review', label: { en: 'Review', zh: '审核' } },
+    { id: 'export', label: { en: 'Export', zh: '导出' } },
+    { id: 'details', label: { en: 'Notes', zh: '回顾' } },
+  ],
+  intro: {
+    platform: { en: 'Mobile & desktop web', zh: '手机及桌面网页' },
+    problem: {
+      en: 'Restaurants sign off on daily sales before the final card totals arrive.',
+      zh: '餐厅打烊时要交营业日报，但刷卡结算记录还没到。',
+    },
+    solution: {
+      en: 'Keep the approved report and show only what changed after settlement.',
+      zh: '保留当晚签过字的日报，让会计一眼看出哪些数字变了。',
+    },
+  },
   screens: [
     {
       id: 'overview',
@@ -19,10 +38,10 @@ export const daybook = {
       width: 1635,
       height: 1266,
       detail: [1260, 495],
-      title: { en: 'The extra HK$280 was in Visa payments', zh: '多出的 280 港元来自 Visa 收款' },
+      title: { en: 'Filter for differences', zh: '只看差异' },
       description: {
-        en: 'Willow Kitchen reported HK$4,620 in Visa payments. The card settlement showed HK$4,900. Filtering for differences narrows the report to two rows, Visa and total sales. All figures and documents in this tour are synthetic.',
-        zh: 'Willow Kitchen 填报的 Visa 收款是 4,620 港元，结算记录却是 4,900 港元。选择「只看差异」，整张日报只剩 Visa 和当天营业额两行。导览中的数据和单据均为模拟资料。',
+        en: 'Visa rises from HK$4,620 to HK$4,900 in this sample. The filter shows just the two rows affected by the HK$280 adjustment.',
+        zh: '示例中 Visa 收款从 4,620 港元变成了 4,900 港元。「只看差异」列出这 280 港元影响的两行。',
       },
       alt: {
         en: 'Approved and verified sales side by side, with Visa rising by HK$280 and total sales increasing from HK$24,960 to HK$25,240.',
@@ -36,10 +55,10 @@ export const daybook = {
       width: 1620,
       height: 1215,
       detail: [458, 420],
-      title: { en: 'Closing time at Willow Kitchen', zh: 'Willow Kitchen 打烊了' },
+      title: { en: 'Sales and receipts on one phone', zh: '手机录入与单据' },
       description: {
-        en: 'Mina enters HK$4,620 for Visa on her phone. She also attaches a HK$268 receipt for rice and vegetables to the kitchen expense, so the reviewer can check it later.',
-        zh: 'Mina 在手机上填入 Visa 收款 4,620 港元，把购买米和蔬菜的 268 港元收据附在厨房支出里，方便会计核对。',
+        en: 'The keypad shows the selected field and amount. The attachment viewer opens the receipt for a specific expense, shown here as HK$268 in kitchen supplies.',
+        zh: '数字键盘上方显示当前栏位和金额。点击支出的附件即可核对收据，示例中是一笔 268 港元的厨房用品支出。',
       },
       alt: {
         en: 'Mobile keypad with Visa selected and the receipt attached to the kitchen expense.',
@@ -53,10 +72,10 @@ export const daybook = {
       width: 1620,
       height: 1215,
       detail: [1120, 335],
-      title: { en: 'The Wi-Fi drops before the last entry', zh: '最后一笔还没填，网络断了' },
+      title: { en: 'A draft that works offline', zh: '离线草稿与自动同步' },
       description: {
-        en: 'Mina records a HK$4,832 bank deposit in the open tab. The phone saves her draft locally. When the connection returns, the queued edit syncs and she checks the totals before submitting.',
-        zh: 'Mina 在已打开的页面里继续填写银行存款 4,832 港元，手机会在本地保存草稿。恢复联网后，改动自动同步，她核对合计后再送审。',
+        en: 'The phone keeps edits to an open report locally, including the HK$4,832 deposit in this sample. Once the draft syncs, staff can check the totals and submit.',
+        zh: '断网时，手机会在本地保存已打开的日报，包括示例中 4,832 港元的银行存款。恢复联网并同步后即可核对合计、送审。',
       },
       alt: {
         en: 'Offline notice beside the final submission check showing HK$24,960 in sales and HK$1,500 left in the till.',
@@ -70,10 +89,10 @@ export const daybook = {
       width: 1980,
       height: 1269,
       detail: [1650, 413],
-      title: { en: 'The paper report agrees', zh: '填报数字和纸质原件一致' },
+      title: { en: 'Check the paper report side by side', zh: '对照纸质原件审核' },
       description: {
-        en: 'At the desk, Ellis checks the figures against the closing sheet. Both show HK$4,620 for Visa. Approval preserves that figure so the team can see what changed when the settlement arrived.',
-        zh: 'Ellis 在电脑上对照纸质日报，确认两边的 Visa 收款都是 4,620 港元。审批后这笔数字会保留下来，结算记录到齐时就能看出差异。',
+        en: 'The original is visible alongside the payment breakdown. Both show HK$4,620 for Visa. Approval keeps a snapshot of the submitted figures.',
+        zh: '原件照片和收款明细并排显示。示例中两边的 Visa 收款都是 4,620 港元，审批后系统会保留这份日报。',
       },
       alt: {
         en: 'A desktop approval checklist with the original closing sheet visible alongside the payment breakdown.',
@@ -87,14 +106,14 @@ export const daybook = {
       width: 1785,
       height: 1056,
       detail: [1276, 490],
-      title: { en: 'Two branches are ready to export', zh: '两家分店的日报可以导出了' },
+      title: { en: 'Export both versions together', zh: '合并导出两版日报' },
       description: {
-        en: 'Ellis selects Willow and Harbour while Maple awaits approval. The ZIP includes both versions of each report in one workbook, with each closing sheet and receipt attached just once.',
-        zh: 'Maple 还在等审批，Ellis 先选中 Willow 和 Harbour。压缩包里的一份工作簿收录了两家分店各自的两个版本，每张日报原件和收据只需保存一份。',
+        en: 'Reports from two verified branches go into one workbook. The ZIP contains the approved and verified figures plus one copy of each attachment.',
+        zh: '两家分店的日报合并到同一份工作簿中。压缩包保留两种版本的数字，每张原件和收据只附一份。',
       },
       alt: {
-        en: 'Report history with two verified branches selected for export, both versions chosen and Maple still pending.',
-        zh: '报表记录中选中了两家已核实的分店和「两个版本」，Maple 仍待审批。',
+        en: 'Report history with two verified branches selected and a pending branch left unchecked.',
+        zh: '报表记录中选中了两家已核实的分店，待审批的分店未选中。',
       },
     },
   ],

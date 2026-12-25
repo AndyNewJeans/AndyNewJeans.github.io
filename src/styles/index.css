@@ -16,6 +16,7 @@
 @import './rooms/case-study.css';
 @import './responsive.css';
 @import './rooms/case-showcase.css';
-@import 'tailwindcss/utilities.css' layer(utilities);
+@import 'tailwindcss/utilities.css' layer(utilities) source(none);
+@source '../**/*.tsx';
 
 @custom-variant dark (&:where([data-theme=dark], [data-theme=dark] *));

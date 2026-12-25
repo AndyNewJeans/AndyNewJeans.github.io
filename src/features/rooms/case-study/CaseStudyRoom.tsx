@@ -41,12 +41,12 @@ export function CaseStudyRoom({
 }: CaseStudyRoomProps) {
   useScrollReveal(scrollerRef, { active, settled })
 
-  const sections = project.id === 'agents' ? CASE_SECTIONS : tours[project.id].screens
+  const sections = project.id === 'agents' ? CASE_SECTIONS : tours[project.id].chapters
   const nextRoomId = getNextRoomId(project.id)
 
   return (
     <div
-      className={`case-layout side-${project.side}`}
+      className={`case-layout side-${project.side}${project.id === 'agents' ? '' : ' product-case'}`}
       style={{ '--project-accent': project.accentHex } as CSSProperties}
     >
       <CaseStudyRail

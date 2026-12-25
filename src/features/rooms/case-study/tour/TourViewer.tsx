@@ -90,7 +90,9 @@ export function TourViewer({ name, screens, initialIndex, lang, onDismiss }: Vie
           ])
         }}
       >
-        <img src={screen.src} width={screen.width} height={screen.height} alt={t(screen.alt, lang)} />
+        <span className="tour-photo" data-screen={screen.id}>
+          <img src={screen.src} width={screen.width} height={screen.height} alt={t(screen.alt, lang)} />
+        </span>
       </button>
       <div className="tour-notes">
         <div aria-live="polite" aria-atomic="true">

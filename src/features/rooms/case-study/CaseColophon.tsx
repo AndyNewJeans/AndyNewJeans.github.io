@@ -3,11 +3,12 @@ import { CASE_COPY, t, type BilingualText, type Lang } from '@/domain'
 
 export interface CaseColophonProps {
   readonly role: BilingualText
+  readonly platform?: BilingualText
   readonly stack: readonly string[]
   readonly lang: Lang
 }
 
-export function CaseColophon({ role, stack, lang }: CaseColophonProps) {
+export function CaseColophon({ role, stack, lang, platform }: CaseColophonProps) {
   return (
     <dl
       className="case-meta"
@@ -33,6 +34,21 @@ export function CaseColophon({ role, stack, lang }: CaseColophonProps) {
         </dt>
         <dd>{t(role, lang)}</dd>
       </div>
+
+      {platform && (
+        <div>
+          <dt>
+            <span className="meta-dt-icon" aria-hidden="true">
+              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.45" strokeLinecap="round">
+                <rect x="1" y="2" width="14" height="9.5" rx="1.5" />
+                <path d="M8 12v2m-3 0h6"/>
+              </svg>
+            </span>
+            {lang === 'zh' ? '平台' : 'Platform'}
+          </dt>
+          <dd>{t(platform, lang)}</dd>
+        </div>
+      )}
 
       <div>
         <dt>
