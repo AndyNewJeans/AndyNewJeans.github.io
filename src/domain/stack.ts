@@ -9,6 +9,7 @@ export const STACK_CATEGORIES: readonly StackCategory[] = [
       'JavaScript',
       'React',
       'Next.js (App Router)',
+      'Vue.js',
       'Tailwind CSS',
       'Accessible UI',
       'PWA',

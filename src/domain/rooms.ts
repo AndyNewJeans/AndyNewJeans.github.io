@@ -51,8 +51,8 @@ export const ROOM_REGISTRY: RoomRegistry = {
     side: 'top',
     label: { en: 'About', zh: '关于' },
     previewSub: {
-      en: 'Hong Kong (UTC+8) · Remote Full-Stack',
-      zh: '香港 (UTC+8) · 远程全栈开发',
+      en: 'Hong Kong (UTC+8) · Full-Stack Developer',
+      zh: '香港 (UTC+8) · 全栈开发',
     },
     accentHex: '#35536B',
     anchors: {

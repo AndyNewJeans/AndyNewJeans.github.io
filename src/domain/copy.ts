@@ -154,7 +154,7 @@ export const ABOUT_CONTENT: AboutContent = {
   eyebrow: { en: 'About', zh: '关于' },
   headline: { en: 'Andy', zh: 'Andy' },
   role: {
-    en: 'Remote Junior Full-Stack Developer',
+    en: 'Full-Stack Developer',
     zh: '全栈开发工程师',
   },
   bio: [
@@ -199,12 +199,12 @@ export const ABOUT_COPY = {
     zh: 'UTC+8',
   },
   availabilityLabel: {
-    en: 'Open to remote roles',
-    zh: '开放全远程机会',
+    en: 'Open to full-stack roles',
+    zh: '开放全栈机会',
   },
   availabilityValue: {
-    en: 'Junior Full-Stack · TypeScript / React / Node / Python / AI',
-    zh: '初级全栈 · TypeScript / React / Node / Python / AI',
+    en: 'Full-Stack · TypeScript / React / Next.js / Vue / Python / AI',
+    zh: '全栈 · TypeScript / React / Next.js / Vue / Python / AI',
   },
 } as const satisfies Record<string, BilingualText>
 
