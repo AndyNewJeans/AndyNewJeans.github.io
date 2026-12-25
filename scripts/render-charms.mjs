@@ -11,9 +11,10 @@ try {
   const page = await browser.newPage()
   const icons = await readdir(new URL('./charms/', import.meta.url))
   const ids = icons.filter(name => name.endsWith('.svg')).map(name => name.slice(0, -4))
-  await Promise.all([...ids, 'plotline'].map(async id => {
-    const file = id === 'plotline'
-      ? '../src/features/rooms/case-study/plotline/images/icon.svg'
+  const productIds = ['operations', 'plotline']
+  await Promise.all([...ids, ...productIds].map(async id => {
+    const file = productIds.includes(id)
+      ? '../src/features/rooms/case-study/' + id + '/images/icon.svg'
       : './charms/' + id + '.svg'
     const svg = await readFile(new URL(file, import.meta.url), 'utf8')
     const data = await page.evaluate(castCharm, svg)

@@ -520,7 +520,7 @@ test('CSS layer cascade keeps app styles above Tailwind Preflight even after liq
     .evaluate((el) => parseFloat(getComputedStyle(el).fontSize))
   expect(heroFontPx).toBeGreaterThanOrEqual(48)
 
-  await openRoomViaToy(page, 'operations')
+  await openRoomViaToy(page, 'agents')
   const metrics = await page.evaluate(() => {
     const active = document.querySelector('.room.active')
     const card = active?.querySelector<HTMLElement>('.studio-card')

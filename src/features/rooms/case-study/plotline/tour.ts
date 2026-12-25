@@ -1,22 +1,14 @@
-import type { BilingualText, CaseSectionSpec } from '@/domain'
+import type { ProductTour, TourScreen } from '../tour/types'
+import { ForecastCover } from './ForecastCover'
+import icon from './images/icon.svg'
 import forecast from './images/forecast.webp'
 import explore from './images/explore.webp'
 import builder from './images/builder.webp'
 import comparison from './images/comparison.webp'
 import anomalies from './images/anomalies.webp'
 
-interface TourScreen extends CaseSectionSpec {
-  readonly src: string
-  readonly width: number
-  readonly height: number
-  readonly detail: readonly [number, number] // Pixel to center when zooming from the toolbar.
-  readonly title: BilingualText
-  readonly description: BilingualText
-  readonly alt: BilingualText
-}
-
 // The opening forecast is also the first image in the full-size tour.
-export const screens = [
+const screens = [
   {
     id: 'overview',
     label: { en: 'Overview', zh: '概览' },
@@ -103,3 +95,10 @@ export const screens = [
     },
   },
 ] as const satisfies readonly TourScreen[]
+
+export const plotline = {
+  icon,
+  screens,
+  Cover: ForecastCover,
+  closingTitle: { en: 'One workflow, two views', zh: '一套流程，两个视图' },
+} satisfies ProductTour

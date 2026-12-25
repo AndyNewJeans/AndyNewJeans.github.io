@@ -62,6 +62,10 @@ export type CaseSectionId =
   | 'builder'
   | 'models'
   | 'alerts'
+  | 'entry'
+  | 'offline'
+  | 'review'
+  | 'export'
 
 export interface CaseSectionSpec {
   readonly id: CaseSectionId

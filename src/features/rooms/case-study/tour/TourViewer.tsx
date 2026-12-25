@@ -1,14 +1,16 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import { t, type Lang } from '@/domain'
-import { screens } from './tour'
+import type { ProductTour } from './types'
 
 interface ViewerProps {
+  readonly name: string
+  readonly screens: ProductTour['screens']
   readonly initialIndex: number
   readonly lang: Lang
   readonly onDismiss: () => void
 }
 
-export function TourViewer({ initialIndex, lang, onDismiss }: ViewerProps) {
+export function TourViewer({ name, screens, initialIndex, lang, onDismiss }: ViewerProps) {
   const dialog = useRef<HTMLDialogElement>(null)
   const canvas = useRef<HTMLButtonElement>(null)
   const [index, setIndex] = useState(initialIndex)
@@ -37,9 +39,9 @@ export function TourViewer({ initialIndex, lang, onDismiss }: ViewerProps) {
   return (
     <dialog
       ref={dialog}
-      className="plot-viewer"
+      className="tour-viewer"
       closedby="any"
-      aria-label={zh ? 'Plotline 产品导览' : 'Plotline product tour'}
+      aria-label={name + (zh ? ' 产品导览' : ' product tour')}
       onClose={event => {
         if (!event.currentTarget.open) onDismiss()
       }}
@@ -52,8 +54,8 @@ export function TourViewer({ initialIndex, lang, onDismiss }: ViewerProps) {
         }
       }}
     >
-      <div className="plot-toolbar">
-        <strong>Plotline</strong>
+      <div className="tour-toolbar">
+        <strong>{name}</strong>
         <span>{index + 1} / {screens.length}</span>
         <button
           type="button"
@@ -74,7 +76,7 @@ export function TourViewer({ initialIndex, lang, onDismiss }: ViewerProps) {
       <button
         ref={canvas}
         type="button"
-        className="plot-canvas"
+        className="tour-canvas"
         aria-pressed={!!zoom}
         onClick={event => {
           if (zoom || !event.detail || !(event.target instanceof HTMLImageElement)) {
@@ -90,7 +92,7 @@ export function TourViewer({ initialIndex, lang, onDismiss }: ViewerProps) {
       >
         <img src={screen.src} width={screen.width} height={screen.height} alt={t(screen.alt, lang)} />
       </button>
-      <div className="plot-notes">
+      <div className="tour-notes">
         <div aria-live="polite" aria-atomic="true">
           <h2>{t(screen.title, lang)}</h2>
           <p>{t(screen.description, lang)}</p>

@@ -83,7 +83,7 @@ describe('domain room registry & invariants', () => {
   it.each(PROJECT_ROOM_IDS)('has both translations and the appropriate sections for %s', id => {
     const project: ProjectRoomDef = getRoom(id)
     expect(project.kind).toBe('project')
-    if (project.id !== 'plotline') {
+    if (project.id === 'agents') {
       expect(project.content.built.length).toBeGreaterThan(0)
       expect(project.content.craft.length).toBeGreaterThan(0)
     }
@@ -92,8 +92,8 @@ describe('domain room registry & invariants', () => {
       expect(t(project.content.tagline, lang).trim().length).toBeGreaterThan(0)
       expect(t(project.content.thesis, lang).trim().length).toBeGreaterThan(0)
       expect(t(project.content.role, lang).trim().length).toBeGreaterThan(0)
-      if (project.id === 'plotline') {
-        expect(t(project.label, lang)).toBe('Plotline')
+      if (project.id !== 'agents') {
+        expect(t(project.label, lang)).toBe(project.id === 'plotline' ? 'Plotline' : 'Daybook')
         continue
       }
       expect(t(project.content.titleLead, lang).trim().length).toBeGreaterThan(0)

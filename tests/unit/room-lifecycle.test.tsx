@@ -260,7 +260,7 @@ describe('Case study rail', () => {
   it('does not multiply listeners or ResizeObservers across repeated enter/exit cycles and observes content wrappers', () => {
     vi.stubGlobal('ResizeObserver', FakeResizeObserver)
     const windowListeners = trackEventListeners(window)
-    const project = getRoom('operations')
+    const project = getRoom('agents')
 
     let scrollerListeners: ReturnType<typeof trackEventListeners> | null = null
     let scrollerNode: HTMLDivElement | null = null
@@ -746,8 +746,8 @@ describe('RoomShell typed content dispatch & lifecycle semantics (C1 + C2)', () 
           />,
         )
         expect(screen.getByText(t(projectDef.content.tagline, lang))).toBeTruthy()
-        if (projectDef.id === 'plotline') {
-          expect(screen.getByRole('heading', { name: 'Plotline', level: 1 })).toBeTruthy()
+        if (projectDef.id !== 'agents') {
+          expect(screen.getByRole('heading', { name: t(projectDef.label, lang), level: 1 })).toBeTruthy()
           expect(screen.getByText(t(projectDef.content.thesis, lang))).toBeTruthy()
         } else {
           expect(screen.getByText(t(projectDef.content.problem, lang))).toBeTruthy()

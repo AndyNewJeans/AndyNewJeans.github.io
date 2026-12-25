@@ -43,7 +43,7 @@ export interface StackRoomDef extends RoomDefBase<'stack', 'stack', 'bottom'> {
 
 export type ProjectRoomDef<Id extends ProjectRoomId = ProjectRoomId> = {
   [K in Id]: RoomDefBase<K, 'project', 'left' | 'right'> & {
-    readonly content: K extends 'plotline' ? ProjectSummary : ProjectContent
+    readonly content: K extends 'agents' ? ProjectContent : ProjectSummary
   }
 }[Id]
 
@@ -153,84 +153,27 @@ export const ROOM_REGISTRY: RoomRegistry = {
     id: 'operations',
     kind: 'project',
     side: 'left',
-    label: { en: 'Operations', zh: '运营对账' },
+    label: { en: 'Daybook', zh: 'Daybook' },
     previewSub: {
-      en: 'File daily reports offline and reconcile the figures back at the desk.',
-      zh: '离线填写日报，联网后交给后台核对。',
+      en: 'Record restaurant sales offline and check them against card payments.',
+      zh: '离线记录餐厅营业额，联网后核对收款数据。',
     },
-    accentHex: '#2D6A58',
+    accentHex: '#0C7665',
     anchors: {
       wide: [0.5, 0.75],
       portrait: [0.75, 0.65],
     },
     content: {
-      titleLead: { en: 'Operations &', zh: '运营与' },
-      titleAccent: { en: 'Accounting PWA', zh: '对账 PWA' },
       tagline: {
-        en: 'Staff record the day’s figures on a phone. Admins reconcile them on a larger screen.',
-        zh: '员工用手机记录当天的数据，管理员在大屏幕上完成对账。',
+        en: 'Restaurant staff record daily sales on a phone. Accountants check them against payment records.',
+        zh: '餐厅员工用手机填日报，会计在电脑上核对收款记录。',
       },
+      role: { en: 'Full-stack developer', zh: '全栈开发' },
       thesis: {
-        en: 'I built a Next.js progressive web app for phones, tablets and desktops. A Python FastAPI backend handles reports, reconciliation and scheduled jobs.',
-        zh: '我用 Next.js 开发了适配手机、平板和电脑的渐进式网页应用，用 Python FastAPI 处理日报、对账和定时任务。',
+        en: 'I built a Next.js PWA that saves drafts on the device. Each save carries a revision number so a stale draft can’t silently overwrite a newer one. On the backend, scheduled Playwright jobs collect payment records. FastAPI builds a second version of the report so accounting can compare it with the original.',
+        zh: '我用 Next.js 开发了这款 PWA，把草稿保存在设备上。每次保存都带上版本号，避免旧草稿直接覆盖新内容。后端定时运行 Playwright 收集收款记录，FastAPI 据此生成核实版日报，方便会计与原件对照。',
       },
-      role: { en: 'Full-Stack', zh: '全栈开发' },
-      problem: {
-        en: 'Staff need to finish a daily report even when the connection drops. Admins need the same figures for reconciliation.',
-        zh: '即使网络中断，员工也得完成日报。管理员随后还要用同一份数据对账。',
-      },
-      solution: {
-        en: 'Staff can save a report offline and submit it once they reconnect. Admins can then compare the totals.',
-        zh: '员工可以离线保存日报，恢复网络后再提交。管理员随后就能核对各项合计。',
-      },
-      built: [
-        {
-          lead: { en: 'Offline reporting', zh: '离线填报' },
-          rest: {
-            en: 'I used Serwist and Workbox to keep the reporting interface available offline.',
-            zh: '我用 Serwist 和 Workbox 让员工在断网时也能打开填报界面。',
-          },
-        },
-        {
-          lead: { en: 'Admin review', zh: '后台核对' },
-          rest: {
-            en: 'The reconciliation view brings daily figures together so admins can spot differences.',
-            zh: '对账页面汇总每日数据，方便管理员找出差额。',
-          },
-        },
-        {
-          lead: { en: 'Automation', zh: '自动化' },
-          rest: {
-            en: 'I used Playwright to automate browser tasks and scheduled recurring work on the backend.',
-            zh: '我用 Playwright 自动执行浏览器操作，在后端安排周期性任务。',
-          },
-        },
-      ],
-      craft: [
-        {
-          lead: { en: 'Records and files', zh: '记录与文件' },
-          rest: {
-            en: 'MongoDB stores report data. MinIO stores the associated files.',
-            zh: 'MongoDB 保存日报数据，MinIO 存放相关文件。',
-          },
-        },
-        {
-          lead: { en: 'Workflow tests', zh: '流程测试' },
-          rest: {
-            en: 'I used Vitest for individual checks and Playwright for end-to-end tests of the reporting flow.',
-            zh: '我用 Vitest 做单元测试，用 Playwright 对填报流程做端到端测试。',
-          },
-        },
-      ],
-      stack: [
-        'Next.js',
-        'Serwist / Workbox',
-        'Python (FastAPI)',
-        'MongoDB',
-        'MinIO',
-        'Vitest',
-        'Playwright',
-      ],
+      stack: ['Next.js', 'TypeScript', 'Python', 'FastAPI', 'MongoDB', 'MinIO', 'Playwright'],
     },
   },
   plotline: {

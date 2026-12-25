@@ -1,23 +1,55 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Locator } from '@playwright/test'
 
-test('operations saves offline, syncs and reconciles the same report in Chinese on mobile', async ({ page }) => {
-  await page.setViewportSize({ width: 320, height: 660 })
+async function expectScreenshotToFit(viewer: Locator) {
+  await expect.poll(() => viewer.getByRole('img').evaluate(img => {
+    if (!(img instanceof HTMLImageElement) || !img.complete || img.naturalWidth < 1000) return false
+    const { width, height } = img.getBoundingClientRect()
+    return width > 0 && Math.abs(width * img.naturalHeight / img.naturalWidth - height) < 1
+  })).toBe(true)
+  await expect(viewer.getByRole('button', { name: 'Next screenshot' })).toBeInViewport({ ratio: 1 })
+}
+
+test('Daybook follows the branch report through a desktop export in both languages', async ({ page }) => {
+  const requests: string[] = []
+  page.on('request', request => {
+    if (/\/(reconciliation|entry|offline|review|history)[.-].*webp/.test(request.url())) requests.push(request.url())
+  })
+  await page.goto('/')
+  await expect(page.locator('.toy-operations .glass-block-lens')).toBeVisible()
+  expect(requests).toEqual([])
   await page.goto('/#operations')
-  const report = page.getByRole('complementary', { name: 'Sample daily report' })
-  await expect(report).toContainText('Offline draft')
-  await expect(report).toContainText('1,280')
-  await report.getByRole('button', { name: 'Save offline' }).click()
-  await expect(report).toContainText('Saved on device')
-  await report.getByRole('button', { name: 'Reconnect & sync' }).click()
-  await expect(report).toContainText('Ledger total')
+  await expect(page.getByRole('heading', { name: 'Daybook', level: 1 })).toBeFocused()
+  const open = page.getByRole('button', { name: 'Product tour' })
+  await open.click()
+  const viewer = page.getByRole('dialog', { name: 'Daybook product tour' })
+  for (const text of ['HK$4,900', 'HK$268', 'HK$4,832', 'paper report', 'ZIP']) {
+    await expect(viewer).toContainText(text)
+    await expectScreenshotToFit(viewer)
+    await page.keyboard.press('ArrowRight')
+  }
+  await expect(viewer).toContainText('HK$280')
+  await page.setViewportSize({ width: 320, height: 568 })
+  await expectScreenshotToFit(viewer)
+  await page.keyboard.press('Escape')
+  await expect(open).toBeFocused()
+
+  await page.setViewportSize({ width: 320, height: 660 })
+  await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.getByRole('radio', { name: '中' }).click()
-  const translated = page.getByRole('complementary', { name: '日报示例' })
-  await translated.getByRole('button', { name: '核对账目' }).click()
-  await expect(translated).toContainText('已对账')
-  await expect(translated).toContainText('差额0')
-  await translated.getByRole('button', { name: '重新演示' }).click()
-  await expect(translated).toContainText('离线草稿')
-  await expect(translated).not.toContainText('账本合计')
+  const rail = page.getByRole('navigation', { name: '章节导航' })
+  await rail.getByRole('button', { name: '审核' }).click()
+  const review = page.getByRole('button', { name: '放大查看审核' })
+  await expect(review).toBeInViewport()
+  await review.click()
+  const translated = page.getByRole('dialog', { name: 'Daybook 产品导览' })
+  await expect(translated).toContainText('4,620 港元')
+  await translated.getByRole('button', { name: '放大截图' }).click()
+  expect(await translated.locator('.tour-canvas').evaluate(el => el.scrollLeft > 0)).toBe(true)
+  await translated.getByRole('button', { name: '下一张' }).click()
+  await expect(translated).toContainText('两家分店')
+  await translated.getByRole('button', { name: '关闭导览' }).click()
+  await expect(review).toBeFocused()
+  await expect(page).toHaveURL(/#operations$/)
 })
 
 test('Plotline opens the five real screens, zooms and returns focus without leaving the project', async ({ page }) => {
@@ -45,9 +77,7 @@ test('Plotline opens the five real screens, zooms and returns focus without leav
     await page.keyboard.press('ArrowRight')
     await expect(viewer.getByRole('heading')).toHaveText(title)
     await expect(zoom).toHaveAttribute('aria-pressed', 'false')
-    await expect.poll(() => viewer.getByRole('img').evaluate(
-      img => img instanceof HTMLImageElement && img.complete && img.naturalWidth > 1000,
-    )).toBe(true)
+    await expectScreenshotToFit(viewer)
   }
   await page.keyboard.press('ArrowLeft')
   await expect(viewer).toContainText('The north unit stayed hot')
@@ -73,7 +103,7 @@ test('Plotline chapters open the matching screenshot in Chinese on a small scree
   await viewer.getByRole('button', { name: '下一张' }).click()
   await expect(viewer).toContainText('北区机组持续过热')
   await viewer.getByRole('button', { name: '放大截图' }).click()
-  const frame = viewer.locator('.plot-canvas')
+  const frame = viewer.locator('.tour-canvas')
   // The flags are near the right edge. The toolbar zoom should reveal them immediately.
   expect(await frame.evaluate(el => el.scrollLeft > 0 && el.scrollWidth > el.clientWidth)).toBe(true)
   await viewer.getByRole('button', { name: '关闭导览' }).click()
@@ -104,7 +134,7 @@ test('Plotline keeps the cover and chapter links clear of chrome in landscape', 
   const header = await page.locator('.chrome-bar').boundingBox()
   expect(top!.y).toBeGreaterThanOrEqual(header!.y + header!.height)
   await page.getByRole('button', { name: 'Product tour' }).click()
-  await expect(page.getByRole('button', { name: 'Next screenshot' })).toBeInViewport({ ratio: 1 })
+  await expectScreenshotToFit(page.getByRole('dialog'))
   await page.goBack()
   await expect(page.locator('.studio-app')).toHaveAttribute('data-room', 'home')
   await expect(page.getByRole('dialog')).toHaveCount(0)
@@ -114,7 +144,7 @@ test('bookmarked projects open their updated rooms and preserve the language', a
   await page.emulateMedia({ reducedMotion: 'reduce' })
   for (const [old, current, title] of [
     ['ai-rag', 'agents', 'AI Agent Workspace'],
-    ['order-flow', 'operations', 'Operations & Accounting PWA'],
+    ['order-flow', 'operations', 'Daybook'],
   ] as const) {
     await page.goto('/?lang=en#' + old)
     await expect(page).toHaveURL(new RegExp('lang=en#' + current + '$'))

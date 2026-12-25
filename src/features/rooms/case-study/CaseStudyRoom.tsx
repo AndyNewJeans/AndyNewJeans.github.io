@@ -14,11 +14,13 @@ import { useScrollReveal } from './useScrollReveal'
 import { CaseColophon } from './CaseColophon'
 import { CaseNextPlate } from './CaseNextPlate'
 import { CaseStudyRail } from './rail/CaseStudyRail'
-import { PlotlineStory } from './plotline/PlotlineStory'
-import { screens } from './plotline/tour'
+import { ProductStory } from './tour/ProductStory'
+import { daybook } from './operations/tour'
+import { plotline } from './plotline/tour'
 import { RoomHeading } from '../RoomHeading'
 
-const ProjectShowcase = lazy(() => import('./ProjectShowcase'))
+const AgentDemo = lazy(() => import('./AgentDemo'))
+const tours = { operations: daybook, plotline }
 
 export interface CaseStudyRoomProps {
   readonly project: ProjectRoomDef
@@ -39,7 +41,7 @@ export function CaseStudyRoom({
 }: CaseStudyRoomProps) {
   useScrollReveal(scrollerRef, { active, settled })
 
-  const sections = project.id === 'plotline' ? screens : CASE_SECTIONS
+  const sections = project.id === 'agents' ? CASE_SECTIONS : tours[project.id].screens
   const nextRoomId = getNextRoomId(project.id)
 
   return (
@@ -56,10 +58,10 @@ export function CaseStudyRoom({
       />
 
       <article className="case-story">
-        {project.id === 'plotline' ? (
-          <PlotlineStory project={project} active={active} lang={lang} />
-        ) : (
+        {project.id === 'agents' ? (
           <DemoStory project={project} active={active} lang={lang} />
+        ) : (
+          <ProductStory project={project} tour={tours[project.id]} active={active} lang={lang} />
         )}
 
         <CaseNextPlate nextRoomId={nextRoomId} lang={lang} onSelectRoom={onSelectRoom} />
@@ -69,7 +71,7 @@ export function CaseStudyRoom({
 }
 
 function DemoStory({ project, active, lang }: {
-  readonly project: ProjectRoomDef<'agents' | 'operations'>
+  readonly project: ProjectRoomDef<'agents'>
   readonly active: boolean
   readonly lang: Lang
 }) {
@@ -79,7 +81,7 @@ function DemoStory({ project, active, lang }: {
       <div className="case-head" data-sec="overview">
         <div className="project-frame">
           <Suspense fallback={<RoomIcon id={project.id} className="demo-loading" />}>
-            <ProjectShowcase project={project.id} lang={lang} />
+            <AgentDemo lang={lang} />
           </Suspense>
         </div>
         <div

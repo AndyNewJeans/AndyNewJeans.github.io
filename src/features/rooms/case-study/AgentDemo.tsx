@@ -31,7 +31,7 @@ const examples = {
   },
 } as const
 
-export function AgentDemo({ lang }: { readonly lang: Lang }) {
+export default function AgentDemo({ lang }: { readonly lang: Lang }) {
   const [step, setStep] = useState(0)
   const copy = examples[lang]
   const [stage, message, artifact] = copy.stages[step]!
