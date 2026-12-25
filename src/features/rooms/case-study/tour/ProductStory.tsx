@@ -1,20 +1,20 @@
 import { useEffect, useRef, useState } from 'react'
-import { t, type Lang, type ProjectRoomDef } from '@/domain'
+import { CASE_COPY, t, type Lang, type ProjectRoomDef } from '@/domain'
 import { RoomHeading } from '../../RoomHeading'
 import { CaseColophon } from '../CaseColophon'
-import { TourViewer } from './TourViewer'
+import { TourViewer, type TourSelection } from './TourViewer'
 import type { ProductTour, StoryProps } from './types'
 import './tour.css'
 import './story.css'
 
 interface ProjectProps {
-  readonly project: ProjectRoomDef<'operations' | 'plotline'>
+  readonly project: ProjectRoomDef
   readonly tour: ProductTour
   readonly active: boolean
   readonly lang: Lang
 }
 
-function Film({ tour, active, lang, open }: Pick<ProjectProps, 'tour' | 'active'> & StoryProps) {
+function Film({ tour, active, lang, screenButton }: Pick<ProjectProps, 'tour' | 'active'> & StoryProps) {
   const [paused, setPaused] = useState(false)
   const [inView, setInView] = useState(true)
   const frame = useRef<HTMLDivElement>(null)
@@ -32,8 +32,7 @@ function Film({ tour, active, lang, open }: Pick<ProjectProps, 'tour' | 'active'
     <div className="story-film" ref={frame} data-running={active && !paused && inView}>
       <div className="film-screen">
         <Cover lang={lang} />
-        <button className="film-open" type="button" aria-haspopup="dialog"
-          onClick={() => open('overview')}
+        <button className="film-open" {...screenButton('overview')}
           aria-label={lang === 'zh' ? '产品导览' : 'Product tour'}
         />
         <button className="film-control" type="button" aria-label={paused ? play : pause}
@@ -50,13 +49,17 @@ function Film({ tour, active, lang, open }: Pick<ProjectProps, 'tour' | 'active'
 export function ProductStory({ project, tour, active, lang }: ProjectProps) {
   const { screens, icon, Story, intro } = tour
   const name = t(project.label, lang)
-  const [selected, setSelected] = useState<number | null>(null)
+  const [selected, setSelected] = useState<TourSelection | null>(null)
   if (!active && selected !== null) setSelected(null)
   const { content } = project
-  const open: StoryProps['open'] = id => {
-    const index = screens.findIndex(screen => screen.id === id)
-    if (index >= 0) setSelected(index)
-  }
+  const screenButton: StoryProps['screenButton'] = (id, view = 'fit') => ({
+    type: 'button',
+    'aria-haspopup': 'dialog',
+    onClick(event) {
+      const index = screens.findIndex(screen => screen.id === id)
+      if (index >= 0) setSelected({ index, zoomed: view === 'detail', trigger: event.currentTarget })
+    },
+  })
 
   return (
     <>
@@ -68,7 +71,7 @@ export function ProductStory({ project, tour, active, lang }: ProjectProps) {
             <p className="case-sub">{t(content.tagline, lang)}</p>
           </div>
         </div>
-        <Film tour={tour} active={active && selected === null} lang={lang} open={open} />
+        <Film tour={tour} active={active && selected === null} lang={lang} screenButton={screenButton} />
         <CaseColophon role={content.role} stack={content.stack} platform={intro.platform} lang={lang} />
         <div className="case-ps story-brief" data-rise="">
           <section className="studio-card">
@@ -76,7 +79,7 @@ export function ProductStory({ project, tour, active, lang }: ProjectProps) {
               <svg viewBox="0 0 24 24" aria-hidden="true">
                 <circle cx="10" cy="10" r="7.2"/><path d="m16 16 5 5M10 6.5V11M10 13.5v.1"/>
               </svg>
-              {lang === 'zh' ? '问题' : 'Problem'}
+              {t(CASE_COPY.problemHeading, lang)}
             </h2>
             <p className="card-big">{t(intro.problem, lang)}</p>
           </section>
@@ -85,7 +88,7 @@ export function ProductStory({ project, tour, active, lang }: ProjectProps) {
               <svg viewBox="0 0 24 24" aria-hidden="true">
                 <path d="M9 17c0-2-4-3.6-4-8a7 7 0 0 1 14 0c0 4.4-4 6-4 8ZM9 20h6M11 22h2M9.4 9.4 12 12l3-3M12 12v5"/>
               </svg>
-              {lang === 'zh' ? '做法' : 'Solution'}
+              {t(CASE_COPY.solutionHeading, lang)}
             </h2>
             <p className="card-big">{t(intro.solution, lang)}</p>
           </section>
@@ -93,10 +96,11 @@ export function ProductStory({ project, tour, active, lang }: ProjectProps) {
         <p className="story-prose story-context" data-rise="">{t(content.thesis, lang)}</p>
       </div>
 
-      <Story lang={lang} open={open} />
+      <Story lang={lang} screenButton={screenButton} />
 
       {selected !== null && (
-        <TourViewer name={name} screens={screens} initialIndex={selected} lang={lang} onDismiss={() => setSelected(null)} />
+        <TourViewer name={name} screens={screens} selection={selected}
+          lang={lang} onDismiss={() => setSelected(null)} />
       )}
     </>
   )

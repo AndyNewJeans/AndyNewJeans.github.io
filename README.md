@@ -38,19 +38,31 @@ pnpm test:e2e
 
 | Change | Start here |
 | --- | --- |
-| Room order, labels, copy or charm positions | `src/domain/rooms.ts` defines the registry. The same order drives keyboard focus and dock slots. Shared text lives in `copy.ts` and toolkit items in `stack.ts`. |
+| Room order, labels, copy or charm positions | `src/domain/roomIds.ts` sets keyboard order, dock slots, next-project links and which charms to render. `rooms.ts` defines room metadata and positions. Shared text lives in `copy.ts` and toolkit items in `stack.ts`. |
 | Layout, hit areas or dock placement | `src/engine/layout.ts` calculates each charm's size, home and travel bounds from the viewport. |
 | Pickup, friction or swing | `src/engine/gestures.ts` handles the grip and drag threshold. `suspension.ts` controls the seal, ring and face. `src/styles/charms.css` draws the lift and tilt. |
 | Room slides, focus or input | `src/features/world/useRoomTransition.ts` coordinates navigation and focus. `useBasinInput.ts` handles pointer capture, keyboard activation and previews. |
-| Case studies or toolkit | `src/features/rooms/` groups each page with its behavior. The rail and shared viewer live under `case-study/`. Daybook (`operations/`) and Plotline (`plotline/`) each supply a cover and story. In `tour.ts`, `chapters` orders the rail and `screens` orders the gallery. A story opens a screenshot by ID. |
+| Case studies | `src/features/rooms/case-study/tours.ts` pairs each project's content with its cover and story. The rail and screenshot viewer live in `rail/` and `tour/`. |
+| Dialogs and gestures | `src/features/rooms/useRoomDialog.ts` owns dismissal and focus for the toolkit and all project tours. `stack/useToolkit.ts` handles previews. `case-study/tour/useTourCanvas.ts` handles swipes, zoom and panning. |
 | Rain, text or glass | `src/graphics/pane/` contains droplet physics in `water.ts`, text layout in `basinTextTexture.ts` and the GLSL programs in `shaders/`. |
 | Theme, language, history, clock or clipboard | `src/platform/` owns browser integrations. `src/adapters/liquid-glass/` wraps the glass controls. |
 
-Daybook and Plotline reuse each tour’s `images/icon.svg` for their pendants. Edit the other pendant SVGs in `scripts/charms/`. Run `pnpm render:charms` with Playwright Chromium installed. The basin, dock and room previews share the resulting WebP files in `public/charms/` through `RoomIcon`.
+All three projects reuse their tour’s `images/icon.svg` for their pendants. Edit the other pendant SVGs in `scripts/charms/`. Run `pnpm render:charms` with Playwright Chromium installed. The basin, dock and room previews share the resulting WebP files in `public/charms/` through `RoomIcon`.
+
+### Updating a project
+
+Start in `src/features/rooms/case-study/`. Footnote lives in `agents/`, Daybook in `operations/` and Plotline in `plotline/`.
+
+1. Put a public-safe capture in the project's `images/` folder. Set its source and original dimensions once in `tour.ts`. The cover, article and lightbox reuse those values.
+2. Add the capture to `screens` with a unique ID, bilingual captions and alt text. `detail` is the zoom target in original image pixels. The first screen is always `overview`.
+3. Spread `screenButton('overview')` on a story button to open that screen. Use `screenButton('overview', 'detail')` for a close-up. Each story accepts only IDs from its own project.
+4. Keep `chapters` in article order and match each ID to its section's `data-sec`. The gallery order is independent. Run `pnpm check` and `pnpm test:e2e` to verify links, focus, layout and gestures.
 
 ## How the page runs
 
-`App` connects routing and preferences to the controls, stage and notifications. `WorldStage` keeps one anchor per room. `RoomShell` mounts the contents on first visit and retains them across slides. Only the active room owns focus and scroll listeners. The first visit loads the room fonts. Language and copy controls work while their glass layers load.
+`App` connects routing and preferences to the controls, stage and notifications. `WorldStage` keeps one anchor per room. `RoomShell` mounts the contents on first visit and retains them across slides. Only the active room owns focus and scroll listeners. Language and copy controls work while their glass layers load.
+
+Both fonts and their licenses live in `public/fonts/`. The basin preloads Plus Jakarta Sans. The browser fetches [JetBrains Mono](https://fontsource.org/fonts/jetbrains-mono) when About first displays the contact addresses. The Latin regular file comes from `@fontsource/jetbrains-mono` 5.3.1.
 
 `useWorld` creates one simulation, DOM binding and scheduler for each mounted stage. A frame starts at the earliest phase that needs work.
 
@@ -59,6 +71,8 @@ Daybook and Plotline reuse each tour’s `images/icon.svg` for their pendants. E
 3. **WebGL** consumes the same cup contacts, converting to shader coordinates at upload. `PaneRenderer` manages context loss and presentation, `PaneMotion` advances animation and `PanePass` draws the layers. The canopy and its blur textures refresh at 20 Hz, on resize or when lighting changes.
 
 A rain-only frame skips physics and DOM work. The scheduler sleeps once all phases settle and pauses while the document is hidden. For GPU allocations, register resources immediately with `createResources` so partial setup and normal disposal release them in reverse order.
+
+The production build trims indentation and standalone line comments from pane shaders while preserving source line numbers. Use `//!` for credits that must stay in the bundle.
 
 ### Import boundaries
 

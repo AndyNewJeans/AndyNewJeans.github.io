@@ -1,17 +1,21 @@
-import type { ProductTour } from '../tour/types'
-import { DaybookStory } from './DaybookStory'
-import { DaybookCover } from './DaybookCover'
-import icon from './images/icon.svg'
+import type { StoryProps, TourData } from '../tour/types'
+import icon from './images/icon.svg?no-inline'
 import reconciliation from './images/reconciliation.webp'
 import entry from './images/entry.webp'
 import offline from './images/offline.webp'
 import review from './images/review.webp'
 import history from './images/history.webp'
 
+export const daybookImages = {
+  reconciliation: { src: reconciliation, width: 1635, height: 1266 },
+  entry: { src: entry, width: 1620, height: 1215 },
+  offline: { src: offline, width: 1620, height: 1215 },
+  review: { src: review, width: 1980, height: 1269 },
+  history: { src: history, width: 1785, height: 1056 },
+} as const
+
 export const daybook = {
   icon,
-  Cover: DaybookCover,
-  Story: DaybookStory,
   chapters: [
     { id: 'entry', label: { en: 'Entry', zh: '填报' } },
     { id: 'offline', label: { en: 'Offline', zh: '离线' } },
@@ -33,10 +37,7 @@ export const daybook = {
   screens: [
     {
       id: 'overview',
-      label: { en: 'Overview', zh: '概览' },
-      src: reconciliation,
-      width: 1635,
-      height: 1266,
+      ...daybookImages.reconciliation,
       detail: [1260, 495],
       title: { en: 'Filter for differences', zh: '只看差异' },
       description: {
@@ -50,10 +51,7 @@ export const daybook = {
     },
     {
       id: 'entry',
-      label: { en: 'Entry', zh: '填报' },
-      src: entry,
-      width: 1620,
-      height: 1215,
+      ...daybookImages.entry,
       detail: [458, 420],
       title: { en: 'Sales and receipts on one phone', zh: '手机录入与单据' },
       description: {
@@ -67,10 +65,7 @@ export const daybook = {
     },
     {
       id: 'offline',
-      label: { en: 'Offline', zh: '离线' },
-      src: offline,
-      width: 1620,
-      height: 1215,
+      ...daybookImages.offline,
       detail: [1120, 335],
       title: { en: 'A draft that works offline', zh: '离线草稿与自动同步' },
       description: {
@@ -84,10 +79,7 @@ export const daybook = {
     },
     {
       id: 'review',
-      label: { en: 'Review', zh: '审核' },
-      src: review,
-      width: 1980,
-      height: 1269,
+      ...daybookImages.review,
       detail: [1650, 413],
       title: { en: 'Check the paper report side by side', zh: '对照纸质原件审核' },
       description: {
@@ -101,10 +93,7 @@ export const daybook = {
     },
     {
       id: 'export',
-      label: { en: 'Export', zh: '导出' },
-      src: history,
-      width: 1785,
-      height: 1056,
+      ...daybookImages.history,
       detail: [1276, 490],
       title: { en: 'Export both versions together', zh: '合并导出两版日报' },
       description: {
@@ -117,4 +106,6 @@ export const daybook = {
       },
     },
   ],
-} as const satisfies ProductTour
+} as const satisfies TourData
+
+export type DaybookStoryProps = StoryProps<typeof daybook>

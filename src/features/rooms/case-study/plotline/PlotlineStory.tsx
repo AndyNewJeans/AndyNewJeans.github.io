@@ -1,12 +1,8 @@
-import type { StoryProps } from '../tour/types'
+import { plotlineImages, type PlotlineStoryProps as StoryProps } from './tour'
 import { StoryNotes } from '../tour/StoryNotes'
 import { BuildingFlow } from './BuildingFlow'
-import explore from './images/explore.webp'
-import anomalies from './images/anomalies.webp'
-import builder from './images/builder.webp'
-import forecast from './images/forecast.webp'
 
-function Signals({ open, lang }: StoryProps) {
+function Signals({ screenButton, lang }: StoryProps) {
   const zh = lang === 'zh'
   return (
     <section className="story-part plot-part" data-sec="explore">
@@ -16,13 +12,13 @@ function Signals({ open, lang }: StoryProps) {
           ? '把 1,512 条读数按机组拆开，每两小时取一次平均，就能看到每天早上开机、晚上关机的节奏。蓝线先跳了一下，两天后，南区的棕线升得更高。'
           : 'I split the 1,512 readings by unit and averaged power every two hours. You can see the equipment start up every morning and slow down at night. Then the blue line jumps. Two days later, the south unit goes even higher.'}</p>
       </div>
-      <button type="button" className="plot-signals" data-rise="" aria-haspopup="dialog" onClick={() => open('explore')}
+      <button className="plot-signals" data-rise="" {...screenButton('explore')}
         aria-label={zh ? '放大三台机组的功率曲线' : 'Enlarge the power readings for all three units'}>
         <span className="plot-key">
           <span>AHU-North-01</span><span>AHU-North-02</span><span>AHU-South-01</span>
         </span>
         <span className="plot-lines">
-          <img alt="" src={explore} width="1160" height="660" loading="lazy"/>
+          <img alt="" {...plotlineImages.explore} loading="lazy"/>
           <svg viewBox="0 0 1060 352" fill="none" aria-hidden="true">
             <g className="signal-south">
               <circle cx="1018" cy="49" r="17" stroke="#ab6010" strokeWidth="2.4"/>
@@ -50,7 +46,7 @@ const models = [
   { name: 'Seasonal Naive', path: measured, en: 'Repeats the spike.', zh: '连阀门卡住的尖峰也重现了。' },
 ] as const
 
-function Comparison({ lang, open }: StoryProps) {
+function Comparison({ lang, screenButton }: StoryProps) {
   const zh = lang === 'zh'
   return (
     <section className="story-part plot-part plot-models" data-sec="models">
@@ -60,8 +56,8 @@ function Comparison({ lang, open }: StoryProps) {
           ? '南区机组的阀门卡住了。三种模型看到的都是同一天的功率，但只有 Seasonal Naive 把整条曲线原样搬到第二天，连故障也带了过去。'
           : 'A valve on the south unit got stuck. I gave three models the same readings. Seasonal Naive copies the previous day, right down to the hours the valve was stuck.'}</p>
       </div>
-      <button type="button" data-rise="" className="model-triptych" aria-haspopup="dialog"
-        onClick={() => open('models')} aria-label={zh ? '放大查看模型对比' : 'See the three models overlaid in Plotline'}>
+      <button data-rise="" className="model-triptych"
+        {...screenButton('models')} aria-label={zh ? '放大查看模型对比' : 'See the three models overlaid in Plotline'}>
         <span className="model-key">
           <span>{zh ? '9 月 21 日 · 实测' : 'Sep 21 · Recorded'}</span>
           <span>{zh ? '9 月 22 日 · 预测' : 'Sep 22 · Forecast'}</span>
@@ -85,7 +81,7 @@ function Comparison({ lang, open }: StoryProps) {
   )
 }
 
-function Temperature({ lang, open }: StoryProps) {
+function Temperature({ lang, screenButton }: StoryProps) {
   const zh = lang === 'zh'
   return (
     <section className="story-part plot-part plot-heat" data-sec="alerts">
@@ -95,17 +91,17 @@ function Temperature({ lang, open }: StoryProps) {
           ? '另一台机组的送风温度平时在 17–21°C 之间波动，这次却一直停在 25–27°C。我把异常点直接放到原始曲线上。这样，一次跳动和连续几个小时的故障就很容易分开了。'
           : 'On a different unit, the supply air usually cycles between 17 and 21°C. This time it held at 25–27°C. I put the flags on the temperature curve so you can see how long it lasted.'}</p>
       </div>
-      <button className="plot-lens" data-rise="" type="button" aria-haspopup="dialog" onClick={() => open('alerts')}
+      <button className="plot-lens" data-rise="" {...screenButton('alerts')}
         aria-label={zh ? '查看北区机组的异常温度' : 'Enlarge the north unit’s temperature readings'}>
         <span className="plot-fault">
-          <img alt="" src={anomalies} loading="lazy" width="1160" height="660"/>
+          <img alt="" {...plotlineImages.anomalies} loading="lazy"/>
           <svg viewBox="0 0 1160 660" fill="none" aria-hidden="true">
             <path className="plot-flag-marker" d="M969 257H1024V476H969Z" stroke="#c54646" strokeDasharray="7 7" strokeWidth="2.7" />
           </svg>
         </span>
         <span className="plot-detail">
           <span className="plot-glass">
-            <img alt="" src={anomalies} loading="lazy" width="1160" height="660" />
+            <img alt="" {...plotlineImages.anomalies} loading="lazy" />
           </span>
           <span>25–27°C</span>
         </span>
@@ -114,7 +110,7 @@ function Temperature({ lang, open }: StoryProps) {
   )
 }
 
-function Workflows({ lang, open }: StoryProps) {
+function Workflows({ lang, screenButton }: StoryProps) {
   const zh = lang === 'zh'
   return (
     <section className="story-part plot-part" data-sec="builder">
@@ -124,7 +120,7 @@ function Workflows({ lang, open }: StoryProps) {
           ? '日志和设备台账都有同一个字段 asset_id。我用它把两张表连起来，再按楼宇计算平均功率和最高送风温度。连线上会显示每一步的行数，这样我就能检查有没有漏掉读数。'
           : 'The log and the equipment register both have an asset ID. I join them on that field, then group by building to get average power and peak supply temperature. I put the row counts on the connections so I can check the join as I work.'}</p>
       </div>
-      <button className="plot-flow" aria-haspopup="dialog" type="button" data-rise="" onClick={() => open('builder')}
+      <button className="plot-flow" data-rise="" {...screenButton('builder')}
         aria-label={zh ? '查看流程编辑器' : 'Inspect the join in the workflow builder'}>
         <BuildingFlow lang={lang} />
         <BuildingFlow lang={lang} compact />
@@ -136,12 +132,12 @@ function Workflows({ lang, open }: StoryProps) {
           : 'I test the steps in Creator and share the workflow. In the User view an engineer can run it on a new file. Both views use types generated from FastAPI, which streams progress as the models run locally.'}</p>
       </div>
       <div className="plot-views" data-rise="">
-        <button className="plot-editor" aria-haspopup="dialog" type="button" onClick={() => open('builder')}>
-          <img alt="" src={builder} loading="lazy" width="1440" height="820" />
+        <button className="plot-editor" {...screenButton('builder')}>
+          <img alt="" {...plotlineImages.builder} loading="lazy" />
           <span>Creator</span>
         </button>
-        <button className="plot-run" aria-haspopup="dialog" type="button" onClick={() => open('overview')}>
-          <img alt="" src={forecast} loading="lazy" width="1220" height="662" />
+        <button className="plot-run" {...screenButton('overview')}>
+          <img alt="" {...plotlineImages.forecast} loading="lazy" />
           <span>User</span>
         </button>
       </div>

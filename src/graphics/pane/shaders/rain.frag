@@ -6,8 +6,8 @@ uniform float uTime;
 uniform vec4 uDraggedCup;
 out vec4 fragColor;
 
-// Layering and proportions informed by the Heartfelt rain study in Hankz's glass lesson:
-// https://shader02.hkz404.com/lessons/wired-frosted-glass/
+//! Layering and proportions informed by the Heartfelt rain study in Hankz's glass lesson:
+//! https://shader02.hkz404.com/lessons/wired-frosted-glass/
 vec3 seed(vec2 cell) {
   vec3 v = fract(cell.xyx * vec3(0.1197, 0.1213, 0.1099));
   v += dot(v, v.zxy + 31.47);

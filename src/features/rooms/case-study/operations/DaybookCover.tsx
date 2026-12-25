@@ -1,13 +1,11 @@
 import type { ReactNode } from 'react'
-import entry from './images/entry.webp'
-import offline from './images/offline.webp'
-import review from './images/review.webp'
+import { daybookImages } from './tour'
 import './daybook.css'
 
 export function Paper() {
   return (
     <span className="day-paper">
-      <img alt="" src={review} width="1980" height="1269" draggable={false} />
+      <img alt="" {...daybookImages.review} draggable={false} />
     </span>
   )
 }
@@ -29,8 +27,8 @@ export function Phone({ still, children }: { readonly still: Still; readonly chi
           </svg>
         </span>
         <span className="day-screen">
-          <img alt="" src={still === 'offline' || still === 'submit' ? offline : entry}
-               loading={still === 'keypad' ? 'eager' : 'lazy'} width="1620" height="1215" draggable={false} />
+          <img alt="" {...(still === 'offline' || still === 'submit' ? daybookImages.offline : daybookImages.entry)}
+               loading={still === 'keypad' ? 'eager' : 'lazy'} draggable={false} />
           {children}
         </span>
         <span className="day-home" />

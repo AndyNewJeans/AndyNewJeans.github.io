@@ -15,6 +15,13 @@
   src: url('/fonts/plus-jakarta-sans-latin.woff2') format('woff2');
 }
 
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-weight: 400;
+  font-display: swap;
+  src: url('/fonts/jetbrains-mono-latin.woff2') format('woff2');
+}
+
 @layer base {
   :root {
     color-scheme: light;
@@ -22,7 +29,6 @@
     /* Core Architectural Limestone Light Palette */
     --bg: #f4f2ee;
     --surface: #fcfbf9;
-    --surface-soft: #eae6de;
     --surface-pill: rgba(23, 22, 20, 0.05);
 
     --ink: #171614;
@@ -34,8 +40,6 @@
     --accent: #c24d34;
     --emerald: #2d6a58;
     --brass: #9c7838;
-    --steel: #35536b;
-    --case-accent-lighten: 0%;
 
     /* Elevation & Sculptural Ceramic Shadow Pair */
     --shadow-card: 0 16px 38px rgba(23, 22, 20, 0.055), 0 2px 6px rgba(23, 22, 20, 0.03);
@@ -92,7 +96,6 @@
     --clock-dial-shadow: drop-shadow(0 8px 16px rgba(23, 22, 20, 0.06));
 
     /* Typography Families & Bilingual Scale Tokens */
-    --font-display: 'Instrument Serif', Georgia, 'Songti SC', serif;
     --font-sans: 'Plus Jakarta Sans', 'PingFang SC', 'Noto Sans SC', -apple-system, BlinkMacSystemFont, sans-serif;
     --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
 
@@ -101,23 +104,9 @@
     --type-stage-title-tracking: -0.045em;
     --type-stage-title-measure: 14ch;
 
-    --type-display-title: clamp(38px, 4.6vw, 56px);
-    --type-display-title-weight: 400;
     --type-display-title-leading: 1.05;
 
-    --type-wordmark: clamp(32px, 3.8vw, 46px);
-    --type-wordmark-tracking: -0.035em;
-    --type-wordmark-leading: 1.06;
-
-    --type-card-big: clamp(25px, 2.35vw, 31px);
-    --type-card-big-family: var(--font-display);
-    --type-card-big-weight: 400;
-    --type-card-big-leading: 1.24;
-    --type-card-big-tracking: -0.012em;
-
     --type-next-title: clamp(24px, 2.4vw, 30px);
-    --type-next-title-family: var(--font-display);
-    --type-next-title-weight: 400;
 
     /* Semantic Motion Duration Tokens */
     --dur-fast: 180ms;
@@ -128,7 +117,6 @@
     --dur-rise-transform: 800ms;
     --dur-stagger-step: 50ms;
     --dur-stagger-cap: 200ms;
-    --dur-li-step: 60ms;
 
     accent-color: var(--accent);
   }
@@ -139,7 +127,6 @@
 
     --bg: #363940;
     --surface: #40444c;
-    --surface-soft: #2b2e34;
     --surface-pill: rgba(255, 255, 255, 0.085);
 
     --ink: #ffffff;
@@ -150,8 +137,6 @@
     --accent: #f08269;
     --emerald: #5fc2a6;
     --brass: #e2c27a;
-    --steel: #8abce2;
-    --case-accent-lighten: 32%;
 
     --shadow-card:
       0 16px 36px rgba(0, 0, 0, 0.34),
@@ -210,30 +195,14 @@
 
   /* Single Bilingual Typography Override */
   :root[lang='zh-Hans'] {
-    --font-display: 'Instrument Serif', 'Noto Serif SC', 'Songti SC', Georgia, serif;
-
     --type-stage-title: clamp(34px, 4.4vw, 50px);
     --type-stage-title-weight: 600;
     --type-stage-title-tracking: -0.015em;
     --type-stage-title-measure: 16ch;
 
-    --type-display-title: clamp(32px, 3.6vw, 44px);
-    --type-display-title-weight: 500;
     --type-display-title-leading: 1.18;
 
-    --type-wordmark: clamp(28px, 3.2vw, 40px);
-    --type-wordmark-tracking: -0.01em;
-    --type-wordmark-leading: 1.2;
-
-    --type-card-big: clamp(20px, 1.95vw, 24px);
-    --type-card-big-family: var(--font-sans);
-    --type-card-big-weight: 500;
-    --type-card-big-leading: 1.44;
-    --type-card-big-tracking: -0.005em;
-
     --type-next-title: clamp(20px, 2vw, 24px);
-    --type-next-title-family: var(--font-sans);
-    --type-next-title-weight: 600;
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -246,7 +215,6 @@
       --dur-rise-transform: 0ms;
       --dur-stagger-step: 0ms;
       --dur-stagger-cap: 0ms;
-      --dur-li-step: 0ms;
     }
   }
 }

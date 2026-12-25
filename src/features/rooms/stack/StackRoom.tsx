@@ -17,7 +17,7 @@ export interface StackRoomProps {
 }
 
 export function StackRoom({ active, lang, content }: StackRoomProps) {
-  const { activePreviewId, modalId, dialogRef, bindCard, dismiss } = useToolkit(active)
+  const { activePreviewId, modalId, bindCard, dialog } = useToolkit(active)
   const modalCategory = modalId && content.categories.find(category => category.id === modalId)
   const cards = content.categories.map((cat) => (
     <button
@@ -70,50 +70,40 @@ export function StackRoom({ active, lang, content }: StackRoomProps) {
         <div className="stack-row">{cards.slice(3)}</div>
       </div>
 
-      <dialog
-        ref={dialogRef}
-        className="stack-details"
-        aria-labelledby="tool-title"
-        closedby="any"
-        onClose={event => {
-          if (modalId && !event.currentTarget.open) dismiss()
-        }}
-      >
-        {modalCategory && (
-          <>
-            <button
-              className="stack-close"
-              type="button"
-              aria-label={t(STACK_COPY.close, lang)}
-              onClick={dismiss}
+      {modalCategory && (
+        <dialog {...dialog.props} className="stack-details" aria-labelledby="tool-title">
+          <button
+            className="stack-close dialog-action"
+            type="button"
+            aria-label={t(STACK_COPY.close, lang)}
+            onClick={dialog.close}
+          >
+            <svg
+              viewBox="0 0 20 20"
+              stroke="currentColor"
+              strokeWidth="1.8"
+              strokeLinecap="round"
+              aria-hidden="true"
             >
-              <svg
-                viewBox="0 0 20 20"
-                stroke="currentColor"
-                strokeWidth="1.8"
-                strokeLinecap="round"
-                aria-hidden="true"
-              >
-                <path d="M5 5l10 10M5 15 15 5" />
-              </svg>
-            </button>
-            <div className="stack-detail-heading" data-category={modalCategory.id}>
-              <img
-                className="tool-model"
-                src={`/toolkit/${modalCategory.id}.webp`}
-                alt=""
-                draggable={false}
-              />
-              <h2 id="tool-title">{t(modalCategory.title, lang)}</h2>
-            </div>
-            <ul className="stack-tools" role="list">
-              {modalCategory.items.map((item) => (
-                <li key={item}>{item}</li>
-              ))}
-            </ul>
-          </>
-        )}
-      </dialog>
+              <path d="M5 5l10 10M5 15 15 5" />
+            </svg>
+          </button>
+          <div className="stack-detail-heading" data-category={modalCategory.id}>
+            <img
+              className="tool-model"
+              src={`/toolkit/${modalCategory.id}.webp`}
+              alt=""
+              draggable={false}
+            />
+            <h2 id="tool-title">{t(modalCategory.title, lang)}</h2>
+          </div>
+          <ul className="stack-tools" role="list">
+            {modalCategory.items.map((item) => (
+              <li key={item}>{item}</li>
+            ))}
+          </ul>
+        </dialog>
+      )}
     </div>
   )
 }

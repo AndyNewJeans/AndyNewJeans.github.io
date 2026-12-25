@@ -15,18 +15,15 @@ function sha256CspHash(scriptContent: string): string {
   return `'sha256-${createHash('sha256').update(scriptContent, 'utf8').digest('base64')}'`
 }
 
-function buildCspPolicy(scriptHash: string, isDev: boolean, includeGoogleFonts: boolean): string {
+function buildCspPolicy(scriptHash: string, isDev: boolean): string {
   const scriptSrc = isDev ? `'self' 'unsafe-inline' ${scriptHash}` : `'self' ${scriptHash}`
-  const styles = "style-src 'self' 'unsafe-inline'"
-  const fontDirectives = includeGoogleFonts
-    ? [styles + ' https://fonts.googleapis.com', "font-src 'self' https://fonts.gstatic.com"]
-    : [styles]
   const connectSrc = isDev ? "'self' ws: wss:" : "'self'"
 
   const directives = [
     "default-src 'self'",
     `script-src ${scriptSrc}`,
-    ...fontDirectives,
+    "style-src 'self' 'unsafe-inline'",
+    "font-src 'self'",
     "img-src 'self' data: blob:",
     `connect-src ${connectSrc}`,
     "worker-src 'self' blob:",
@@ -42,10 +39,9 @@ function injectBootAndCsp(
   html: string,
   scriptContent: string,
   isDev: boolean,
-  includeGoogleFonts: boolean,
 ): string {
   const hash = sha256CspHash(scriptContent)
-  const cspMeta = `<meta http-equiv="Content-Security-Policy" content="${buildCspPolicy(hash, isDev, includeGoogleFonts)}" />`
+  const cspMeta = `<meta http-equiv="Content-Security-Policy" content="${buildCspPolicy(hash, isDev)}" />`
   const scriptTag = `<script>${scriptContent}</script>`
 
   return html
@@ -68,7 +64,7 @@ function bootScriptAndCspPlugin(): Plugin {
       outDir = config.build.outDir
     },
     transformIndexHtml(html) {
-      return injectBootAndCsp(html, indexScript, isDev, true)
+      return injectBootAndCsp(html, indexScript, isDev)
     },
     configureServer(server) {
       server.middlewares.use((req, res, next) => {
@@ -82,7 +78,7 @@ function bootScriptAndCspPlugin(): Plugin {
           return
         }
         const raw = readFileSync(sourcePath, 'utf8')
-        const html = injectBootAndCsp(raw, notFoundScript, true, false)
+        const html = injectBootAndCsp(raw, notFoundScript, true)
         res.setHeader('Content-Type', 'text/html; charset=utf-8')
         res.end(html)
       })
@@ -92,8 +88,27 @@ function bootScriptAndCspPlugin(): Plugin {
       const builtNotFound = resolve(rootDir, outDir, '404.html')
       if (!existsSync(builtNotFound)) return
       const raw = readFileSync(builtNotFound, 'utf8')
-      const html = injectBootAndCsp(raw, notFoundScript, false, false)
+      const html = injectBootAndCsp(raw, notFoundScript, false)
       writeFileSync(builtNotFound, html, 'utf8')
+    },
+  }
+}
+
+// Keep shader sources readable during development. In release builds discard
+// standalone explanations and indentation, retaining line numbers for WebGL errors.
+function compactShaderSources(): Plugin {
+  return {
+    name: 'portfolio-shader-sources',
+    apply: 'build',
+    enforce: 'pre',
+    load(id) {
+      if (!/\/graphics\/pane\/shaders\/[^/]+\.(frag|vert)\?raw$/.test(id)) return
+      const path = id.slice(0, -'?raw'.length)
+      this.addWatchFile(path)
+      const source = readFileSync(path, 'utf8')
+        .replace(/^[ \t]+/gm, '')
+        .replace(/^\/\/ .+$/gm, '')
+      return 'export default ' + JSON.stringify(source)
     },
   }
 }
@@ -114,7 +129,7 @@ function resolveManualChunk(id: string): string | undefined {
 // https://vite.dev/config/
 export default defineConfig({
   base: '/',
-  plugins: [tailwindcss(), react(), bootScriptAndCspPlugin()],
+  plugins: [tailwindcss(), react(), bootScriptAndCspPlugin(), compactShaderSources()],
   resolve: {
     alias: {
       '@': fileURLToPath(new URL('./src', import.meta.url)),

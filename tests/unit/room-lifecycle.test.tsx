@@ -2,7 +2,6 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { useRef, type RefObject } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
-  CASE_SECTIONS,
   PROJECT_ROOM_IDS,
   getRoom,
   t,
@@ -11,6 +10,7 @@ import {
   type RoomId,
 } from '@/domain'
 import { RoomShell } from '@/features/rooms'
+import type { Chapter } from '@/features/rooms/case-study/tour/types'
 import { CaseStudyRoom } from '@/features/rooms/case-study/CaseStudyRoom'
 import { CaseStudyRail } from '@/features/rooms/case-study/rail/CaseStudyRail'
 import { ROOM_EXIT_HOLD_MS } from '@/features/roomMotion'
@@ -142,6 +142,12 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
+const CASE_SECTIONS: readonly Chapter[] = [
+  { id: 'files', label: { en: 'Files', zh: '文件' } },
+  { id: 'sources', label: { en: 'Sources', zh: '出处' } },
+  { id: 'details', label: { en: 'Notes', zh: '回顾' } },
+]
+
 function RailFixture({ active = true, lang = 'en', projectId = 'agents' }: {
   active?: boolean
   lang?: Lang
@@ -158,7 +164,7 @@ function RailFixture({ active = true, lang = 'en', projectId = 'agents' }: {
         scrollerRef={scrollerRef}
       />
       <article className="case-story">
-        <div className="project-frame" />
+        <div className="story-film" />
         {CASE_SECTIONS.map(section => <div key={section.id} data-sec={section.id} />)}
       </article>
     </div>
@@ -170,15 +176,15 @@ function renderRail() {
   const scroller = screen.getByTestId('scroller')
   scroller.scrollTo = vi.fn()
   const railEl = screen.getByRole('navigation')
-  const [overviewBtn, problemBtn, detailsBtn] = screen.getAllByRole('button')
-  if (!overviewBtn || !problemBtn || !detailsBtn) throw new Error('Missing rail controls')
+  const [filesBtn, sourcesBtn, detailsBtn] = screen.getAllByRole('button')
+  if (!filesBtn || !sourcesBtn || !detailsBtn) throw new Error('Missing rail controls')
   return {
-    rerender, scroller, railEl, overviewBtn, problemBtn, detailsBtn,
+    rerender, scroller, railEl, filesBtn, sourcesBtn, detailsBtn,
     fillLine: railEl.querySelector<SVGLineElement>('.rail-fill')!,
     runner: railEl.querySelector<HTMLElement>('.rail-runner')!,
-    demoFrame: container.querySelector<HTMLElement>('.project-frame')!,
-    overviewSec: container.querySelector<HTMLElement>('[data-sec="overview"]')!,
-    problemSec: container.querySelector<HTMLElement>('[data-sec="problem"]')!,
+    coverFrame: container.querySelector<HTMLElement>('.story-film')!,
+    filesSec: container.querySelector<HTMLElement>('[data-sec="files"]')!,
+    sourcesSec: container.querySelector<HTMLElement>('[data-sec="sources"]')!,
     detailsSec: container.querySelector<HTMLElement>('[data-sec="details"]')!,
   }
 }
@@ -186,7 +192,7 @@ function renderRail() {
 describe('Case study rail', () => {
   it('lets scrolling take over a section jump after wheel, touch, pointer or scroll-key input', () => {
     const raf = createRafController()
-    const { scroller, problemBtn, overviewBtn } = renderRail()
+    const { scroller, sourcesBtn, filesBtn } = renderRail()
     Object.defineProperty(scroller, 'scrollHeight', { configurable: true, value: 1600 })
     fireEvent.resize(window)
     const scroll = () => act(() => {
@@ -203,12 +209,12 @@ describe('Case study rail', () => {
       ),
     ]
     for (const interrupt of interruptions) {
-      fireEvent.click(problemBtn)
+      fireEvent.click(sourcesBtn)
       scroll()
-      expect(problemBtn.getAttribute('aria-current')).toBe('location')
+      expect(sourcesBtn.getAttribute('aria-current')).toBe('location')
       interrupt()
       scroll()
-      expect(overviewBtn.getAttribute('aria-current')).toBe('location')
+      expect(filesBtn.getAttribute('aria-current')).toBe('location')
     }
   })
 
@@ -307,7 +313,7 @@ describe('Case study rail', () => {
       const observer = FakeResizeObserver.activeInstances()[0]!
       const rail = container.querySelector('.case-rail')!
       const story = container.querySelector('.case-story')!
-      const frame = container.querySelector('.project-frame')!
+      const frame = container.querySelector('.story-film')!
       expect(observer.observed.has(rail)).toBe(true)
       expect(observer.observed.has(scrollerNode!)).toBe(true)
       expect(observer.observed.has(story)).toBe(true)
@@ -332,8 +338,8 @@ describe('Case study rail', () => {
     let currentScrollTop = 0
     let scrollTopReads = 0
     const {
-      scroller, railEl, overviewBtn, problemBtn, detailsBtn,
-      overviewSec, problemSec, detailsSec, fillLine, runner,
+      scroller, railEl, filesBtn, sourcesBtn, detailsBtn,
+      filesSec, sourcesSec, detailsSec, fillLine, runner,
     } = renderRail()
 
     Object.defineProperty(scroller, 'clientHeight', { configurable: true, value: 600 })
@@ -355,14 +361,14 @@ describe('Case study rail', () => {
     const railRectSpy = vi
       .spyOn(railEl, 'getBoundingClientRect')
       .mockImplementation(() => makeRect(0, 120))
-    vi.spyOn(overviewBtn, 'getBoundingClientRect').mockImplementation(() => makeRect(10, 20))
-    vi.spyOn(problemBtn, 'getBoundingClientRect').mockImplementation(() => makeRect(50, 20))
+    vi.spyOn(filesBtn, 'getBoundingClientRect').mockImplementation(() => makeRect(10, 20))
+    vi.spyOn(sourcesBtn, 'getBoundingClientRect').mockImplementation(() => makeRect(50, 20))
     vi.spyOn(detailsBtn, 'getBoundingClientRect').mockImplementation(() => makeRect(90, 20))
-    vi.spyOn(overviewSec, 'getBoundingClientRect').mockImplementation(() =>
+    vi.spyOn(filesSec, 'getBoundingClientRect').mockImplementation(() =>
       makeRect(0 - currentScrollTop, 600),
     )
-    const problemRectSpy = vi
-      .spyOn(problemSec, 'getBoundingClientRect')
+    const sourcesRectSpy = vi
+      .spyOn(sourcesSec, 'getBoundingClientRect')
       .mockImplementation(() => makeRect(704 - currentScrollTop, 500))
     const detailsRectSpy = vi
       .spyOn(detailsSec, 'getBoundingClientRect')
@@ -380,13 +386,13 @@ describe('Case study rail', () => {
 
     scrollerRectSpy.mockClear()
     railRectSpy.mockClear()
-    problemRectSpy.mockClear()
+    sourcesRectSpy.mockClear()
     detailsRectSpy.mockClear()
     querySelectorSpy.mockClear()
     setAttrSpy.mockClear()
     scrollTopReads = 0
 
-    // Scroll to the midpoint of problem stop (scrollTop = 500 -> progress = 1 -> center = 60px)
+    // Scroll to the midpoint of sources stop (scrollTop = 500 -> progress = 1 -> center = 60px)
     currentScrollTop = 500
     act(() => {
       fireEvent.scroll(scroller)
@@ -396,14 +402,14 @@ describe('Case study rail', () => {
 
     expect(scrollerRectSpy).not.toHaveBeenCalled()
     expect(railRectSpy).not.toHaveBeenCalled()
-    expect(problemRectSpy).not.toHaveBeenCalled()
+    expect(sourcesRectSpy).not.toHaveBeenCalled()
     expect(detailsRectSpy).not.toHaveBeenCalled()
     expect(querySelectorSpy).not.toHaveBeenCalled()
     expect(scrollTopReads).toBe(1)
     expect(setAttrSpy).toHaveBeenCalledTimes(1)
     expect(setAttrSpy).toHaveBeenCalledWith('y2', '60.00')
     expect(runner.style.transform).toBe('translate3d(0, 60.00px, 0)')
-    expect(problemBtn.getAttribute('aria-current')).toBe('location')
+    expect(sourcesBtn.getAttribute('aria-current')).toBe('location')
 
     // Scroll near bottom (scrollTop = 990 >= maxScroll - 14 -> progress = 2 -> center = 100px)
     scrollTopReads = 0
@@ -415,7 +421,7 @@ describe('Case study rail', () => {
     })
 
     expect(scrollerRectSpy).not.toHaveBeenCalled()
-    expect(problemRectSpy).not.toHaveBeenCalled()
+    expect(sourcesRectSpy).not.toHaveBeenCalled()
     expect(detailsRectSpy).not.toHaveBeenCalled()
     expect(querySelectorSpy).not.toHaveBeenCalled()
     expect(scrollTopReads).toBe(1)
@@ -439,12 +445,12 @@ describe('Case study rail', () => {
 
     let currentScrollTop = 0
     let scrollHeight = 1600
-    let problemTop = 704 // stop = 500
+    let sourcesTop = 704 // stop = 500
     let detailsTop = 1104 // stop = 900
 
     const {
-      rerender, scroller, railEl, overviewBtn, problemBtn, detailsBtn,
-      overviewSec, problemSec, detailsSec, demoFrame, fillLine, runner,
+      rerender, scroller, railEl, filesBtn, sourcesBtn, detailsBtn,
+      filesSec, sourcesSec, detailsSec, coverFrame, fillLine, runner,
     } = renderRail()
 
     Object.defineProperty(scroller, 'clientHeight', { configurable: true, value: 600 })
@@ -462,14 +468,14 @@ describe('Case study rail', () => {
 
     vi.spyOn(scroller, 'getBoundingClientRect').mockImplementation(() => makeRect(0, 600))
     vi.spyOn(railEl, 'getBoundingClientRect').mockImplementation(() => makeRect(0, 120))
-    vi.spyOn(overviewBtn, 'getBoundingClientRect').mockImplementation(() => makeRect(10, 20))
-    vi.spyOn(problemBtn, 'getBoundingClientRect').mockImplementation(() => makeRect(50, 20))
+    vi.spyOn(filesBtn, 'getBoundingClientRect').mockImplementation(() => makeRect(10, 20))
+    vi.spyOn(sourcesBtn, 'getBoundingClientRect').mockImplementation(() => makeRect(50, 20))
     vi.spyOn(detailsBtn, 'getBoundingClientRect').mockImplementation(() => makeRect(90, 20))
-    vi.spyOn(overviewSec, 'getBoundingClientRect').mockImplementation(() =>
+    vi.spyOn(filesSec, 'getBoundingClientRect').mockImplementation(() =>
       makeRect(0 - currentScrollTop, 600),
     )
-    vi.spyOn(problemSec, 'getBoundingClientRect').mockImplementation(() =>
-      makeRect(problemTop - currentScrollTop, 500),
+    vi.spyOn(sourcesSec, 'getBoundingClientRect').mockImplementation(() =>
+      makeRect(sourcesTop - currentScrollTop, 500),
     )
     vi.spyOn(detailsSec, 'getBoundingClientRect').mockImplementation(() =>
       makeRect(detailsTop - currentScrollTop, 500),
@@ -495,39 +501,39 @@ describe('Case study rail', () => {
     })
     expect(detailsBtn.getAttribute('aria-current')).toBe('location')
 
-    // Demo expands (+500px), pushing problem down to stop=1000 and details down to stop=1400.
-    // Current scrollTop=0 is at 'overview'; ResizeObserver on .project-frame clears stale pin
+    // Cover expands (+500px), pushing sources down to stop=1000 and details down to stop=1400.
+    // Current scrollTop=0 is at 'files'; ResizeObserver on .story-film clears stale pin
     // so visible progress and activeSection stay strictly consistent.
     scrollHeight = 2200
-    problemTop = 1204
+    sourcesTop = 1204
     detailsTop = 1604
     currentScrollTop = 0
     act(() => {
-      observer.trigger([demoFrame])
+      observer.trigger([coverFrame])
     })
 
-    expect(overviewBtn.getAttribute('aria-current')).toBe('location')
+    expect(filesBtn.getAttribute('aria-current')).toBe('location')
     expect(fillLine.getAttribute('y2')).toBe('20.00')
     expect(runner.style.transform).toBe('translate3d(0, 20.00px, 0)')
 
     // Jump to 'details' again, then switch language 'en' -> 'zh' with shorter zh layout where
-    // scrollTop=600 now lands directly on 'problem' (stop = 600).
+    // scrollTop=600 now lands directly on 'sources' (stop = 600).
     fireEvent.click(detailsBtn)
     expect(detailsBtn.getAttribute('aria-current')).toBe('location')
 
     scrollHeight = 1800
-    problemTop = 804 // stop = 600
+    sourcesTop = 804 // stop = 600
     detailsTop = 1204 // stop = 1000
     currentScrollTop = 600
     rerender(<RailFixture lang="zh" />)
 
-    expect(problemBtn.getAttribute('aria-current')).toBe('location')
+    expect(sourcesBtn.getAttribute('aria-current')).toBe('location')
     expect(fillLine.getAttribute('y2')).toBe('60.00')
     expect(runner.style.transform).toBe('translate3d(0, 60.00px, 0)')
 
     // Fonts finish loading and shift layout so scrollTop=600 now lands at 'details' (stop = 600).
     scrollHeight = 1400
-    problemTop = 504 // stop = 300
+    sourcesTop = 504 // stop = 300
     detailsTop = 804 // stop = 600
     await act(async () => {
       resolveFonts()
@@ -538,16 +544,16 @@ describe('Case study rail', () => {
     expect(fillLine.getAttribute('y2')).toBe('100.00')
 
     // Switching roomId while active re-measures stops, clears stale pins, and keeps observer count at 1.
-    fireEvent.click(problemBtn)
-    expect(problemBtn.getAttribute('aria-current')).toBe('location')
+    fireEvent.click(sourcesBtn)
+    expect(sourcesBtn.getAttribute('aria-current')).toBe('location')
 
     scrollHeight = 1600
-    problemTop = 904 // stop = 700
+    sourcesTop = 904 // stop = 700
     detailsTop = 1204 // stop = 1000
     currentScrollTop = 0
     rerender(<RailFixture lang="zh" projectId="operations" />)
 
-    expect(overviewBtn.getAttribute('aria-current')).toBe('location')
+    expect(filesBtn.getAttribute('aria-current')).toBe('location')
     expect(fillLine.getAttribute('y2')).toBe('20.00')
     expect(FakeResizeObserver.activeInstances()).toHaveLength(1)
   })
@@ -559,7 +565,7 @@ describe('Case study rail', () => {
 
     let currentScrollTop = 0
     const {
-      rerender, scroller, railEl, overviewBtn, problemBtn, detailsBtn, fillLine,
+      rerender, scroller, railEl, filesBtn, sourcesBtn, detailsBtn, fillLine,
     } = renderRail()
 
     Object.defineProperty(scroller, 'clientHeight', { configurable: true, value: 600 })
@@ -573,8 +579,8 @@ describe('Case study rail', () => {
     })
     vi.spyOn(scroller, 'getBoundingClientRect').mockImplementation(() => makeRect(0, 600))
     vi.spyOn(railEl, 'getBoundingClientRect').mockImplementation(() => makeRect(0, 120))
-    vi.spyOn(overviewBtn, 'getBoundingClientRect').mockImplementation(() => makeRect(10, 20))
-    vi.spyOn(problemBtn, 'getBoundingClientRect').mockImplementation(() => makeRect(50, 20))
+    vi.spyOn(filesBtn, 'getBoundingClientRect').mockImplementation(() => makeRect(10, 20))
+    vi.spyOn(sourcesBtn, 'getBoundingClientRect').mockImplementation(() => makeRect(50, 20))
     vi.spyOn(detailsBtn, 'getBoundingClientRect').mockImplementation(() => makeRect(90, 20))
 
     act(() => {
@@ -602,7 +608,7 @@ describe('Case study rail', () => {
     act(() => {
       vi.advanceTimersByTime(1)
     })
-    expect(overviewBtn.getAttribute('aria-current')).toBe('location')
+    expect(filesBtn.getAttribute('aria-current')).toBe('location')
     expect(fillLine.getAttribute('y2')).toBe('20.00')
 
     // Re-enter, jump to 'details', exit, and re-enter BEFORE 400ms to confirm stale exit timer is cancelled.
@@ -614,14 +620,14 @@ describe('Case study rail', () => {
       vi.advanceTimersByTime(200)
     })
     rerender(<RailFixture active />)
-    fireEvent.click(problemBtn)
-    expect(problemBtn.getAttribute('aria-current')).toBe('location')
+    fireEvent.click(sourcesBtn)
+    expect(sourcesBtn.getAttribute('aria-current')).toBe('location')
 
     // Advancing past the original 400ms window must NOT clobber the active room state.
     act(() => {
       vi.advanceTimersByTime(ROOM_EXIT_HOLD_MS)
     })
-    expect(problemBtn.getAttribute('aria-current')).toBe('location')
+    expect(sourcesBtn.getAttribute('aria-current')).toBe('location')
   })
 
   it('aligns useScrollReveal exit reset timer to 400ms and clears timers on early re-entry or unmount', () => {
@@ -746,19 +752,15 @@ describe('RoomShell typed content dispatch & lifecycle semantics (C1 + C2)', () 
           />,
         )
         expect(screen.getByText(t(projectDef.content.tagline, lang))).toBeTruthy()
-        if (projectDef.id !== 'agents') {
-          expect(screen.getByRole('heading', { name: t(projectDef.label, lang), level: 1 })).toBeTruthy()
-          expect(screen.getByText(t(projectDef.content.thesis, lang))).toBeTruthy()
-        } else {
-          expect(screen.getByText(t(projectDef.content.problem, lang))).toBeTruthy()
-          expect(screen.getByText(t(projectDef.content.solution, lang))).toBeTruthy()
-        }
+        expect(screen.getByRole('heading', { name: t(projectDef.label, lang), level: 1 })).toBeTruthy()
+        expect(screen.getByText(t(projectDef.content.thesis, lang))).toBeTruthy()
+        expect(screen.getByRole('button', { name: lang === 'zh' ? '产品导览' : 'Product tour' })).toBeTruthy()
         unmountProject()
       }
     }
   })
 
-  it('resets scrollTop to 0 on entering a room and preserves project demo opened state on return', () => {
+  it('resets scrollTop to 0 on entering a room and keeps the project cover mounted on return', () => {
     const onSelectRoom = vi.fn<(room: RoomId) => void>()
     const { container, rerender } = render(
       <RoomShell
@@ -771,16 +773,16 @@ describe('RoomShell typed content dispatch & lifecycle semantics (C1 + C2)', () 
     )
 
     expect(container.querySelector('.room-scroll')).toBeNull()
-    expect(container.querySelector('.project-frame')).toBeNull()
+    expect(container.querySelector('.story-film')).toBeNull()
 
     rerender(
       <RoomShell room={getRoom('agents')} active settled lang="en" onSelectRoom={onSelectRoom} />,
     )
     const scroller = container.querySelector<HTMLDivElement>('.room-scroll')!
     expect(scroller.scrollTop).toBe(0)
-    expect(container.querySelector('.project-frame')?.childElementCount).toBeGreaterThan(0)
+    expect(container.querySelector('.story-film')?.childElementCount).toBeGreaterThan(0)
 
-    // User scrolls down, leaves room -> demo stays mounted for outgoing slide & return.
+    // User scrolls down, leaves room -> the cover stays mounted for outgoing slide & return.
     scroller.scrollTop = 480
     rerender(
       <RoomShell
@@ -791,13 +793,13 @@ describe('RoomShell typed content dispatch & lifecycle semantics (C1 + C2)', () 
         onSelectRoom={onSelectRoom}
       />,
     )
-    expect(container.querySelector('.project-frame')?.childElementCount).toBeGreaterThan(0)
+    expect(container.querySelector('.story-film')?.childElementCount).toBeGreaterThan(0)
 
-    // Re-enter room -> scrollTop resets to 0 while demo remains mounted.
+    // Re-enter room -> scrollTop resets to 0 while the cover remains mounted.
     rerender(
       <RoomShell room={getRoom('agents')} active settled lang="en" onSelectRoom={onSelectRoom} />,
     )
     expect(scroller.scrollTop).toBe(0)
-    expect(container.querySelector('.project-frame')?.childElementCount).toBeGreaterThan(0)
+    expect(container.querySelector('.story-film')?.childElementCount).toBeGreaterThan(0)
   })
 })

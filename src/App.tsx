@@ -23,8 +23,6 @@ export default function App() {
       document.title = t(UI_COPY.siteTitle, lang)
       return
     }
-    const fonts = document.getElementById('room-fonts')
-    if (fonts && !fonts.hasAttribute('href')) fonts.setAttribute('href', fonts.dataset.href!)
     const roomDef = ROOM_REGISTRY[activeRoom]
     document.title = `${t(roomDef.label, lang)} · ${t(UI_COPY.siteTitle, lang)}`
   }, [activeRoom, lang])

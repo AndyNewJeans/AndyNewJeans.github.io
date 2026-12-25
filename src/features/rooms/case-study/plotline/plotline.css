@@ -1,10 +1,9 @@
 @layer app {
   [data-room-id='plotline'] { --project-color: #176ca6; --accent: var(--project-color); }
   [data-theme='dark'] [data-room-id='plotline'] { --project-color: #74dbe7; }
-  [data-room-id='plotline'] .case-story .product-head .case-wordmark {
+  [data-room-id='plotline'] .case-wordmark {
     font-weight: 640;
     letter-spacing: -.052em;
-    color: color-mix(in srgb, var(--ink) 76%, var(--project-color));
   }
   .plot-cover {
     position: absolute;

@@ -9,6 +9,42 @@ async function expectScreenshotToFit(viewer: Locator) {
   await expect(viewer.getByRole('button', { name: 'Next screenshot' })).toBeInViewport({ ratio: 1 })
 }
 
+test('Footnote links the citation to the original clause and keeps six full screens accessible', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto('/?lang=en#agents')
+  await expect(page.getByRole('heading', { level: 1, name: 'Footnote' })).toBeFocused()
+  await page.getByRole('navigation', { name: 'Case study sections' }).getByText('Sources').click()
+  const citation = page.getByRole('button', { name: 'Zoom in on source 1' })
+  await citation.press('Enter')
+  const viewer = page.getByRole('dialog', { name: 'Footnote product tour' })
+  const zoom = viewer.getByRole('button', { name: 'Zoom screenshot' })
+  await expect(zoom).toHaveAttribute('aria-pressed', 'true')
+  await expect(viewer).toContainText('14 calendar days')
+  await expect.poll(() => viewer.locator('.tour-canvas').evaluate(el => el.scrollLeft > 0)).toBe(true)
+  await page.keyboard.press('Escape')
+  await expect(citation).toBeFocused()
+
+  await page.getByRole('button', { name: 'Check clause 3.3 in the source PDF' }).click()
+  await expect(zoom).toHaveAttribute('aria-pressed', 'false')
+  for (const id of ['overview', 'files', 'project', 'drafts', 'review', 'runs']) {
+    await expect(viewer.locator('.tour-photo')).toHaveAttribute('data-screen', id)
+    await expectScreenshotToFit(viewer)
+    await page.keyboard.press('ArrowRight')
+  }
+  await page.keyboard.press('Escape')
+  await citation.click()
+  await expect(zoom).toHaveAttribute('aria-pressed', 'true')
+  // Shrinking an already-open viewer must keep the cited clause in view.
+  await page.setViewportSize({ width: 375, height: 812 })
+  await expect.poll(() => viewer.getByRole('img').evaluate(img => {
+    const rect = img.getBoundingClientRect()
+    return Math.abs(rect.x + rect.width * 1153 / 1440 - innerWidth / 2)
+  })).toBeLessThan(3)
+  await viewer.getByRole('button', { name: 'Next screenshot' }).click()
+  await expect(zoom).toHaveAttribute('aria-pressed', 'false')
+  await expectScreenshotToFit(viewer)
+})
+
 test('Daybook follows the branch report through a desktop export in both languages', async ({ page }) => {
   const requests: string[] = []
   page.on('request', request => {
@@ -143,7 +179,7 @@ test('Plotline keeps the cover and chapter links clear of chrome in landscape', 
 test('bookmarked projects open their updated rooms and preserve the language', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   for (const [old, current, title] of [
-    ['ai-rag', 'agents', 'AI Agent Workspace'],
+    ['ai-rag', 'agents', 'Footnote'],
     ['order-flow', 'operations', 'Daybook'],
   ] as const) {
     await page.goto('/?lang=en#' + old)

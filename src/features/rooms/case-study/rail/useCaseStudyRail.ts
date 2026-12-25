@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
-import type { CaseSectionId, CaseSectionSpec, Lang, ProjectRoomId } from '@/domain'
+import type { Lang, ProjectRoomId } from '@/domain'
 import { prefersReducedMotion } from '@/platform'
+import type { Chapter } from '../tour/types'
 import { ROOM_EXIT_HOLD_MS } from '../../../roomMotion'
 import { observeRail } from './observeRail'
 import {
@@ -15,7 +16,7 @@ import {
 
 export interface CaseStudyRailProps {
   readonly scrollerRef: RefObject<HTMLDivElement | null>
-  readonly sections: readonly CaseSectionSpec[]
+  readonly sections: readonly Chapter[]
   readonly active: boolean
   readonly lang: Lang
   readonly projectId: ProjectRoomId
@@ -26,8 +27,8 @@ interface RailView {
   readonly rail: HTMLElement
   readonly fill: SVGLineElement
   readonly runner: HTMLElement
-  readonly sections: readonly CaseSectionSpec[]
-  readonly select: (id: CaseSectionId) => void
+  readonly sections: readonly Chapter[]
+  readonly select: (id: Chapter['id']) => void
   readonly resize: (geometry: RailGeometry) => void
 }
 
@@ -54,7 +55,7 @@ function connectRail({ scroller, rail, fill, runner, sections, select, resize }:
     pinnedUntil = 0
     const nearest = top >= cache.maxScroll - 24
       ? sections.length - 1
-      : sections[0]?.id === 'overview' ? Math.round(progress) : Math.floor(progress + .12)
+      : Math.floor(progress + .12)
     const section = sections[nearest]
     if (section) select(section.id)
   }
@@ -104,7 +105,7 @@ function connectRail({ scroller, rail, fill, runner, sections, select, resize }:
 }
 
 export function useCaseStudyRail({ active, sections, scrollerRef, projectId, lang }: CaseStudyRailProps) {
-  const [activeSection, setActiveSection] = useState<CaseSectionId>(sections[0]?.id ?? 'overview')
+  const [activeSection, setActiveSection] = useState<Chapter['id']>(sections[0]?.id ?? 'overview')
   const [geometry, setGeometry] = useState<RailGeometry>({ startY: 0, endY: 0, height: 1, centers: [] })
   const railRef = useRef<HTMLElement>(null)
   const fillLineRef = useRef<SVGLineElement>(null)

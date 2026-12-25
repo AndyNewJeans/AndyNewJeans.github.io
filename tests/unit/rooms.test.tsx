@@ -4,10 +4,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   ABOUT_CONTENT,
   ROOM_IDS,
+  PROJECT_ROOM_IDS,
+  t,
   ROOM_REGISTRY,
 } from '@/domain'
 import { ChromeControls } from '@/features/chrome'
 import { RoomShell } from '@/features/rooms'
+import { tours } from '@/features/rooms/case-study/tours'
 import { CaseStudyRoom } from '@/features/rooms/case-study/CaseStudyRoom'
 import { StackRoom } from '@/features/rooms/stack/StackRoom'
 import { RoomIcon } from '@/features/icons'
@@ -127,8 +130,58 @@ describe('copyText fallback & error propagation', () => {
   })
 })
 
-describe('CaseStudyRoom structure, a11y list roles, and CaseNextPlate', () => {
-  it('has zero eyebrow, role="list" on .case-ol lists, zero dead --badge-accent, and triggers onSelectRoom on CaseNextPlate click', () => {
+describe('Case study metadata, galleries and navigation', () => {
+  it.each(PROJECT_ROOM_IDS)('gives %s a bilingual story, an indexed gallery and a rail in reading order', id => {
+    const project = ROOM_REGISTRY[id]
+    const tour = tours[id]
+    expect(tour.screens[0].id).toBe('overview')
+    expect(new Set(tour.chapters.map(chapter => chapter.id)).size).toBe(tour.chapters.length)
+    expect(new Set(tour.screens.map(shot => shot.id)).size).toBe(tour.screens.length)
+    for (const lang of ['en', 'zh'] as const) {
+      const { container, unmount } = render(
+        <RoomShell room={project} active settled lang={lang} onSelectRoom={vi.fn()} />,
+      )
+      const sections = Array.from(container.querySelectorAll('[data-sec]'), el => el.getAttribute('data-sec'))
+      expect(sections).toEqual(['overview', ...tour.chapters.map(section => section.id)])
+      const labels = tour.chapters.map(section => t(section.label, lang).trim())
+      expect(labels).not.toContain('')
+      expect(Array.from(container.querySelectorAll('.rail-jump'), el => el.textContent)).toEqual(labels)
+      for (const field of Object.values(tour.intro)) {
+        const value = t(field, lang).trim()
+        expect(value).not.toBe('')
+        expect(screen.getByText(value)).toBeTruthy()
+      }
+      for (const shot of tour.screens) {
+        expect(t(shot.alt, lang).trim()).not.toBe('')
+        expect(t(shot.title, lang).trim()).not.toBe('')
+        expect(t(shot.description, lang).trim()).not.toBe('')
+        expect(shot.detail[0]).toBeGreaterThanOrEqual(0)
+        expect(shot.detail[1]).toBeGreaterThanOrEqual(0)
+        expect(shot.detail[0]).toBeLessThan(shot.width)
+        expect(shot.detail[1]).toBeLessThan(shot.height)
+      }
+      unmount()
+    }
+  })
+
+  it.each(PROJECT_ROOM_IDS)('opens the screens linked by %s and returns focus to each trigger', id => {
+    const { container } = render(
+      <RoomShell room={ROOM_REGISTRY[id]} active settled lang="en" onSelectRoom={vi.fn()} />,
+    )
+    const opened = new Set<string>()
+    for (const trigger of container.querySelectorAll<HTMLButtonElement>('button[aria-haspopup="dialog"]')) {
+      fireEvent.click(trigger)
+      const viewer = screen.getByRole('dialog')
+      const title = viewer.querySelector('h2')!.textContent
+      opened.add(title)
+      fireEvent.click(screen.getByRole('button', { name: 'Close tour' }))
+      expect(document.activeElement).toBe(trigger)
+      expect(screen.queryByRole('dialog')).toBeNull()
+    }
+    expect(opened).toEqual(new Set(tours[id].screens.map(shot => shot.title.en)))
+  })
+
+  it('shows the product metadata and links to the next project', () => {
     const onSelectRoom = vi.fn()
     const project = ROOM_REGISTRY.agents
 
@@ -151,23 +204,14 @@ describe('CaseStudyRoom structure, a11y list roles, and CaseNextPlate', () => {
     const { container } = render(<CaseHarness />)
 
     const fields = container.querySelectorAll('.case-meta dt')
-    expect(Array.from(fields, (field) => field.textContent)).toEqual(['Role', 'Stack'])
+    expect(Array.from(fields, (field) => field.textContent)).toEqual(['Role', 'Platform', 'Stack'])
 
     // Zero eyebrow element
     expect(container.querySelector('.eyebrow')).toBeNull()
 
-    // Explicit role="list" on both .case-ol ordered lists (Safari list-style:none semantics)
-    const lists = Array.from(container.querySelectorAll('ol.case-ol'))
-    expect(lists).toHaveLength(2)
-    for (const list of lists) {
-      expect(list.getAttribute('role')).toBe('list')
-    }
-
-    // Zero dead --badge-accent inline style
-    const iconBadge = container.querySelector<HTMLElement>('.case-icon-badge')
-    const nextBadge = container.querySelector<HTMLElement>('.next-icon-badge')
-    expect(iconBadge?.style.getPropertyValue('--badge-accent')).toBe('')
-    expect(nextBadge?.style.getPropertyValue('--badge-accent')).toBe('')
+    expect(container.querySelector('.tour-icon')).toBeTruthy()
+    expect(container.querySelector('h1')?.textContent).toBe(project.label.en)
+    expect(container.querySelector('.story-film')).toBeTruthy()
 
     // CaseNextPlate click navigates to next room (agents -> operations)
     const nextButton = container.querySelector<HTMLButtonElement>('button.case-next')

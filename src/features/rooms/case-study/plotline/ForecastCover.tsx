@@ -1,5 +1,5 @@
 import { useId } from 'react'
-import forecast from './images/forecast.webp'
+import { plotlineImages } from './tour'
 import './plotline.css'
 
 /* Draw the plot at the coordinates of the source capture so the close-up
@@ -12,7 +12,7 @@ export function ForecastCover() {
   return (
     <div className="plot-cover" aria-hidden="true">
       <div className="plot-camera">
-        <img src={forecast} alt="" width="1220" height="662" draggable={false} />
+        <img {...plotlineImages.forecast} alt="" draggable={false} />
         <svg viewBox="0 0 1220 662" fill="none">
           <defs>
             <clipPath id={maskId}><rect x="887" y="200" width="266" height="296" className="plot-unveil"/></clipPath>

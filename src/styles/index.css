@@ -15,7 +15,6 @@
 @import './rooms/stack.css';
 @import './rooms/case-study.css';
 @import './responsive.css';
-@import './rooms/case-showcase.css';
 @import 'tailwindcss/utilities.css' layer(utilities) source(none);
 @source '../**/*.tsx';
 

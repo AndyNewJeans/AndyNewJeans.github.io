@@ -76,7 +76,6 @@
     .room,
     .room [data-reveal],
     .room [data-rise],
-    .case-ol li,
     .dial-sec-group,
     .peek,
     .glass-block-item[data-docked='true'] .glass-block-lens,
@@ -90,8 +89,7 @@
     }
 
     .room [data-reveal],
-    .room [data-rise],
-    .case-ol li {
+    .room [data-rise] {
       opacity: 1 !important;
       transform: none !important;
     }

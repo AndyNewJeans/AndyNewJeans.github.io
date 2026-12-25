@@ -1,9 +1,6 @@
-import type { StoryProps } from '../tour/types'
+import { daybookImages, type DaybookStoryProps as StoryProps } from './tour'
 import { StoryNotes } from '../tour/StoryNotes'
 import { Paper, Phone } from './DaybookCover'
-import review from './images/review.webp'
-import reconciliation from './images/reconciliation.webp'
-import history from './images/history.webp'
 import folder from './images/folder.svg?no-inline'
 
 const phones = [
@@ -13,7 +10,7 @@ const phones = [
   { still: 'submit', image: 'offline', en: 'Check totals', zh: '核对送审' },
 ] as const
 
-function Closing({ lang, open }: StoryProps) {
+function Closing({ lang, screenButton }: StoryProps) {
   const zh = lang === 'zh'
   return (
     <section className="story-part day-part" data-sec="entry">
@@ -35,7 +32,7 @@ function Closing({ lang, open }: StoryProps) {
           </g>
         </svg>
         {phones.map(item => (
-          <button type="button" aria-haspopup="dialog" key={item.still} onClick={() => open(item.image)}
+          <button key={item.still} {...screenButton(item.image)}
             aria-label={(zh ? '放大查看' : 'Enlarge ') + item[lang]}>
             <Phone still={item.still} />
             <span className="day-legend">{item[lang]}</span>
@@ -46,7 +43,7 @@ function Closing({ lang, open }: StoryProps) {
   )
 }
 
-function Offline({ lang, open }: StoryProps) {
+function Offline({ lang, screenButton }: StoryProps) {
   const zh = lang === 'zh'
   return (
     <section className="story-part day-part day-last" data-sec="offline">
@@ -56,7 +53,7 @@ function Offline({ lang, open }: StoryProps) {
           ? '断网后，已经打开的日报仍然可以继续填。重新联网时，系统先核对版本号，再同步改动，避免旧草稿覆盖新内容。'
           : 'An open report stays editable offline. When the phone reconnects, Daybook checks the revision number before syncing so an older draft can’t overwrite a newer one.'}</p>
       </div>
-      <button type="button" aria-haspopup="dialog" onClick={() => open('offline')} className="day-final-entry"
+      <button {...screenButton('offline')} className="day-final-entry"
         data-rise="" aria-label={zh ? '查看离线草稿和送审前检查' : 'View the offline draft and submission check'}>
         <span className="day-last-slip" aria-hidden="true">
           <Paper/>
@@ -70,8 +67,26 @@ function Offline({ lang, open }: StoryProps) {
   )
 }
 
-function Approval({ lang, open }: StoryProps) {
+const reconciliationLabels = {
+  en: {
+    compare: 'Compare the approved and verified reports',
+    approved: 'Approved',
+    verified: 'Verified',
+    sales: 'Sales',
+    change: 'Visa rises from 4,620 to 4,900. Sales rise from 24,960 to 25,240.',
+  },
+  zh: {
+    compare: '查看两份日报的对照',
+    approved: '已审批',
+    verified: '已核实',
+    sales: '营业额',
+    change: 'Visa 从 4,620 增至 4,900，当日营业额从 24,960 增至 25,240。',
+  },
+}
+
+function Approval({ lang, screenButton }: StoryProps) {
   const zh = lang === 'zh'
+  const labels = reconciliationLabels[lang]
   return (
     <section className="story-part day-part" data-sec="review">
       <div data-rise="">
@@ -80,9 +95,9 @@ function Approval({ lang, open }: StoryProps) {
           ? '把纸质日报和收款明细放在同一屏，会计就不用来回切换窗口。审批后，系统会保留门店提交的原始数字。'
           : 'I put the photo of the closing sheet beside the payment breakdown. Accounting can check each figure without switching windows. Approval preserves the figures the branch submitted.'}</p>
       </div>
-      <button className="story-shot day-approval" type="button" aria-haspopup="dialog" data-rise=""
-        aria-label={zh ? '放大查看审核' : 'Enlarge the approval screen'} onClick={() => open('review')}>
-        <img alt="" src={review} width="1980" height="1269" loading="lazy" />
+      <button className="story-shot day-approval" data-rise=""
+        aria-label={zh ? '放大查看审核' : 'Enlarge the approval screen'} {...screenButton('review')}>
+        <img alt="" {...daybookImages.review} loading="lazy" />
         <svg viewBox="0 0 990 634.5" aria-hidden="true" fill="none">
           <path pathLength="1" d="M363 412C303 407 290 450 345 451S390 414 352 413" />
           <path pathLength="1" className="day-link" d="M387 425 C529 328 641 337 735 285Q808 239 862 237" />
@@ -95,19 +110,19 @@ function Approval({ lang, open }: StoryProps) {
           ? '我用 Playwright 定时收集结算记录，再用 FastAPI 生成核实版。这里 Visa 收款多了 280 港元，筛选后只剩 Visa 和营业额两行。'
           : 'Scheduled Playwright jobs collect payment records. FastAPI builds a second report from them. In this example, one Visa adjustment changes just two rows.'}</p>
       </div>
-      <button type="button" className="day-diff" data-rise="" aria-haspopup="dialog"
-        aria-label={zh ? '查看两份日报的对照' : 'Compare the approved and verified reports'} onClick={() => open('overview')}>
+      <button className="day-diff" data-rise=""
+        aria-label={labels.compare} {...screenButton('overview')}>
         <span className="day-changes" aria-hidden="true">
-          <span>{zh ? '已审批' : 'Approved'}</span>
-          <span>{zh ? '已核实' : 'Verified'}</span>
+          <span>{labels.approved}</span>
+          <span>{labels.verified}</span>
         </span>
         <span className="day-diff-crop">
-          <img alt={zh ? 'Visa 从 4,620 增至 4,900，当日营业额从 24,960 增至 25,240。' : 'Visa rises from 4,620 to 4,900. Sales rise from 24,960 to 25,240.'}
-              src={reconciliation} width="1635" height="1266" loading="lazy" />
+          <img alt={labels.change}
+              {...daybookImages.reconciliation} loading="lazy" />
         </span>
         <span className="day-diff-numbers">
           <span>Visa</span><span>4,620</span><strong>4,900</strong>
-          <span>{zh ? '营业额' : 'Sales'}</span><span>24,960</span><strong>25,240</strong>
+          <span>{labels.sales}</span><span>24,960</span><strong>25,240</strong>
         </span>
         <span className="day-extra" aria-hidden="true">+ HK$280</span>
       </button>
@@ -115,7 +130,7 @@ function Approval({ lang, open }: StoryProps) {
   )
 }
 
-function ExportReports({ lang, open }: StoryProps) {
+function ExportReports({ lang, screenButton }: StoryProps) {
   const zh = lang === 'zh'
   return (
     <section className="story-part day-part day-zip" data-sec="export">
@@ -125,9 +140,9 @@ function ExportReports({ lang, open }: StoryProps) {
           ? '会计可以先导出已核实的分店日报。工作簿里同时保留审批版和核实版，每张原件和收据只需在压缩包里放一份。'
           : 'Accounting can export the verified branches while others are still pending. The workbook contains both versions of each report. The ZIP includes each attachment once.'}</p>
       </div>
-      <button className="day-pack" type="button" aria-haspopup="dialog" data-rise="" onClick={() => open('export')}
+      <button className="day-pack" data-rise="" {...screenButton('export')}
         aria-label={zh ? '放大导出选项' : 'View the branch selection and export options'}>
-        <span className="day-pick"><img src={history} width="1785" height="1056" loading="lazy" alt="" /></span>
+        <span className="day-pick"><img {...daybookImages.history} loading="lazy" alt="" /></span>
         <img src={folder} className="day-folder" alt="" loading="lazy" width="270" height="232" />
       </button>
     </section>

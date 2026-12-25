@@ -25,51 +25,6 @@
     .about-bento {
       grid-column: 1 / -1;
     }
-
-    .case-layout,
-    .case-layout.side-right {
-      grid-template-columns: 1fr;
-    }
-
-    .case-layout.side-right .case-rail {
-      order: 0;
-      align-items: flex-start;
-    }
-
-    .case-layout.side-right .rail-jump {
-      flex-direction: row;
-      text-align: left;
-      padding: 4px 0;
-    }
-
-    .case-rail {
-      position: static;
-      flex-direction: row;
-      flex-wrap: wrap;
-      gap: 18px;
-      padding-bottom: 4px;
-    }
-
-    .rail-track-wrap {
-      display: none;
-    }
-
-    .rail-jump {
-      min-height: auto;
-      padding: 4px 0;
-    }
-
-    .rail-stop-dot {
-      display: inline-block;
-      width: 6px;
-      height: 6px;
-      border-radius: 50%;
-      background: color-mix(in srgb, var(--ink-muted) 65%, var(--bg));
-    }
-
-    .rail-jump.on .rail-stop-dot {
-      background: var(--project-accent, var(--accent));
-    }
   }
 
   @media (max-width: 859px) {
@@ -109,38 +64,6 @@
 
     .room-scroll {
       padding: 8px 16px 36px;
-    }
-
-    .case-ps,
-    .case-meta {
-      grid-template-columns: 1fr;
-    }
-
-    .case-title-lockup {
-      gap: 16px;
-    }
-
-    .case-icon-badge {
-      width: 72px;
-      height: 72px;
-      border-radius: 18px;
-    }
-
-    .case-next {
-      min-height: auto;
-      padding: 18px 20px;
-      gap: 14px;
-    }
-
-    .next-icon-badge {
-      width: 52px;
-      height: 52px;
-      border-radius: 14px;
-    }
-
-    .next-arrow-well {
-      width: 42px;
-      height: 42px;
     }
   }
 

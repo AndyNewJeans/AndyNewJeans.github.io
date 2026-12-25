@@ -14,25 +14,11 @@ export interface CharmAnchors {
   readonly portrait: readonly [number, number]
 }
 
-export interface ProjectHighlight {
-  readonly lead: BilingualText
-  readonly rest: BilingualText
-}
-
 export interface ProjectSummary {
   readonly tagline: BilingualText
   readonly thesis: BilingualText
   readonly role: BilingualText
   readonly stack: readonly string[]
-}
-
-export interface ProjectContent extends ProjectSummary {
-  readonly titleLead: BilingualText
-  readonly titleAccent: BilingualText
-  readonly problem: BilingualText
-  readonly solution: BilingualText
-  readonly built: readonly ProjectHighlight[]
-  readonly craft: readonly ProjectHighlight[]
 }
 
 export interface AboutContent {
@@ -52,22 +38,4 @@ export interface StackContent {
   readonly title: BilingualText
   readonly line: BilingualText
   readonly categories: readonly StackCategory[]
-}
-
-export type CaseSectionId =
-  | 'overview'
-  | 'problem'
-  | 'details'
-  | 'explore'
-  | 'builder'
-  | 'models'
-  | 'alerts'
-  | 'entry'
-  | 'offline'
-  | 'review'
-  | 'export'
-
-export interface CaseSectionSpec {
-  readonly id: CaseSectionId
-  readonly label: BilingualText
 }

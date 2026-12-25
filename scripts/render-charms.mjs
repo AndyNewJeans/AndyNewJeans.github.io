@@ -1,7 +1,8 @@
 // Bake the bevel, transparent rim and studio reflections once so the browser
 // only needs a small image for each pendant, including reduced-motion devices.
-import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { chromium } from '@playwright/test'
+import { PROJECT_ROOM_IDS, ROOM_IDS } from '../src/domain/roomIds.ts'
 import { castCharm } from './charms/acrylic.mjs'
 
 const output = new URL('../public/charms/', import.meta.url)
@@ -9,11 +10,8 @@ await mkdir(output, { recursive: true })
 const browser = await chromium.launch()
 try {
   const page = await browser.newPage()
-  const icons = await readdir(new URL('./charms/', import.meta.url))
-  const ids = icons.filter(name => name.endsWith('.svg')).map(name => name.slice(0, -4))
-  const productIds = ['operations', 'plotline']
-  await Promise.all([...ids, ...productIds].map(async id => {
-    const file = productIds.includes(id)
+  await Promise.all(ROOM_IDS.map(async id => {
+    const file = PROJECT_ROOM_IDS.includes(id)
       ? '../src/features/rooms/case-study/' + id + '/images/icon.svg'
       : './charms/' + id + '.svg'
     const svg = await readFile(new URL(file, import.meta.url), 'utf8')

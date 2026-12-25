@@ -54,7 +54,7 @@ export function observeRail({ scroller, rail, buttons, measure, scroll, cancelJu
   const resize = () => invalidate(true)
   const content = new Set<Element>([
     scroller,
-    ...scroller.querySelectorAll('.case-story, .project-frame, [data-sec]'),
+    ...scroller.querySelectorAll('.case-story, .story-film, [data-sec]'),
   ])
   const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(entries => {
     invalidate(entries.some(entry => content.has(entry.target)))

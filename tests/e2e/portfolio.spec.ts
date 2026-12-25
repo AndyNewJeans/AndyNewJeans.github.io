@@ -1,6 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-
-const ROOM_IDS = ['about', 'agents', 'operations', 'plotline', 'stack'] as const
+import { ROOM_IDS } from '../../src/domain/roomIds'
 
 interface ErrorMonitor {
   readonly consoleErrors: string[]
@@ -116,8 +115,8 @@ async function runPortfolioSmoke(page: Page, viewport: { width: number; height: 
     .getAttribute('content')
   expect(cspContent).toContain("script-src 'self' 'sha256-")
   expect(cspContent).not.toContain("'unsafe-inline' 'sha256-")
-  expect(cspContent).toContain('https://fonts.googleapis.com')
-  expect(cspContent).toContain('https://fonts.gstatic.com')
+  expect(cspContent).toContain("font-src 'self';")
+  expect(cspContent).not.toMatch(/fonts\.(googleapis|gstatic)\.com/)
 
   // 1. Verify home stage & non-blank WebGL2 wired glass canvas
   await expect(page.locator('.studio-app')).toHaveAttribute('data-room', 'home')
@@ -125,7 +124,6 @@ async function runPortfolioSmoke(page: Page, viewport: { width: number; height: 
   await expect(page.locator('.window-charm .charm-face')).toHaveCount(5)
 
   await expect(page.locator('.room .room-content')).toHaveCount(0)
-  await expect(page.locator('#room-fonts')).not.toHaveAttribute('href')
 
   // The visible glass, pointer area and toy coordinates share the full opening.
   const glass = page.locator('.glass-pane-canvas')
@@ -159,7 +157,6 @@ async function runPortfolioSmoke(page: Page, viewport: { width: number; height: 
   for (const [index, roomId] of ROOM_IDS.entries()) {
     await openRoomViaToy(page, roomId)
     await expect(page.locator('.room .room-content')).toHaveCount(index + 1)
-    await expect(page.locator('#room-fonts')).toHaveAttribute('href', /fonts.googleapis.com/)
     const bounds = await glass.boundingBox()
     if (!bounds) throw new Error('Missing docked glass')
     if (viewport.width < 860 || roomId === 'about') {
@@ -188,6 +185,23 @@ test('desktop 1280x800 smoke: canvas, CSP, theme, lang, and all 5 rooms', async 
 
 test('mobile 390x844 smoke: canvas, CSP, theme, lang, and all 5 rooms', async ({ page }) => {
   await runPortfolioSmoke(page, { width: 390, height: 844 })
+})
+
+test('the contact font loads locally on the first About visit', async ({ page }) => {
+  const fonts: string[] = []
+  page.on('request', request => {
+    if (request.resourceType() === 'font') fonts.push(request.url())
+  })
+  await page.goto('/?lang=zh#agents')
+  await expect(page.locator('.room.active.settled')).toBeVisible()
+  const contact = new URL('/fonts/jetbrains-mono-latin.woff2', page.url())
+  expect(fonts).not.toContain(contact.href)
+
+  await openRoomViaToy(page, 'about')
+  await expect(page.locator('.about-role')).toHaveText('全栈开发工程师')
+  await expect.poll(() => fonts).toContain(contact.href)
+  await expect.poll(() => page.evaluate(() => document.fonts.check('12px "JetBrains Mono"'))).toBe(true)
+  expect(fonts.every(url => new URL(url).origin === contact.origin)).toBe(true)
 })
 
 test('language keys and all five charms work while the glass lens loads', async ({ page }) => {
@@ -226,13 +240,13 @@ test('language keys and all five charms work while the glass lens loads', async 
   expect(mutations).toBe(0)
 })
 
-test('a dark mobile refresh paints the basin while external room fonts are pending', async ({ page }) => {
+test('a dark mobile refresh paints the basin while the main font is pending', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' })
   const fonts = Promise.withResolvers<void>()
-  await page.route('https://fonts.googleapis.com/**', async route => {
+  await page.route('**/fonts/plus-jakarta-sans-latin.woff2', async route => {
     await fonts.promise
-    await route.fulfill({ contentType: 'text/css', body: '' })
+    await route.continue()
   })
   try {
     await page.goto('/?lang=zh', { waitUntil: 'commit' })
@@ -451,7 +465,7 @@ test('Case Study scrolling advances the continuous SVG progress-thread rail runn
   await expect.poll(async () => (await readRailMetrics()).y1).toBeGreaterThan(0)
   const initial = await readRailMetrics()
   expect(initial.maxScroll).toBeGreaterThan(100)
-  expect(initial.activeLabel).toBe('Overview')
+  expect(initial.activeLabel).toBe('Files')
 
   // Scroll smoothly halfway down to verify continuous mid-track progress
   await page.evaluate(() => {
@@ -469,7 +483,7 @@ test('Case Study scrolling advances the continuous SVG progress-thread rail runn
   expect(mid.runnerY).toBeGreaterThan(initial.runnerY + 10)
   expect(Math.abs(mid.y2 - mid.runnerY)).toBeLessThan(1.5)
 
-  // Scroll to bottom and verify rail runner advances to the final stop ("Built")
+  // Scroll to bottom and verify rail runner advances to the final stop
   await page.evaluate(() => {
     const scroller = document.querySelector<HTMLElement>('.room.active .room-scroll')
     if (scroller) {
@@ -484,7 +498,7 @@ test('Case Study scrolling advances the continuous SVG progress-thread rail runn
   const end = await readRailMetrics()
   expect(end.runnerY).toBeGreaterThan(mid.runnerY + 10)
   expect(Math.abs(end.y2 - end.runnerY)).toBeLessThan(1.5)
-  expect(end.activeLabel).toBe('Built')
+  expect(end.activeLabel).toBe('Notes')
 
   await monitor.assertClean()
 })
@@ -525,19 +539,19 @@ test('CSS layer cascade keeps app styles above Tailwind Preflight even after liq
     const active = document.querySelector('.room.active')
     const card = active?.querySelector<HTMLElement>('.studio-card')
     const wordmark = active?.querySelector<HTMLElement>('.case-wordmark')
-    const li = active?.querySelector<HTMLElement>('.case-ol li')
+    const film = active?.querySelector<HTMLElement>('.story-film')
     const rail = active?.querySelector<HTMLElement>('.rail-jump')
     return {
       cardPadTop: card ? parseFloat(getComputedStyle(card).paddingTop) : 0,
       wordmarkFont: wordmark ? parseFloat(getComputedStyle(wordmark).fontSize) : 0,
-      liPadLeft: li ? parseFloat(getComputedStyle(li).paddingLeft) : 0,
+      filmPadLeft: film ? parseFloat(getComputedStyle(film).paddingLeft) : 0,
       railPadLeft: rail ? parseFloat(getComputedStyle(rail).paddingLeft) : 0,
     }
   })
 
   expect(metrics.cardPadTop).toBeGreaterThanOrEqual(24)
   expect(metrics.wordmarkFont).toBeGreaterThanOrEqual(30)
-  expect(metrics.liPadLeft).toBeGreaterThanOrEqual(22)
+  expect(metrics.filmPadLeft).toBeGreaterThanOrEqual(9)
   expect(metrics.railPadLeft).toBeGreaterThanOrEqual(34)
 
   await monitor.assertClean()
@@ -609,7 +623,7 @@ test('all five labels fit the window after rotating a phone', async ({ page }) =
   })).toBe(true)
 })
 
-test('AI Agent Workspace slides beside the basin and publishes a sample app on mobile', async ({ page }) => {
+test('Footnote slides beside the basin and opens its bilingual gallery on mobile', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 })
   await page.goto('/')
   const basin = page.locator('.optical-basin-shell')
@@ -621,10 +635,8 @@ test('AI Agent Workspace slides beside the basin and publishes a sample app on m
     return dock && content && dock.x > content.x + content.width && dock.x < 1280
   }).toBe(true)
 
-  const demo = story.getByRole('complementary')
-  await demo.getByRole('button', { name: 'Run code' }).click()
-  await expect(demo).toContainText('18 resolved tickets')
-  await expect(demo).toContainText('summary.py')
+  await expect(story.getByRole('heading', { level: 1 })).toHaveText('Footnote')
+  await expect(story.getByRole('button', { name: 'Product tour' })).toBeVisible()
   await page.setViewportSize({ width: 390, height: 844 })
   await expect.poll(async () => {
     const dock = await basin.boundingBox()
@@ -632,11 +644,17 @@ test('AI Agent Workspace slides beside the basin and publishes a sample app on m
     return dock && room && dock.y > room.y + room.height && dock.y < 844
   }).toBe(true)
   await page.getByRole('radio', { name: '中' }).click()
-  await demo.getByRole('button', { name: '发布应用' }).click()
-  await expect(demo).toContainText('应用已发布')
-  await expect(demo).toContainText('工单看板')
-  await demo.getByRole('button', { name: '重新演示' }).click()
-  await expect(demo).toContainText('01 / 03')
+  const cover = story.getByRole('button', { name: '产品导览' })
+  await cover.click()
+  const gallery = page.getByRole('dialog', { name: 'Footnote 产品导览' })
+  await expect(gallery.locator('.tour-photo')).toHaveAttribute('data-screen', 'overview')
+  await gallery.getByRole('button', { name: '下一张' }).click()
+  await expect(gallery.locator('.tour-photo')).toHaveAttribute('data-screen', 'files')
+  const zoom = gallery.getByRole('button', { name: '放大截图' })
+  await zoom.click()
+  await expect(gallery.locator('.tour-canvas')).toHaveAttribute('aria-pressed', 'true')
+  await gallery.getByRole('button', { name: '关闭导览' }).click()
+  await expect(cover).toBeFocused()
   await page.locator('#logo').click()
   await expect(page.locator('.studio-app')).toHaveAttribute('data-room', 'home')
   await expect.poll(async () => (await basin.boundingBox())?.y).toBeLessThan(60)

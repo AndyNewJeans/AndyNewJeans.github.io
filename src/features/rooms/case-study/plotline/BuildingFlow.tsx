@@ -32,20 +32,42 @@ function Edge({ d, x, y, label, last }: { d: string; x: number; y: number; label
   )
 }
 
+// All measurements for one drawing live together in its SVG coordinate space.
+const wide = {
+  viewBox: '0 0 1000 310',
+  readings: { d: 'M224 59C318 59 301 145 406 145', x: 315, y: 109 },
+  assets: { d: 'M224 251C318 251 301 165 406 165', x: 315, y: 215 },
+  output: { d: 'M630 155H776', x: 703, y: 161 },
+  log: { x: 0, y: 14 },
+  register: { x: 0, y: 206 },
+  join: { x: 406, y: 110 },
+  group: { x: 776, y: 110 },
+}
+
+const narrow: typeof wide = {
+  viewBox: '0 0 484 463',
+  readings: { d: 'M112 90V130Q112 142 127 142H234Q242 142 242 155V186', x: 112, y: 124 },
+  assets: { d: 'M372 90V130Q372 142 357 142H251Q242 142 242 155V186', x: 372, y: 124 },
+  output: { d: 'M242 276V372', x: 242, y: 330 },
+  log: { x: 0, y: 0 },
+  register: { x: 260, y: 0 },
+  join: { x: 130, y: 186 },
+  group: { x: 130, y: 372 },
+}
+
 export function BuildingFlow({ lang, compact = false }: { lang: Lang; compact?: boolean }) {
+  const layout = compact ? narrow : wide
   const zh = lang === 'zh'
   const readings = zh ? '1,512 行' : '1,512 rows'
   return (
-    <svg viewBox={compact ? '0 0 484 463' : '0 0 1000 310'} aria-hidden="true">
-      <Edge d={compact ? 'M112 90V130Q112 142 127 142H234Q242 142 242 155V186' : 'M224 59C318 59 301 145 406 145'}
-        x={compact ? 112 : 315} y={compact ? 124 : 109} label={readings}/>
-      <Edge d={compact ? 'M372 90V130Q372 142 357 142H251Q242 142 242 155V186' : 'M224 251C318 251 301 165 406 165'}
-        x={compact ? 372 : 315} y={compact ? 124 : 215} label={zh ? '3 行' : '3 rows'}/>
-      <Edge d={compact ? 'M242 276V372' : 'M630 155H776'} x={compact ? 242 : 703} y={compact ? 330 : 161} label={readings} last/>
-      <Node x={0} y={compact ? 0 : 14} kind="read" title="Read CSV" field={zh ? '传感器日志' : 'Sensor log'}/>
-      <Node x={compact ? 260 : 0} y={compact ? 0 : 206} kind="read" title="Read CSV" field={zh ? '设备台账' : 'Asset register'}/>
-      <Node x={compact ? 130 : 406} y={compact ? 186 : 110} kind="join" title={zh ? '关联' : 'Join'} field="asset_id"/>
-      <Node x={compact ? 130 : 776} y={compact ? 372 : 110} kind="group" title={zh ? '分组' : 'Group by'} field={zh ? '楼宇' : 'Building'}/>
+    <svg viewBox={layout.viewBox} aria-hidden="true">
+      <Edge {...layout.readings} label={readings} />
+      <Edge {...layout.assets} label={zh ? '3 行' : '3 rows'} />
+      <Edge {...layout.output} label={readings} last />
+      <Node {...layout.log} kind="read" title="Read CSV" field={zh ? '传感器日志' : 'Sensor log'} />
+      <Node {...layout.register} kind="read" title="Read CSV" field={zh ? '设备台账' : 'Asset register'} />
+      <Node {...layout.join} kind="join" title={zh ? '关联' : 'Join'} field="asset_id" />
+      <Node {...layout.group} kind="group" title={zh ? '分组' : 'Group by'} field={zh ? '楼宇' : 'Building'} />
     </svg>
   )
 }

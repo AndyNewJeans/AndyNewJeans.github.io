@@ -1,7 +1,6 @@
 import type {
   AboutContent,
   BilingualText,
-  CaseSectionSpec,
   Lang,
 } from './types'
 
@@ -156,7 +155,7 @@ export const ABOUT_CONTENT: AboutContent = {
   headline: { en: 'Andy', zh: 'Andy' },
   role: {
     en: 'Remote Junior Full-Stack Developer',
-    zh: '远程初级全栈开发工程师',
+    zh: '全栈开发工程师',
   },
   bio: [
     {
@@ -164,8 +163,8 @@ export const ABOUT_CONTENT: AboutContent = {
       zh: '我住在香港，用 React 和 TypeScript 做网页应用，用 Node.js 和 Python 写背后的 API。',
     },
     {
-      en: 'I build tools that people use together. A team can ask an agent to publish a dashboard, finish a daily report offline or investigate a spike in sensor readings.',
-      zh: '我喜欢做团队一起用的工具。大家可以让智能体发布看板，断网时照样填日报，也可以一起追查传感器读数为什么突然升高。',
+      en: 'I build tools that people use together. A team can check an AI answer against the source document, finish a daily report offline or investigate a spike in sensor readings.',
+      zh: '我喜欢做团队一起用的工具。大家可以对照原文核实 AI 的回答，断网时照样填日报，也可以一起追查传感器读数为什么突然升高。',
     },
   ],
 }
@@ -224,12 +223,6 @@ export const STACK_COPY = {
   },
 } as const satisfies Record<string, BilingualText>
 
-export const CASE_SECTIONS: readonly CaseSectionSpec[] = [
-  { id: 'overview', label: { en: 'Overview', zh: '概览' } },
-  { id: 'problem', label: { en: 'Problem', zh: '问题' } },
-  { id: 'details', label: { en: 'Built', zh: '实现' } },
-]
-
 export const CASE_COPY = {
   railAria: {
     en: 'Case study sections',
@@ -250,13 +243,5 @@ export const CASE_COPY = {
   solutionHeading: {
     en: 'Solution',
     zh: '方案',
-  },
-  builtHeading: {
-    en: 'What I built',
-    zh: '核心实现',
-  },
-  craftHeading: {
-    en: 'How it holds up',
-    zh: '工程细节',
   },
 } as const satisfies Record<string, BilingualText>

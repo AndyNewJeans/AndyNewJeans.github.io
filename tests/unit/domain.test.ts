@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest'
 import {
   ABOUT_COPY,
   CASE_COPY,
-  CASE_SECTIONS,
   CONTACT_EMAIL,
   CONTACT_EMAIL_URL,
   GITHUB_URL,
@@ -83,27 +82,13 @@ describe('domain room registry & invariants', () => {
   it.each(PROJECT_ROOM_IDS)('has both translations and the appropriate sections for %s', id => {
     const project: ProjectRoomDef = getRoom(id)
     expect(project.kind).toBe('project')
-    if (project.id === 'agents') {
-      expect(project.content.built.length).toBeGreaterThan(0)
-      expect(project.content.craft.length).toBeGreaterThan(0)
-    }
     expect(project.content.stack.length).toBeGreaterThan(0)
     for (const lang of ['en', 'zh'] as const) {
       expect(t(project.content.tagline, lang).trim().length).toBeGreaterThan(0)
       expect(t(project.content.thesis, lang).trim().length).toBeGreaterThan(0)
       expect(t(project.content.role, lang).trim().length).toBeGreaterThan(0)
-      if (project.id !== 'agents') {
-        expect(t(project.label, lang)).toBe(project.id === 'plotline' ? 'Plotline' : 'Daybook')
-        continue
-      }
-      expect(t(project.content.titleLead, lang).trim().length).toBeGreaterThan(0)
-      expect(t(project.content.titleAccent, lang).trim().length).toBeGreaterThan(0)
-      expect(t(project.content.problem, lang).trim().length).toBeGreaterThan(0)
-      expect(t(project.content.solution, lang).trim().length).toBeGreaterThan(0)
-      for (const item of [...project.content.built, ...project.content.craft]) {
-        expect(t(item.lead, lang).trim().length).toBeGreaterThan(0)
-        expect(t(item.rest, lang).trim().length).toBeGreaterThan(0)
-      }
+      expect(t(project.label, lang).trim().length).toBeGreaterThan(0)
+      expect(t(project.previewSub, lang).trim().length).toBeGreaterThan(0)
     }
   })
 
@@ -185,16 +170,6 @@ describe('domain bilingual copy & t() helper', () => {
         expect(t(value, 'en').trim().length).toBeGreaterThan(0)
         expect(t(value, 'zh').trim().length).toBeGreaterThan(0)
       }
-    }
-
-    expect(CASE_SECTIONS.map((s) => s.id)).toEqual([
-      'overview',
-      'problem',
-      'details',
-    ])
-    for (const section of CASE_SECTIONS) {
-      expect(t(section.label, 'en').length).toBeGreaterThan(0)
-      expect(t(section.label, 'zh').length).toBeGreaterThan(0)
     }
   })
 })

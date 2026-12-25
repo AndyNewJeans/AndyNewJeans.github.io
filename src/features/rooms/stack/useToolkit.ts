@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useReducer, useRef, type ButtonHTMLAttributes } from 'react'
 import type { StackCategoryId } from '@/domain'
 import { useMediaQuery } from '@/platform'
+import { useRoomDialog } from '../useRoomDialog'
 
 const PREVIEW_MEDIA_QUERY = '(min-width: 701px)'
 const HOVER_OPEN_DELAY_MS = 90
@@ -8,7 +9,8 @@ const HOVER_CLOSE_DELAY_MS = 100
 
 type Interaction =
   | { mode: 'idle' }
-  | { mode: 'hover' | 'focus' | 'modal'; id: StackCategoryId }
+  | { mode: 'hover' | 'focus'; id: StackCategoryId }
+  | { mode: 'modal'; id: StackCategoryId; trigger: HTMLButtonElement }
 
 type Action = Interaction | { mode: 'leave'; source: 'hover' | 'focus'; id: StackCategoryId }
 
@@ -48,42 +50,18 @@ function useMousePreview(mode: Interaction['mode'], canPreview: boolean, dispatc
 export function useToolkit(active: boolean) {
   const canPreview = useMediaQuery(active ? PREVIEW_MEDIA_QUERY : null)
   const [state, dispatch] = useReducer(interact, idle)
-  const dialogRef = useRef<HTMLDialogElement>(null)
-  const trigger = useRef<HTMLButtonElement | null>(null)
-  const restoringFocus = useRef(false)
+  const modal = state.mode === 'modal' ? state : null
+  const dialog = useRoomDialog(modal?.trigger ?? null, () => dispatch(idle))
   const preview = state.mode === 'focus' || state.mode === 'hover'
   const activePreviewId = preview ? state.id : null
-  const modalId = state.mode === 'modal' ? state.id : null
 
   const { schedule, cancel } = useMousePreview(state.mode, canPreview, dispatch)
 
   const allowed = state.mode === 'modal' ? active : canPreview
   if (!allowed && state.mode !== 'idle') dispatch(idle)
 
-  useLayoutEffect(() => {
-    const dialog = dialogRef.current
-    if (!dialog) return
-    if (modalId) {
-      if (!dialog.open) dialog.showModal()
-      return
-    }
-
-    // Native dismissal and the close button share the same focus restoration.
-    const button = trigger.current
-    trigger.current = null
-    restoringFocus.current = true
-    try {
-      if (dialog.open) dialog.close()
-      if (active && button?.isConnected && document.activeElement !== button) {
-        button.focus({ preventScroll: true })
-      }
-    } finally {
-      restoringFocus.current = false
-    }
-  }, [active, modalId])
-
   useEffect(() => {
-    if (!active || state.mode === 'idle') return
+    if (!active || !preview) return
     function handleEscape(event: KeyboardEvent) {
       if (event.key !== 'Escape' || event.metaKey || event.ctrlKey || event.altKey) return
       event.preventDefault()
@@ -93,7 +71,7 @@ export function useToolkit(active: boolean) {
     }
     document.addEventListener('keydown', handleEscape)
     return () => document.removeEventListener('keydown', handleEscape)
-  }, [active, state.mode, cancel])
+  }, [active, preview, cancel])
 
   function bindCard(id: StackCategoryId): ButtonHTMLAttributes<HTMLButtonElement> {
     return {
@@ -104,17 +82,16 @@ export function useToolkit(active: boolean) {
         if (event.pointerType === 'mouse') schedule(id, false)
       },
       onFocus(event) {
-        if (!canPreview || restoringFocus.current || !event.currentTarget.matches(':focus-visible')) return
+        if (!canPreview || !event.currentTarget.matches(':focus-visible')) return
         dispatch({ mode: 'focus', id })
       },
       onBlur: () => dispatch({ mode: 'leave', source: 'focus', id }),
       onClick(event) {
         if (!active) return
-        trigger.current = event.currentTarget
-        dispatch({ mode: 'modal', id })
+        dispatch({ mode: 'modal', id, trigger: event.currentTarget })
       },
     }
   }
 
-  return { activePreviewId, modalId, dialogRef, bindCard, dismiss: () => dispatch(idle) }
+  return { activePreviewId, modalId: modal?.id, bindCard, dialog }
 }

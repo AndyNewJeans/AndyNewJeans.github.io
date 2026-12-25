@@ -34,6 +34,7 @@ export const STACK_CATEGORIES: readonly StackCategory[] = [
       'SQLite',
       'DuckDB',
       'Prisma',
+      'Drizzle ORM',
       'MongoDB',
       'MinIO',
       'S3 / R2 Storage',
@@ -45,6 +46,7 @@ export const STACK_CATEGORIES: readonly StackCategory[] = [
     items: [
       'AI Agents',
       'Tool Calling',
+      'Document Retrieval',
       'MCP',
       'Conversation Memory',
       'Webhooks',

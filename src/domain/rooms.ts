@@ -1,21 +1,14 @@
 import { ABOUT_CONTENT, STACK_COPY } from './copy'
+import { ROOM_IDS, type ProjectRoomId, type RoomId } from './roomIds'
 import { STACK_CATEGORIES } from './stack'
 import type {
   AboutContent,
   BilingualText,
-  ProjectContent,
   ProjectSummary,
   RoomSide,
   StackContent,
   CharmAnchors,
 } from './types'
-
-export const PROJECT_ROOM_IDS = ['agents', 'operations', 'plotline'] as const
-export type ProjectRoomId = (typeof PROJECT_ROOM_IDS)[number]
-
-// Canonical room order driving BOTH DOM focus/Tab order and docked strip slot order.
-export const ROOM_IDS = ['about', ...PROJECT_ROOM_IDS, 'stack'] as const
-export type RoomId = (typeof ROOM_IDS)[number]
 
 type RoomKind = 'about' | 'stack' | 'project'
 
@@ -41,11 +34,11 @@ export interface StackRoomDef extends RoomDefBase<'stack', 'stack', 'bottom'> {
   readonly content: StackContent
 }
 
-export type ProjectRoomDef<Id extends ProjectRoomId = ProjectRoomId> = {
-  [K in Id]: RoomDefBase<K, 'project', 'left' | 'right'> & {
-    readonly content: K extends 'agents' ? ProjectContent : ProjectSummary
+export type ProjectRoomDef = {
+  [Id in ProjectRoomId]: RoomDefBase<Id, 'project', 'left' | 'right'> & {
+    readonly content: ProjectSummary
   }
-}[Id]
+}[ProjectRoomId]
 
 export type RoomDef = AboutRoomDef | StackRoomDef | ProjectRoomDef
 
@@ -72,81 +65,24 @@ export const ROOM_REGISTRY: RoomRegistry = {
     id: 'agents',
     kind: 'project',
     side: 'left',
-    label: { en: 'AI Agents', zh: 'AI 智能体' },
+    label: { en: 'Footnote', zh: 'Footnote' },
     previewSub: {
-      en: 'Ask an agent to query tools, run code and publish an app for your team.',
-      zh: '让智能体调用工具、运行代码，为团队发布应用。',
+      en: 'Ask about project files and check the source beside each answer.',
+      zh: '向项目文件提问，在回答旁边核对原文。',
     },
-    accentHex: '#35536B',
+    accentHex: '#B15C13',
     anchors: {
       wide: [0.2, 0.75],
       portrait: [0.25, 0.65],
     },
     content: {
-      titleLead: { en: 'AI Agent', zh: 'AI 智能体' },
-      titleAccent: { en: 'Workspace', zh: '工作空间' },
-      tagline: {
-        en: 'A shared place to turn a question into an internal web app.',
-        zh: '从提出问题到发布内部应用，整个团队都能在同一处协作。',
-      },
+      tagline: { en: 'An AI agent for project documents', zh: '帮团队查阅和起草项目文档的 AI 助手' },
+      role: { en: 'Full-stack developer', zh: '全栈开发' },
       thesis: {
-        en: 'I built the workspace in Next.js and used PostgreSQL to keep conversation history. Teams can pick up a previous discussion and put the agent’s work on a schedule.',
-        zh: '我用 Next.js 搭建工作空间，用 PostgreSQL 保存对话历史。团队可以接着上次的讨论继续工作，也能让智能体定时执行任务。',
+        en: 'I built this for teams working with reports, drawings and spreadsheets. I’m using the name Footnote and sample documents for this tour.',
+        zh: '我为经常要翻阅报告、图纸和表格的团队做了这款内部工具。这里用 Footnote 作为演示名称，截图里的文件都是样本。',
       },
-      role: { en: 'Full-Stack', zh: '全栈开发' },
-      problem: {
-        en: 'A teammate needs a live view of a changing dataset. A single answer in a chat goes out of date quickly.',
-        zh: '同事需要随时查看不断变化的数据，而聊天里的一次性回答很快就会过时。',
-      },
-      solution: {
-        en: 'The agent queries internal tools, runs code against the results and publishes a web app the team can revisit.',
-        zh: '智能体调用内部工具，运行代码处理查询结果，再发布一个团队可以反复使用的网页应用。',
-      },
-      built: [
-        {
-          lead: { en: 'Tool queries', zh: '工具查询' },
-          rest: {
-            en: 'Ask a question in plain language and the agent queries the tools available to that workspace.',
-            zh: '用日常语言提问，智能体会调用当前工作空间可用的工具。',
-          },
-        },
-        {
-          lead: { en: 'Code execution', zh: '运行代码' },
-          rest: {
-            en: 'The agent can run code on the files in the workspace and use the results in its reply.',
-            zh: '智能体可以对工作空间里的文件运行代码，并在回答中使用结果。',
-          },
-        },
-        {
-          lead: { en: 'Internal apps', zh: '内部应用' },
-          rest: {
-            en: 'Publish the result as an interactive page for teammates to use.',
-            zh: '把结果发布成交互式网页，方便同事直接使用。',
-          },
-        },
-      ],
-      craft: [
-        {
-          lead: { en: 'Workspace isolation', zh: '空间隔离' },
-          rest: {
-            en: 'Each workspace has its own files, permissions and execution environment.',
-            zh: '每个工作空间都有独立的文件、权限和执行环境。',
-          },
-        },
-        {
-          lead: { en: 'Recurring work', zh: '重复任务' },
-          rest: {
-            en: 'Scheduled jobs run at a set time. Webhooks let another tool trigger a job when something changes.',
-            zh: '任务可以定时运行，也可以在其他工具有更新时由 Webhook 触发。',
-          },
-        },
-      ],
-      stack: [
-        'Next.js',
-        'PostgreSQL',
-        'AI Agents',
-        'Webhooks',
-      ],
+      stack: ['Next.js', 'TypeScript', 'PostgreSQL', 'Drizzle', 'MinIO', 'OpenSandbox', 'PDF.js'],
     },
   },
   operations: {
@@ -227,9 +163,4 @@ export function isRoomId(value: string): value is RoomId {
 
 export function getRoom<K extends RoomId>(id: K): RoomRegistry[K] {
   return ROOM_REGISTRY[id]
-}
-
-export function getNextRoomId(id: RoomId): RoomId {
-  const idx = ROOM_IDS.indexOf(id)
-  return ROOM_IDS[(idx + 1) % ROOM_IDS.length] ?? ROOM_IDS[0]
 }

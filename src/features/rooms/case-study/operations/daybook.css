@@ -2,10 +2,9 @@
   [data-room-id='operations'] { --project-color: #096454; --accent: var(--project-color); }
   [data-theme='dark'] [data-room-id='operations'] { --project-color: #85e6c2; }
 
-  [data-room-id='operations'] .case-story .product-head .case-wordmark {
+  [data-room-id='operations'] .case-wordmark {
     font-weight: 770;
     letter-spacing: -.06em;
-    color: color-mix(in srgb, var(--ink) 76%, var(--project-color));
   }
 
   .day-paper, .day-screen {
@@ -400,7 +399,7 @@
 
 @layer app {
   /* Leave the sample account out of the desktop captures. */
-  .day-approval::after, [data-room-id="operations"] .tour-photo:is([data-screen="overview"], [data-screen="review"], [data-screen="export"])::after {
+  .day-approval::after, [data-room-id="operations"] .tour-slide :is([data-screen="overview"], [data-screen="review"], [data-screen="export"])::after {
     content: "";
     position: absolute;
     inset: 0 0 auto auto;
@@ -409,5 +408,5 @@
     background: #fafaf8;
     pointer-events: none;
   }
-  [data-room-id="operations"] .tour-photo[data-screen="export"]::after { height: 7.3%; }
+  [data-room-id="operations"] .tour-slide [data-screen="export"]::after { height: 7.3%; }
 }

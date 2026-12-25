@@ -1,4 +1,4 @@
-import type { CaseSectionSpec } from '@/domain'
+import type { Chapter } from '../tour/types'
 
 export interface RailGeometry {
   readonly startY: number
@@ -65,7 +65,7 @@ export function interpolateCenter(centers: readonly number[], progress: number):
 
 function computeSectionStops(
   scroller: HTMLElement,
-  sections: readonly CaseSectionSpec[],
+  sections: readonly Chapter[],
   maxScroll: number,
 ): number[] {
   const scrollerRect = scroller.getBoundingClientRect()
@@ -74,7 +74,6 @@ function computeSectionStops(
   const denom = Math.max(1, sections.length - 1)
 
   const stops = sections.map((sec, idx) => {
-    if (idx === 0 && sec.id === 'overview') return 0
     const el = scroller.querySelector<HTMLElement>(`[data-sec="${sec.id}"]`)
     if (!el) return (idx / denom) * maxScroll
     const rawTop =
@@ -94,7 +93,7 @@ function computeSectionStops(
 
 export function measureSectionStops(
   scroller: HTMLElement,
-  sections: readonly CaseSectionSpec[],
+  sections: readonly Chapter[],
 ): StopsCache {
   const maxScroll = Math.max(1, scroller.scrollHeight - scroller.clientHeight)
   const stops = computeSectionStops(scroller, sections, maxScroll)
