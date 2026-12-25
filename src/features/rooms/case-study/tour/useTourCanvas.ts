@@ -21,6 +21,18 @@ type Zoom = {
   anchor?: readonly [number, number]
 }
 
+// A swipe already moves the strip. If Chromium also starts a fling it can
+// consume the next tap, even on the toolbar. Leave vertical moves and pinches alone.
+function captureSwipe(frame: HTMLButtonElement) {
+  function onTouchMove(event: TouchEvent) {
+    if (event.cancelable && event.touches.length === 1 && frame.hasAttribute('data-dragging')) {
+      event.preventDefault()
+    }
+  }
+  frame.addEventListener('touchmove', onTouchMove, { passive: false })
+  return () => frame.removeEventListener('touchmove', onTouchMove)
+}
+
 // Store the reading position in image coordinates. A resize can clamp native
 // scroll offsets before ResizeObserver runs. Only user pans update the point.
 function trackDetail(frame: HTMLButtonElement, screen: TourScreen, zoom: Zoom) {
@@ -113,7 +125,8 @@ export function useTourCanvas(screens: ProductTour['screens'], initialIndex: num
   }
 
   useLayoutEffect(() => {
-    const stop = zoom ? trackDetail(canvas.current!, screen, zoom) : undefined
+    const frame = canvas.current!
+    const stop = zoom ? trackDetail(frame, screen, zoom) : captureSwipe(frame)
     animatePhoto(before.current)
     before.current = null
     return stop

@@ -11,6 +11,19 @@ async function drag(page: Page, x: number, y: number, dx: number, dy = 0) {
   await page.mouse.up()
 }
 
+// During a native fling the first tap can stop momentum instead of activating
+// Close. Wait for the pan's scrollend, ignoring the initial zoom position.
+function panEnd(frame: Locator, start: number) {
+  return frame.evaluate((el, left) => new Promise<number>(resolve => {
+    function finish() {
+      if (el.scrollLeft === left) return
+      el.removeEventListener('scrollend', finish)
+      resolve(el.scrollLeft)
+    }
+    el.addEventListener('scrollend', finish)
+  }), start)
+}
+
 test('swipes wrap, keep the controls still and never double as clicks', async ({ page }) => {
   await page.goto('/?lang=en#operations')
   const open = page.getByRole('button', { name: 'Product tour' })
@@ -107,8 +120,8 @@ test.describe('touch lightbox', () => {
     await frame.tap()
     await expect(frame).toHaveAttribute('aria-pressed', 'true')
     const left = await frame.evaluate(el => el.scrollLeft)
-    await swipe()
-    await expect.poll(() => frame.evaluate(el => el.scrollLeft)).toBeGreaterThan(left + 40)
+    const [after] = await Promise.all([panEnd(frame, left), swipe()])
+    expect(after).toBeGreaterThan(left + 40)
     await expect(viewer).toContainText('2 / 6')
     await expect(frame).toHaveAttribute('aria-pressed', 'true')
     expect(await viewer.evaluate(el => el.getAnimations({ subtree: true }).length)).toBe(0)
