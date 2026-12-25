@@ -5,7 +5,7 @@ on:
   workflow_call:
     inputs:
       upload_dist:
-        description: Upload the tested ./dist build artifact for downstream Pages deployment
+        description: Package the tested dist directory for GitHub Pages
         required: false
         type: boolean
         default: false
@@ -24,14 +24,16 @@ jobs:
     permissions:
       contents: read
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
+      - name: Check out source
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
-      - name: Setup pnpm
-        uses: pnpm/action-setup@v4
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v6
 
-      - name: Setup Node
-        uses: actions/setup-node@v4
+      - name: Set up Node
+        uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: pnpm
@@ -39,28 +41,25 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Lint, typecheck, architecture, dead-code, unit tests, privacy, build & budget
+      - name: Check the project and build the site
         run: pnpm check
 
       - name: Install Playwright Chromium
         run: pnpm exec playwright install --with-deps chromium
 
-      - name: E2E behavioral regression tests (against tested ./dist)
+      - name: Test the production build in Chromium
         run: pnpm test:e2e
 
       - name: Upload Playwright artifacts on failure
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: playwright-test-results
           path: test-results/
           retention-days: 7
 
-      - name: Upload verified build artifact for deployment
-        if: inputs.upload_dist == true && github.event_name != 'pull_request'
-        uses: actions/upload-artifact@v4
+      - name: Package the tested site for Pages
+        if: inputs.upload_dist && github.event_name != 'pull_request'
+        uses: actions/upload-pages-artifact@v5
         with:
-          name: tested-site-dist
           path: ./dist
-          retention-days: 1
-          if-no-files-found: error

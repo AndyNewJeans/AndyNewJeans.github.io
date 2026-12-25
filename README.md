@@ -80,5 +80,6 @@ The production build trims indentation and standalone line comments from pane sh
 
 ## CI & Deployment
 
-- **Pull requests (`.github/workflows/ci.yml`):** Run `pnpm check` + Chromium `pnpm test:e2e` with read-only `contents: read` permissions and zero publish privileges.
-- **Production release (`.github/workflows/deploy.yml`):** Runs on pushes to `main` and manual `workflow_dispatch`. Calls `.github/workflows/ci.yml` (`verify` job) to execute the full check suite and Chromium E2E against `./dist`, uploads that exact verified `dist/` artifact, and only then runs the `deploy` job (with `pages: write` and `id-token: write`) to publish the tested artifact to GitHub Pages without rebuilding.
+[CI](.github/workflows/ci.yml) runs `pnpm check` and tests the resulting `dist/` in Chromium with `pnpm test:e2e`. A failed browser run saves Playwright results for seven days. Pull requests have read-only repository access and stop after verification.
+
+Pushes to `main` and manual runs of [Deploy to GitHub Pages](.github/workflows/deploy.yml) call the same checks. After the tests pass, CI packages `dist/` once as the Pages artifact. Only the deploy job has permission to publish it.
